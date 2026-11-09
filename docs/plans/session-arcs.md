@@ -2,7 +2,7 @@
 
 **Created:** 2026-10-08 — designed in a Claude Code session on `feat/session-arcs`; no session number assigned (see § "The live case")
 **Branch:** `feat/session-arcs` (from master `71c1fa0`)
-**Status:** PLAN — decisions ARC-D1…ARC-D15. **ARC-D1–D5 decided by the user**; ARC-D6's direction decided, its mapping open; the rest open with leans. **Codex behaviour verified from source** (2026-10-08) **and live** (2026-10-10 / 2026-10-22, codex-cli 0.162.1; Claude Code 2.1.308) — § "Codex facts"; `merge=union` measured unsafe (ARC-D6). **No code written.**
+**Status:** DESIGN COMPLETE — decisions ARC-D1…ARC-D17, **all 17 decided by the user** (2026-10-08 → 2026-11-09). Next: a build plan. **Codex behaviour verified from source** (2026-10-08) **and live** (2026-10-10 / 2026-10-22, codex-cli 0.162.1; Claude Code 2.1.308) — § "Codex facts"; `merge=union` measured unsafe (ARC-D6). **No code written.**
 **Extends:** `docs/plans/session-handoff-pipeline-design.md` (`ref:handoff-pipeline-design`), `docs/plans/resume-config-steps.md` (R-D1…R-D9).
 **Touches:** `overlays/session-tracking/` (package + overlay); `overlays/session-tracking/KNOWN-ISSUES.md` #1 (ARC-D7 is its plural form).
 **Not to be confused with:** `ref:multi-session-contention` and its siblings — those are T-102, concurrent sessions contending for the **GPU**, not for tracking state.
@@ -82,13 +82,15 @@ Names rejected (2026-10-08): `workstream` (two meanings at the user's work), `th
 | ARC-D6 | Shared vs arc context split | **Decided** (user, 2026-10-28) |
 | ARC-D7 | Ref-key namespace for arc files | **Decided** (user, 2026-10-28): **(b′)** an `arc:` marker prefix |
 | ARC-D8 | Arc lifecycle status in v1 | **Decided** (user, 2026-10-28): store `open \| closed` + the current `branch`; derive the rest from git |
-| ARC-D9 | Repo identity for the user-level config | **Open** |
-| ARC-D10 | External-mode concurrency guard | **Open** — lean: required for external mode |
+| ARC-D9 | How a repo finds its external tracking folder | **Decided** (user, 2026-10-28): the folder path itself in the clone's local git config |
+| ARC-D10 | External-mode concurrency guard | **Decided** (user, 2026-11-02): one machine writes; a tool-independent conflict-copy check; temp-and-rename for every write |
 | ARC-D11 | Starting vs adopting an arc | **Decided** (user, 2026-10-28): `start` / `adopt` / `bind`, plus the handoff asks; no worktree conversion in v1 |
 | ARC-D12 | Two sessions on the same arc at once | **Decided** (user, 2026-10-28): a stale-base check in every mode + a bound-branch check (the entry-number check is dropped) |
 | ARC-D13 | Key uniqueness and retirement | **Decided** (user, 2026-10-28): three refusal checks at creation; uppercase, 2–6 chars |
-| ARC-D14 | Harness adapters via `agent_targets` | **Open** — lean: make it live |
-| ARC-D15 | Rules-file layout for the in-repo profile | **Open** — lean: `AGENTS.md` canonical |
+| ARC-D14 | Harness adapters via `agent_targets` | **Decided** (user, 2026-11-09): harnesses chosen at install; `agent_targets` made live; one skill file; a `session-resume` skill instead of a hook; the tools never create branches |
+| ARC-D15 | Where the session rules go | **Decided** (user, 2026-11-09): injected into each selected harness's rules file; skipped for `CLAUDE.md` when it already imports `AGENTS.md` |
+| ARC-D16 | Is an external tracking folder versioned? | **Decided** (user, 2026-11-05): always its own git repo in v1, git data in a separate local folder; the unversioned folder is deferred, its design kept |
+| ARC-D17 | Native Windows: a bash-free workflow | **Decided** (user, 2026-11-05): **in v1** — the work setup runs native Windows |
 
 ### ARC-D1 — The unit is an arc *(decided)*
 
@@ -103,9 +105,9 @@ PR. A harness started inside the arc's worktree sees its own files. Listing arcs
 no stored index: `git worktree list`, or `git ls-tree <ref> <root>/arcs/` per branch.
 
 **External:** the tracking root is a path outside the repo (e.g. a OneDrive folder), for repos where
-nothing may be committed. The setting that names that path cannot live inside it, so it comes from a
-**user-level config keyed by repo** (e.g. `~/.config/session-tracking/repos.yaml`), overridable by an
-environment variable. Nothing is written into the repo.
+nothing may be committed. The setting that names that path cannot live inside it, so it lives in
+the clone's **local git config** — `git config sessiontracking.root` — overridable by an environment
+variable (ARC-D9). Nothing is written into the repo's tracked files.
 
 **Git does four jobs in today's transaction; external mode must replace each:**
 
@@ -154,7 +156,7 @@ overlay, and Codex can run scripts from any path, so their location is not a Cod
 
 | | **In-repo** (personal repos) | **Zero-footprint** (work) |
 |---|---|---|
-| Tracking data | `.tracking/`, committed | external root (OneDrive), named by user-level config |
+| Tracking data | `.tracking/`, committed | external root (OneDrive), named by `git config sessiontracking.root` (ARC-D9) |
 | Rules | repo `AGENTS.md` (+ `CLAUDE.md` import, ARC-D15) | user-level: `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md` |
 | Skill | one source, installed per harness: `.claude/skills/` + `.agents/skills/` | one source, installed per harness: `~/.claude/skills/` + `~/.agents/skills/` |
 | SessionStart hook | optional. Codex takes project hooks from the **main checkout's** `.codex/`, so one definition serves every arc worktree | user-level (`~/.claude/settings.json`, `~/.codex/hooks.json`); **silent in repos with no tracking configured** (the current shim's exit-0 guard) |
@@ -357,21 +359,53 @@ through four branches, each merged by its own PR — #88 `feature/oficina-p3-con
 - **Resume from master** lists open arcs with their derived state — "P3 — open,
   `feat/p3-d10-freeze`, 4 ahead of master", or "open, no current branch".
 
-### ARC-D9 — Repo identity for the user-level config *(open)*
+### ARC-D9 — How a repo finds its external tracking folder *(decided)*
 
-Zero-footprint mode looks up the external root by repo, and the lookup must give the same answer from
-every worktree. Candidates: `git rev-parse --git-common-dir` (stable across worktrees; changes if the
-clone moves) vs the remote URL (stable across moves; shared by multiple clones). Decide together with
-ARC-D10's two-clone note.
+Zero-footprint mode needs a pointer to the external folder that gives the same answer from every
+worktree. Compared (2026-10-28): (a) git's shared-folder path (`--git-common-dir`) as the key into a
+user-level map — breaks when the clone moves; (b) the remote URL as the key — two clones would share
+a folder **by default** (the case ARC-D10 calls unsupported), the same remote has two spellings
+(ssh / https), and local-only repos have no remote; (c) a generated id in `.git/config` plus a
+user-level map — works, but keeps a map in sync; **(d) the folder path itself in `.git/config`**.
 
-### ARC-D10 — External-mode concurrency guard *(open — lean: required for external mode)*
+**Decided (user, 2026-10-28): (d)** — `git config sessiontracking.root <path>`. It removes the
+identity problem instead of solving it: nothing to compute, no map to keep in sync. **Measured** in a
+scratch repo with a linked worktree: set from the worktree, it is read back identically from both
+checkouts (it lives in the clone's shared `.git/config`); it is not tracked (`git status` clean in
+both); a separate clone does **not** see it; it survives moving the clone; a path with spaces
+("OneDrive - Corp") is kept intact.
 
-The payload records a hash of each shared region it was based on, and the pipeline refuses if the
-region changed since — a loud refusal, the repo's standing shape. **ARC-D12 makes this stale-base
-check apply in every mode**, so what remains specific to external mode is the rest of this entry.
-Also detect OneDrive conflict copies
-(a `*-<MACHINE>.*` file beside a tracking file) and refuse while one exists. Two clones sharing one
-external root: documented as unsupported in v1.
+- **Lookup order:** `SESSION_TRACKING_ROOT` (environment) → `git config sessiontracking.root` → the
+  in-repo `.tracking/` default.
+- **User-level config** keeps only a default *base* (e.g. `~/OneDrive/agent-tracking`) from which the
+  installer proposes `<base>/<repo-name>`.
+- **Cost:** a fresh clone, or a deleted `.git`, loses the pointer — re-run the installer and point it
+  at the same folder; the data itself stays in the external folder.
+- **Two clones share a folder only when someone deliberately sets the same path** — ARC-D10's
+  unsupported case becomes opt-in rather than the default.
+
+### ARC-D10 — External-mode concurrency guard *(decided)*
+
+The stale-base check moved to ARC-D12 and applies in every mode. What remains is specific to a
+**synced folder**, which differs from a git checkout: a collision produces an extra file, not an
+error. Decided (user, 2026-10-29 / 2026-11-02):
+
+- **Scope: one machine writes.** The folder is a durable location, not a shared workspace. Several
+  machines writing would be "detected late", never "prevented" — sync lag lets the stale-base check
+  pass against a stale local copy, and a synced folder offers no shared lock. Unsupported in v1, and
+  opt-in only, since ARC-D9 makes clones separate by default.
+- **A tool-independent conflict-copy check.** The pipeline knows every file it owns. A file whose name
+  is an owned name plus a suffix, with the same extension, is refused at handoff and warned about at
+  resume: `context-WORKLAPTOP.md` beside `context.md`, or `sessions/003-fix-x-WORKLAPTOP.md`. An
+  unrelated `notes.md` is ignored and never touched. Matching the *shape* covers the documented
+  OneDrive, Dropbox and Syncthing conventions (none tested here) without knowing which tool is in
+  use. It refuses rather than merges because the pipeline cannot tell which version is right.
+- **Temp-and-rename for every write, in both modes:** write `context.md.st-tmp` beside the target,
+  confirm it, then rename over it, so a reader — OneDrive included — sees the complete old file or
+  the complete new one, never half. The technique `patch_file` already uses. One write path.
+- **Rollback:** `git checkout` where the tracking is versioned. Snapshot-and-restore under
+  `.git/session-tracking/snapshots/<run-id>/` was approved for an unversioned folder, and is only
+  needed if ARC-D16 keeps one.
 
 ### ARC-D11 — Starting vs adopting an arc *(decided)*
 
@@ -429,7 +463,7 @@ exists, a retired-keys list must outlive the deleted folders. (This doc's own ex
 `PLAT` already fail check 2 — they occur only here. The live case's `P3` passes: no `P3-N` occurs
 anywhere; the plan's `P3-D1` / `P3-T0` have a letter before the number, so they cannot match.)
 
-### ARC-D14 — Harness adapters via `agent_targets` *(open — lean: make it live)*
+### ARC-D14 — Harness adapters via `agent_targets` *(decided)*
 
 Per harness: the rules-file target, the skill install path, the hook install path. `agent_targets:`
 already names `tools_dir` and `rules_file` for `claude-code` in three manifests and is read by
@@ -473,7 +507,85 @@ substitution, and the body cites `.claude/tools/` paths.
    hook files, and the model-free `codex debug prompt-input` check exactly what the installer's
    Codex target produces — no model quality involved.
 
-### ARC-D15 — Rules-file layout, in-repo profile *(open — lean: `AGENTS.md` canonical)*
+**Decided (user, 2026-11-09):**
+
+1. **Harnesses are chosen at install** — `--harness claude-code,codex`; without the flag the
+   installer suggests the harnesses it finds installed, and asks.
+2. **`agent_targets` is made live.** Today it is declared in all three overlay manifests — for
+   `claude-code` only, with `tools_dir` and `rules_file` — and **read by nothing** (0 references in
+   the installer code); the paths are hardcoded instead, as literal `.claude/...` strings across each
+   manifest section. Sections will name a *slot* (`{skills_dir}`, `{rules_file}`) and the installer
+   fills it per selected harness:
+
+   | Slot | claude-code | codex | Evidence |
+   |---|---|---|---|
+   | rules file, project | `CLAUDE.md` | `AGENTS.md` | existing declaration · Codex source (`agents_md.rs:43`) + live probe |
+   | rules file, user | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | Claude: the user's global file · Codex: source only (`service.rs:769`) — **not live-tested** |
+   | skills folder, project | `.claude/skills` | `.agents/skills` | live-tested in both (2.1.308 · 0.162.1) |
+   | skills folder, user | `~/.claude/skills` | `~/.agents/skills` | Claude: where `session-handoff` lives today · Codex: source only (`host_roots.rs:93-106`) — **not live-tested** |
+   | hooks file (for a later hook) | `~/.claude/settings.json` | `~/.codex/hooks.json` | Claude: where the user's hooks live · Codex: source (`discovery.rs:343`) + live probe |
+   | tools folder | `.claude/tools` | — | existing declaration; after migration only ref-indexing still uses it (ARC-D17) |
+
+   `~` is `%USERPROFILE%` on Windows; `CODEX_HOME` overrides `~/.codex`.
+3. **One skill file, copied unchanged to each harness.** Codex ignores the Claude-only frontmatter
+   keys, so only the body changes: `$ARGUMENTS` → "any focus the user gave", `.sh` steps → `st-*`
+   commands (ARC-D17), a harness-neutral description. The installer's `--verify` already compares
+   copies byte for byte.
+4. **A `session-resume` skill instead of a SessionStart hook** (user). A hook would have to *infer*
+   the arc from the branch at startup, and Codex-created worktrees defeat that (below); the skill
+   takes the arc **by name**. It also needs no trust approval, has no silent skip in `codex exec`,
+   and costs nothing until asked — today's full resume measures **69,387 bytes ≈ 17,300 tokens**,
+   which a hook would re-inject on every startup, and SessionStart also fires on compaction. It pairs
+   with `session-handoff`: one writes, one reads. A hook stays possible later, on top.
+5. **Deferred with the hook:** append-only installation into an existing `hooks.json` (Codex trust
+   keys are positional), the printed one-time approval step, and the `codex exec` silent-skip warning.
+
+**How the user works with Codex worktrees (2026-11-09) — two ways:** (a) asking Codex to create one
+in a chosen folder, following the user's own git conventions; (b) the Codex app creating one at
+session start ("new local worktree" on the new-chat screen). **Source (`codex-rs/worktree`, which
+implements "the existing Codex Desktop contract"):** (b) lands in
+`$CODEX_HOME/worktrees/<4-char bucket>/<repo-name>` (`settings.rs:44-52`, configurable via
+`desktop.git-worktree-root`), created with `git worktree add --detach --no-checkout` at the source
+checkout's `HEAD` (`lib.rs:76,89-98`) — **a detached HEAD, with no branch.** (Inferred for the app
+from the shared crate; not observed in the app itself.) An arc binds to a branch (ARC-D11) and the
+handoff refuses off it (ARC-D12), so on a detached HEAD there is nothing to bind to — and commits
+there belong to no branch, so they can be lost when Codex removes the worktree.
+
+**Decided (user, 2026-11-09): the tracking tools never create branches.** A first proposal had
+`session-resume` create one on a detached HEAD; the user rejected it — a skill named "resume" should
+read, not change git state, and branch names follow the user's own conventions, or Codex's. So the
+tools **detect and explain**, and branches stay the user's (or Codex's) to create:
+
+| Where the session is | `session-resume <arc>` | `session-handoff` |
+|---|---|---|
+| on the arc's bound branch | ready | works |
+| on another branch — e.g. a worktree the user created, case (a) | offers `bind` here (ARC-D11), which updates only the arc's metadata, not git; **warns if the arc's previous branch has commits this branch lacks** (`git rev-list --count HEAD..<old>`), which in in-branch mode would leave the arc's latest files behind | works once bound |
+| on a detached HEAD — the app's worktree, case (b) | **reports it**: "this worktree has no branch — create one your usual way (or let Codex do it), then `bind`" | **refuses** with the same message |
+
+In-branch mode, a worktree created from master may not contain the arc's unmerged files at all, so
+resume reads them from the arc's bound branch with `git show <branch>:<path>`, without touching the
+working tree. In external mode none of this arises: the tracking folder is found through the clone's
+shared `.git/config` (ARC-D9), which every linked worktree reads — measured in ARC-D9's test.
+(The detached-HEAD refusal still applies there: binding needs a branch in either mode.)
+
+### ARC-D15 — Where the session rules go *(decided: inject per harness)*
+
+**Decided (user, 2026-11-09): (b) — the installer injects the session-rules section into each selected
+harness's rules file** (`agent_targets.rules_file`, ARC-D14), at project or user level, each copy
+version-marked and checked by `--verify`. The section is small — **1,035 bytes, 11 lines** (measured
+with `stat`; a plain `wc -c` printed 0 under the rtk rewrite) — and every line of it changes anyway
+(`resume.sh` → `st-resume`, `.claude/resume.yaml` → `.tracking/`, `ref-lookup.sh` → `st-resume
+--region`). **Guard:** when a repo's `CLAUDE.md` already imports `AGENTS.md`, the installer skips
+`CLAUDE.md`, since the section arrives through the import — otherwise Claude would read it twice.
+
+**Why the earlier lean below lost:** ARC-D14 made "one source, installed per harness, verified" the
+pattern for the skill, and (b) applies it to the rules. The import chain (a) works at project level
+but is awkward at user level — exactly where the zero-footprint profile lives: `~/.claude/CLAUDE.md`
+would need `@~/.codex/AGENTS.md`, pointing Claude's config into Codex's home, and since Codex cannot
+import, `AGENTS.md` must hold the full text regardless. **Out of scope:** whether this repo's whole
+16 KB `CLAUDE.md` should become an `AGENTS.md` — a repo-level decision.
+
+*The original analysis, kept for the record:*
 
 `AGENTS.md` carries the session rules; `CLAUDE.md` imports it with `@AGENTS.md`. The `@` import is
 already proven on this machine — the user's global `CLAUDE.md` imports `@RTK.md` and `@WSL.md`.
@@ -484,6 +596,104 @@ Two constraints from the source (§ "Codex facts"): Codex's loader has **no `@`-
 `AGENTS.md` must be self-contained — the import can only point one way, `CLAUDE.md` → `AGENTS.md`.
 And Codex caps the combined project docs at **32 KiB** (`project_doc_max_bytes`); this repo's
 `CLAUDE.md` is 16,001 bytes today.
+
+### ARC-D16 — Is an external tracking folder versioned? *(decided)*
+
+**"External" never implied "unversioned"; this doc had merged two separate choices** — where the
+files live, and whether git tracks them. An external folder can be its own dedicated, local-only git
+repo, with the project repo still untouched.
+
+**What that returns.** Three of git's four jobs in the transaction (ARC-D2) come back: the
+clean-tree precondition, rollback, and persist. The fourth, the harvest boundary, is about the
+*project's* commits and is unaffected. It costs almost nothing: `SubprocessGit(repo_root)` runs every
+command with `cwd = repo_root` (`gitio.py:14-20`) and is built in one place (`cli.py:235`), so the
+same class pointed at the tracking folder *is* the external store — no second implementation.
+
+**What stays:** temp-and-rename and the conflict-copy check (the working files can still be synced),
+and the stale-base check, since every arc shares one working tree with no branches to separate them.
+
+**What it adds for free:** `git log` in the tracking repo is a central log across arcs, with diffs;
+and all arcs are visible from anywhere, so there are no branches to scan.
+
+| | in-branch | external, own git repo |
+|---|---|---|
+| Visible from other worktrees | only after merge | immediately |
+| Travels with the code and the PR | yes | no |
+| Concurrent edits to shared files | loud at merge | the stale-base check |
+| Footprint in the project repo | `.tracking/` committed | none |
+
+**The hazard: a `.git` folder inside a sync folder.** There are reports of OneDrive corrupting
+repositories, and MathWorks recommends keeping repositories outside the sync folder (§ Sources).
+`git init --separate-git-dir=<local path>` keeps the repo's data outside and leaves only a small
+pointer *file* named `.git` in the folder. **Measured** in a simulated folder, with a path containing
+spaces: `.git` is a regular file; the clean check, a detected bad write, `git checkout` rollback and
+commit all work; only the pointer and the working files sit in the folder. **Not tested on real
+OneDrive**, and no source confirms it there (§ "Still unverified").
+
+**Backup, per location of the git data:** with OneDrive + a local git dir, OneDrive holds the current
+files and git holds the history locally, so losing the machine loses the history but not the files.
+
+**Decided (user, 2026-11-05):**
+
+1. **External is always its own git repo in v1.** The store has one implementation; the
+   snapshot-and-restore in ARC-D10 is not built. The user's original idea was a OneDrive option
+   *without* git — **deferred, not dropped**: it stays recorded as the design for a
+   `versioning: none` mode, built when it is wanted.
+2. **The git data always lives in a separate local folder**, wherever the tracking folder is — one
+   behaviour, no detecting which folders are synced. Default on native Windows:
+   `%LOCALAPPDATA%\session-tracking\<repo>.git`. `AppData\Local` is not part of OneDrive's folder
+   backup (which covers Desktop / Documents / Pictures), so a default under `Documents` could land
+   inside OneDrive unnoticed — believed, not tested here.
+3. **Providers are install presets, not storage modes** (user, 2026-11-05). OneDrive first, Google
+   Drive possibly later. A preset supplies the default base folder, the "keep files on this device"
+   instruction (OneDrive: "Always keep on this device"; Google Drive: probably "Mirror files" rather
+   than "Stream files" — unverified), its conflict-copy naming (checked against ARC-D10's shape rule
+   before the preset ships), and a one-time install check. Adding a provider is a preset plus that
+   check — no pipeline change.
+
+**Measured (2026-11-05, simulated `OneDrive - Corp` and `AppData\Local` folders, three handoff
+commits):** the synced folder held **5 files** (the `.git` pointer + four content files) while the
+local git data held **34** and growing — the small files the corruption reports concern, kept out of
+OneDrive. The git data stores **no path back** to the folder (`core.worktree` unset), so:
+
+| Event | Result |
+|---|---|
+| the tracking folder is moved or renamed | **still works** — the pointer moves with the folder; 3 commits readable, status clean |
+| the git data folder is lost (new machine, AppData cleanup) | git reports `Not a git repository`; files intact, history gone. The pipeline must turn that into a clear message ("tracking history missing at …: start a fresh history, or restore it"), not pass git's bare error through |
+| OneDrive copies the pointer to another device | harmless under one-machine scope (ARC-D10): it points at a path that does not exist there |
+
+**Accepted cost:** history is not backed up off the machine. OneDrive keeps the current files and its
+own per-file versions, so losing the laptop loses `git log`, not content. If it ever matters: a
+periodic `git bundle` — one file, so safe to sync — saved into the tracking folder.
+
+### ARC-D17 — Native Windows: a bash-free workflow *(decided: in v1)*
+
+**The work setup runs native Windows** (user, 2026-11-05). The engine is portable Python, but every
+entry point the user and the agent actually touch goes through bash. Measured (2026-11-05):
+
+| Where | Bash dependency |
+|---|---|
+| **every handoff** | the Python engine itself runs `rotate-session-log.sh` (`handoff/mechanics.py:153`) |
+| resume | `ref_key:` steps run `ref-lookup.sh` (`resume/steps.py:216`); the shipped `resume.yaml` has two `run:` steps written in bash (`$(…)`, `\|\| true`) |
+| the agent's instructions | `SKILL.md` says to run `handoff-harvest.sh`, `ref-lookup.sh`, `run-handoff.sh`; the injected CLAUDE.md section says to run `resume.sh` |
+| shipped files | four: `resume.sh`, `rotate-session-log.sh`, `handoff-harvest.sh`, `handoff/run-handoff.sh` |
+
+Claude Code on Windows is believed to run commands through Git Bash, so it might cope; **Codex on
+Windows runs them in PowerShell**, where none of this works (neither tested here). Decided (user,
+2026-11-05) — **in v1**, because the zero-footprint profile is the work setup:
+
+1. **Rotation and harvest move into the Python package** — they are small (3.5 KB and 1.6 KB of bash).
+2. **Skills, rules and hooks call the package's commands** — `st-handoff`, `st-resume`, plus an
+   `st-harvest` — never a `.sh` path. `uv tool install` produces Windows launchers for console
+   entry points (believed; § "Still unverified"). This also fits ARC-D14's byte-stable hook command:
+   `st-resume --hook` is the same string on every platform.
+3. **The shipped `resume.yaml` uses built-in step kinds only** — the two bash `run:` steps become
+   native kinds. `run:` stays available, at the repo's own risk of being platform-specific.
+4. **Regions are fetched through the package, not `ref-lookup.sh`** — e.g. `st-resume --region
+   <role>`. **This also serves ARC-D12:** the stale-base check needs a fetch that returns each
+   region's hash, so one new command covers both Windows and concurrency.
+5. **The `.sh` files survive only as thin POSIX wrappers** over the `st-*` commands, so the four repos
+   on v11 keep working while their instructions move to the commands (§ Migration).
 
 <!-- ref:session-arcs-codex-facts -->
 ## Codex facts — verified from source
@@ -560,6 +770,12 @@ probes did **not**. The stream carried no hook events.
 |---|---|
 | A SessionStart hook fires in the **interactive** TUI as it does in `exec` | the TUI probe's prompt never submitted, so no session record was written. Low risk — both modes share the hook engine and `exec` fired it — but unobserved |
 | Claude Code reads `AGENTS.md` directly only when no `CLAUDE.md` exists (v2.1.277+), and expands `@AGENTS.md` inside `CLAUDE.md` | Claude Code memory docs (`code.claude.com/docs/en/memory.md`), via a docs agent's summary — not yet seen live |
+| A separate git dir (ARC-D16) behaves on **real** OneDrive: only the pointer and working files sync, and commits are not blocked by sync locks | measured only in a simulated folder; run one handoff against a real OneDrive folder at install time |
+| OneDrive's conflict-copy naming (`context-MACHINENAME.md`, ARC-D10) | documented convention, untested here; the check matches the shape, so only a tool that changes the base name would escape it |
+| On native Windows: Claude Code runs commands through Git Bash; Codex runs them in PowerShell; `uv tool install` yields `.exe` launchers for `st-*` (ARC-D17) | believed, not tested — one install + one handoff on the work machine settles all three |
+| `AppData\Local` is outside OneDrive's folder backup (ARC-D16) | believed; check OneDrive's backup settings on the work machine |
+| Codex reads **user-level** skills from `~/.agents/skills/` and user instructions from `~/.codex/AGENTS.md` (ARC-D14) | source only — the live probe ran at repo level. The zero-footprint profile installs everything at user level, so this is the work setup's main path |
+| The Codex **app**'s "new local worktree" creates a detached HEAD under `$CODEX_HOME/worktrees/` (ARC-D14) | inferred from the open-source `codex-worktree` crate, which says it implements the Desktop contract; not observed in the app |
 <!-- /ref:session-arcs-unverified -->
 
 ## Migration — v11 → v12
@@ -576,6 +792,8 @@ probes did **not**. The stream carried no hook events.
 - **Harvest:** `last_handoff_head` when an arc records one; the legacy subject grep otherwise.
   Candidate: `--no-merges` — a merge that lands after a handoff is otherwise credited to the next
   session (measured on the P3 branch, § "The live case").
+- **Bash-free entry points (ARC-D17):** instructions, skills and hooks move from `.sh` paths to the
+  `st-*` commands; the four `.sh` files remain as thin POSIX wrappers so v11 repos keep working.
 - **Every tool that names a `.claude/` tracking path follows the move — found by grep, not by
   memory.** Known: LTG's `ltg/corpus.yaml` (`include_roots` lists `.claude/session-context.md`,
   `.claude/tasks.md`, `.claude/archive/`); the arc equivalents are the shared `context.md`, the task
@@ -630,3 +848,6 @@ safe **as long as the P3 branch's next handoff happens as an arc** — it is the
 - Codex hooks deep dive (third-party) — https://codex.danielvaughan.com/2026/03/26/codex-cli-hooks-deep-dive
 - Ollama: Codex — https://docs.ollama.com/codex
 - Codex CLI source — https://github.com/openai/codex (read at `780d7ab`, 2026-10-08)
+- OneDrive corrupting git repositories (user reports) — https://techcommunity.microsoft.com/discussions/onedriveforbusiness/onedrive-is-corrupting-my-git-repositories/3898283
+- Keep repositories outside the sync folder (MathWorks) — https://www.mathworks.com/matlabcentral/answers/2056649-projects-git-and-onedrive-repository-corruption
+- `--separate-git-dir` walkthrough — https://rakhesh.com/coding/how-to-move-separate-the-git-folder-out-of-your-working-tree/
