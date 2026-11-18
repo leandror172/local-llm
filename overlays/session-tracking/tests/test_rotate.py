@@ -200,7 +200,10 @@ def test_no_previous_logs_pointer_written(tmp_path):
 # ---- --dry-run writes nothing ----------------------------------------------
 
 def test_dry_run_writes_nothing(tmp_path):
-    """--dry-run prints what would happen but makes no filesystem changes."""
+    """--dry-run prints what would happen but makes no filesystem changes.
+
+    Blind spot: `_setup` pre-creates archive/, so this cannot see that --dry-run creates it.
+    `test_rotate_golden.py::test_known_defect_dry_run_creates_the_archive_dir` pins that."""
     log_path, archive_dir = _setup(tmp_path, SESSION_LOG_THREE)
     original_log = log_path.read_text()
 
