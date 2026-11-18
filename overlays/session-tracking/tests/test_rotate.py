@@ -335,3 +335,25 @@ def test_mechanics_rotate_default_keep_is_1():
     assert sig.parameters["keep"].default == 1, (
         f"mechanics.rotate keep default should be 1, got {sig.parameters['keep'].default}"
     )
+
+
+# ---- mechanics.rotate runs in-process (session-arcs step 0.2) ---------------
+
+def test_mechanics_rotate_never_runs_the_installed_script(tmp_path):
+    """The installed script is POISONED (exits 1 without rotating). Running it, as mechanics did
+    before step 0.2, fails this test; the in-process port ignores it and rotates."""
+    from sessiontracking.handoff import mechanics
+
+    _setup(tmp_path, SESSION_LOG_THREE)
+    poisoned = tmp_path / ".claude" / "tools" / "rotate-session-log.sh"
+    poisoned.write_text("#!/bin/sh\necho poisoned >&2\nexit 1\n")
+    poisoned.chmod(0o755)
+
+    result = mechanics.rotate(tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert "Done. Archived 2 entries." in result.stdout
+    assert sorted(p.name for p in (tmp_path / ".claude" / "archive").iterdir()) == [
+        "session-log-2026-06-11-s88-stage-promote-implementation.md",
+        "session-log-2026-06-12-s89-handoff-pipeline-fixes-p1-p5.md",
+    ]

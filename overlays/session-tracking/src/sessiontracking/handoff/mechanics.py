@@ -3,13 +3,15 @@
 # F5 "mechanics" module for deterministic session-handoff pipeline.
 # Pure stdlib, no async, no httpx.
 
+import io
 import re
 from dataclasses import dataclass, field
 from datetime import date as dt_date
 from pathlib import Path
-from subprocess import CompletedProcess, run
+from subprocess import CompletedProcess
 from typing import Any, Dict, List, Tuple
 
+from sessiontracking.handoff import rotation
 from sessiontracking.register.locator import locate, Region
 
 
@@ -149,14 +151,16 @@ def apply_field(text: str, region: Region, value: str) -> str:
 
 
 def rotate(repo_root: Path, keep: int = 1) -> CompletedProcess:
-    """Run the rotate-session-log.sh script with --keep argument."""
-    script_path = repo_root / ".claude" / "tools" / "rotate-session-log.sh"
-    result = run(
-        [str(script_path), "--keep", str(keep)],
-        capture_output=True,
-        text=True
-    )
-    return result
+    """Rotate the session log IN-PROCESS — no bash (session-arcs step 0.2, ARC-D17).
+
+    Returns a ``CompletedProcess``-shaped result so the orchestrator's contract is unchanged: it
+    reads ``returncode`` and ``stderr``. An I/O error raises instead, and the orchestrator's
+    rollback catches it exactly as it caught a nonzero exit.
+    """
+    argv = ["--keep", str(keep)]
+    out, err = io.StringIO(), io.StringIO()
+    returncode = rotation.main(argv, Path(repo_root), out=out, err=err)
+    return CompletedProcess(["rotation", *argv], returncode, out.getvalue(), err.getvalue())
 
 
 def _extract_heading_numbers(log_text: str) -> List[int]:

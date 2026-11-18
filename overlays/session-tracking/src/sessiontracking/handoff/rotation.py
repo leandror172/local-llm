@@ -17,6 +17,7 @@ Everything works on BYTES, never decoded text, because three bash behaviours dep
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from typing import List, Sequence, TextIO
@@ -30,7 +31,11 @@ def split_lines(data: bytes) -> List[bytes]:
     Only ``b"\\n"`` ends a line. A final line with no terminator is returned as-is (without one).
     ``b"".join(split_lines(data)) == data`` always holds. Empty input gives ``[]``.
     """
-    raise NotImplementedError
+    parts = data.split(b"\n")
+    lines = [part + b"\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
 
 
 def entry_starts(lines: List[bytes]) -> List[int]:
@@ -39,7 +44,7 @@ def entry_starts(lines: List[bytes]) -> List[int]:
     Mirrors ``grep -n "^## 20"`` — purely line-based, so a matching line inside a code fence counts
     too (a pinned, kept defect).
     """
-    raise NotImplementedError
+    return [i for i, line in enumerate(lines) if line.startswith(b"## 20")]
 
 
 def archive_name(heading: bytes) -> str:
@@ -56,7 +61,22 @@ def archive_name(heading: bytes) -> str:
       ``[a-z0-9]`` becomes ``-``; runs of ``-`` collapse to one; ONE leading and ONE trailing ``-``
       removed; THEN cut to the first ``SLUG_MAX`` characters (so a ``-`` at position 40 survives).
     """
-    raise NotImplementedError
+    date_match = re.search(rb"[0-9]{4}-[0-9]{2}-[0-9]{2}", heading)
+    entry_date = date_match.group(0).decode("ascii") if date_match else "unknown-date"
+
+    number_match = re.search(rb"Session ([0-9]+)", heading)
+    entry_n = number_match.group(1).decode("ascii") if number_match else "0"
+
+    title = re.sub(rb"^.*Session [0-9]*: ", b"", heading, count=1)
+    if title == heading:
+        title = b""
+
+    slug = re.sub(rb"[^a-z0-9]", b"-", title.lower())
+    slug = re.sub(rb"-+", b"-", slug).strip(b"-")[:SLUG_MAX]  # strip after collapse = one each
+
+    if slug:
+        return f"session-log-{entry_date}-s{entry_n}-{slug.decode('ascii')}.md"
+    return f"session-log-{entry_date}-s{entry_n}.md"
 
 
 def rotate_log(
@@ -89,7 +109,38 @@ def rotate_log(
     Printed headings are the heading bytes decoded as UTF-8. Every message is one line ending in
     ``\\n``, written to ``out``.
     """
-    raise NotImplementedError
+    archive_dir.mkdir(parents=True, exist_ok=True)
+
+    data = session_log.read_bytes() if session_log.exists() else b""
+    lines = split_lines(data)
+    entry_indices = entry_starts(lines)
+
+    count = len(entry_indices)
+    if count <= keep:
+        print(f"session-log.md has {count} session entries (threshold: {keep}) — no rotation needed.", file=out)
+        return
+
+    for i in range(keep, count):
+        start_line = entry_indices[i]
+        end_line = entry_indices[i + 1] if i + 1 < count else len(lines)
+        heading = lines[start_line].rstrip(b"\n")
+        entry_bytes = b"".join(lines[start_line:end_line])
+        name = archive_name(heading)
+
+        if dry_run:
+            print(f"[dry-run] Would archive: {heading.decode('utf-8')} → {name}", file=out)
+        else:
+            print(f"Archiving: {heading.decode('utf-8')} → {name}", file=out)
+            (archive_dir / name).write_bytes(entry_bytes)
+
+    if dry_run:
+        print("[dry-run] No changes made.", file=out)
+        return
+
+    new_log_data = b"".join(lines[:entry_indices[keep]])
+    session_log.write_bytes(new_log_data)
+
+    print(f"Done. Archived {count - keep} entries. session-log.md now has {keep} entries.", file=out)
 
 
 def main(
@@ -101,7 +152,7 @@ def main(
 ) -> int:
     """The script's command line: ``[--keep N] [--dry-run]``, in any order. Returns the exit code.
 
-    - ``--keep N`` sets ``keep`` (default 1); a missing or non-integer ``N`` prints
+    - ``--keep N`` sets ``keep`` (default 1); a missing, non-integer or negative ``N`` prints
       ``--keep needs an integer`` to ``err`` and returns 1.
     - ``--dry-run`` sets ``dry_run``.
     - Any other argument prints ``Unknown argument: {arg}`` to ``out`` and returns 1 BEFORE anything
@@ -109,4 +160,36 @@ def main(
     Otherwise calls ``rotate_log(repo_root / ".claude" / "session-log.md",
     repo_root / ".claude" / "archive", keep=..., dry_run=..., out=out)`` and returns 0.
     """
-    raise NotImplementedError
+    keep = 1
+    dry_run = False
+
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--keep":
+            if i + 1 >= len(argv):
+                print("--keep needs an integer", file=err)
+                return 1
+            try:
+                keep = int(argv[i + 1])
+                if keep < 0:
+                    raise ValueError
+            except ValueError:
+                print("--keep needs an integer", file=err)
+                return 1
+            i += 2
+        elif arg == "--dry-run":
+            dry_run = True
+            i += 1
+        else:
+            print(f"Unknown argument: {arg}", file=out)
+            return 1
+
+    rotate_log(
+        repo_root / ".claude" / "session-log.md",
+        repo_root / ".claude" / "archive",
+        keep=keep,
+        dry_run=dry_run,
+        out=out,
+    )
+    return 0
