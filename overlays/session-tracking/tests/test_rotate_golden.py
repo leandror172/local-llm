@@ -7,9 +7,9 @@
 # (`tools/` excluded — it only holds the script under test). `test_rotate.py` keeps the older
 # substring contract tests; these goldens are what a port must reproduce.
 #
-# Implementation seam: `rotate` is parametrized over IMPLEMENTATIONS. Today only the bash
-# script exists. Step 0.2 adds the in-process Python port as a second entry and every golden
-# runs against both, unchanged.
+# Implementation seam: `rotate` is parametrized over IMPLEMENTATIONS — the bash script and, since
+# step 0.2, the in-process Python port (`sessiontracking.handoff.rotation`). Every golden runs
+# against both, unchanged, except where AB-D8 flips one (see `_bash_keeps_this_defect`).
 #
 # Goldens marked KNOWN DEFECT pin today's behaviour where it contradicts the script's own
 # header or intent. Whether a port keeps or fixes each one is an open build decision; until
@@ -18,6 +18,7 @@
 # Fixtures are bytes literals on purpose: a CRLF or no-final-newline fixture stored as a file
 # would be at the mercy of git's line-ending conversion on checkout.
 
+import io
 import os
 import shutil
 import subprocess
@@ -68,12 +69,29 @@ def _run_bash(root: Path, *args: str) -> Outcome:
     )
 
 
-IMPLEMENTATIONS = {"bash": _run_bash}
+def _run_python(root: Path, *args: str) -> Outcome:
+    # Imported here so the bash variant still collects if the port fails to import.
+    from sessiontracking.handoff import rotation
+
+    out, err = io.StringIO(), io.StringIO()  # newline="\n" by default: no CR translation
+    returncode = rotation.main(list(args), root, out=out, err=err)
+    return Outcome(returncode, out.getvalue(), err.getvalue(), _snapshot(root / ".claude"))
+
+
+IMPLEMENTATIONS = {"bash": _run_bash, "python": _run_python}
 
 
 @pytest.fixture(params=sorted(IMPLEMENTATIONS))
 def rotate(request):
     return IMPLEMENTATIONS[request.param]
+
+
+def _bash_keeps_this_defect(request, reason: str) -> None:
+    """AB-D8: the port FIXES this defect, so the golden expects the corrected output and the
+    bash variant is a STRICT xfail — it must keep failing, which keeps the defect pinned (an
+    XPASS is reported as a failure). Removed with the bash at step 0.7."""
+    if request.node.callspec.params["rotate"] == "bash":
+        request.applymarker(pytest.mark.xfail(strict=True, reason=f"AB-D8, bash keeps it: {reason}"))
 
 
 def _layout(root: Path, log: bytes, archive: Optional[Tree] = None) -> None:
@@ -243,6 +261,25 @@ def test_crlf_bytes_are_preserved_and_the_cr_leaks_into_stdout(tmp_path, rotate)
     )
 
 
+def test_a_lone_cr_is_not_a_line_break(tmp_path, rotate):
+    """Only LF ends a line (grep/sed semantics). `bytes.splitlines` would also split at a lone CR,
+    cutting the heading to "...Old" and renaming the archive."""
+    spilled = b"## 2026-01-01 - Session 1: Old\rTitle\nbody\rmore\n"
+    _layout(tmp_path, HEADER + E91 + spilled, archive={})
+
+    assert rotate(tmp_path) == Outcome(
+        0,
+        archiving("## 2026-01-01 - Session 1: Old\rTitle", "session-log-2026-01-01-s1-old-title.md")
+        + done(1),
+        "",
+        {
+            "archive/": DIR,
+            "archive/session-log-2026-01-01-s1-old-title.md": spilled,
+            "session-log.md": HEADER + E91,
+        },
+    )
+
+
 # ---- known defects ------------------------------------------------------------------
 
 def test_known_defect_dry_run_creates_the_archive_dir(tmp_path, rotate):
@@ -259,14 +296,13 @@ def test_known_defect_dry_run_creates_the_archive_dir(tmp_path, rotate):
     )
 
 
-def test_known_defect_unterminated_final_line_is_lost(tmp_path, rotate):
-    """KNOWN DEFECT — the last entry ends at `wc -l`, which counts newlines, so a final line
-    with no newline is left out of the archive; the truncation then removes it from the log.
-    The line exists nowhere afterwards.
-
-    AB-D8: the Python port FIXES this (step 0.2). There, this golden flips to the corrected
-    output and its bash variant becomes xfail(strict=True) until step 0.7 retires the bash."""
-    _layout(tmp_path, HEADER + E91 + b"## 2026-01-01 - Session 1: Old\nbody1\nno-eol", archive={})
+def test_unterminated_final_line_is_archived_not_lost(tmp_path, rotate, request):
+    """AB-D8 FLIP. The bash ends the last entry at `wc -l`, which counts newlines, so a final line
+    with no newline is left out of the archive and the truncation then removes it from the log —
+    it exists nowhere afterwards. The port archives it, byte-exact (no newline is added)."""
+    _bash_keeps_this_defect(request, "an unterminated final line is lost")
+    spilled = b"## 2026-01-01 - Session 1: Old\nbody1\nno-eol"
+    _layout(tmp_path, HEADER + E91 + spilled, archive={})
 
     assert rotate(tmp_path) == Outcome(
         0,
@@ -274,7 +310,7 @@ def test_known_defect_unterminated_final_line_is_lost(tmp_path, rotate):
         "",
         {
             "archive/": DIR,
-            "archive/session-log-2026-01-01-s1-old.md": b"## 2026-01-01 - Session 1: Old\nbody1\n",
+            "archive/session-log-2026-01-01-s1-old.md": spilled,
             "session-log.md": HEADER + E91,
         },
     )

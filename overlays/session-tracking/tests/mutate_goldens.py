@@ -57,7 +57,7 @@ MUTATIONS = [
      {"test_known_defect_dry_run_creates_the_archive_dir[bash]"}),
     ("R2 unterminated final line counted", ROTATE,
      'TOTAL_LINES=$(wc -l < "$SESSION_LOG")', "TOTAL_LINES=$(awk 'END{print NR}' \"$SESSION_LOG\")",
-     {"test_known_defect_unterminated_final_line_is_lost[bash]"}),
+     {"test_unterminated_final_line_is_archived_not_lost[bash]"}),
     ("R3 edges stripped after truncation", ROTATE,
      "    | sed 's/^-//; s/-$//' \\\n    | cut -c1-40 \\",
      "    | cut -c1-40 \\\n    | sed 's/^-//; s/-$//' \\",
@@ -72,7 +72,8 @@ MUTATIONS = [
     ("R6 CR stripped from the heading", ROTATE,
      'heading=$(sed -n "${ENTRY_LINES[$i]}p" "$SESSION_LOG")',
      'heading=$(sed -n "${ENTRY_LINES[$i]}p" "$SESSION_LOG" | tr -d "\\r")',
-     {"test_crlf_bytes_are_preserved_and_the_cr_leaks_into_stdout[bash]"}),
+     {"test_crlf_bytes_are_preserved_and_the_cr_leaks_into_stdout[bash]",
+      "test_a_lone_cr_is_not_a_line_break[bash]"}),
     ("R7 an existing archive is kept", ROTATE,
      '    sed -n "${ENTRY_LINES[$i]},${end_line}p"',
      '    [[ -e "$ARCHIVE_DIR/$archive_filename" ]] || sed -n "${ENTRY_LINES[$i]},${end_line}p"',
@@ -86,10 +87,13 @@ def _red_goldens(workdir: Path, golden: str) -> set:
          "--rootdir", str(workdir), str(workdir / "tests" / golden)],
         capture_output=True, text=True,
     )
-    return {
+    # Only the bash variants: these mutations edit the bash, and the golden files also run
+    # the Python ports, which a bash mutation cannot affect.
+    red = {
         line.split(" - ")[0].split("::", 1)[1]
         for line in proc.stdout.splitlines() if line.startswith("FAILED ")
     }
+    return {test for test in red if "[bash" in test}
 
 
 def main() -> int:
