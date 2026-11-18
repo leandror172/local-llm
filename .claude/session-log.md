@@ -1,47 +1,50 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — oficina P3 (context & prompt assembly); P3-D1 FROZEN, P3-D10 open, criterion 3 outstanding as D1's acceptance condition
-**Current Session:** 2026-08-20 — Session 140: P3-D1 FROZEN on (B) — four operations, the magnitude corrected AT the freeze, and remedy 2 built + measured live
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): design + build plan done, Phase 0 next; oficina P3 parked on feat/p3-d10-freeze (P3-D10 frozen there) until adopted as the first arc
+**Current Session:** 2026-11-18 — Session 141: Session arcs — design complete (17 decisions) and the v12 build plan (7 more), all user-decided; no code
 
 ---
-## 2026-08-20 - Session 140: P3-D1 FROZEN on (B) — four operations, the magnitude corrected AT the freeze, and remedy 2 built + measured live
+## 2026-11-18 - Session 141: Session arcs — design complete (17 decisions) and the v12 build plan (7 more), all user-decided; no code
 
 ### Context
 
-Opened as a "discuss next steps" session against the s139 handoff, whose Next named P3-D1's remedy set. Orientation found the decision itself still formally OPEN, so the session became: measure what the remedy is actually worth, freeze the entry, then build the cheapest operation and check the model can reach it.
+Opened 2026-10-08 on `feat/p3-d10-freeze` with: discuss changes to the session handoff — tracking multiple sessions, different folders, compatibility with other agent harnesses like Codex. It became one long design session across seven resumes (2026-10-08 → 2026-11-18) on a new `feat/session-arcs`, cut from master: the whole design decided question by question by the user, then a build plan. No code written; the tracking files had stood at s140 since 2026-08-20.
 
 ### What Was Done
 
-- **Split 5b's constant slice — the resolver extension converts 17.4%, not 30.4%.** `bound_names`/`_names_in` added to the census; `classify` gained `before_bound` and two keys; cuts made durable in a new `census_report.py` + `run-census-report.sh`. 487 real edits re-measured.
-- **P3-D1 FROZEN on (B), four operations** — with s137's caveats carried INSIDE the entry, the reconciled vocabulary, the corrected magnitude, and criterion 3 attached as an acceptance condition.
-- **P3-D10 created** and s136's 89-line "who chooses" re-argument MOVED into it verbatim; the residue claim in D1's own body struck in place rather than reworded.
-- **Remedy 2 built** — module constants addressable, `Constant`/`ClassConstant`, `shared_binding` refusal, `SharedBinding` raised from `find_units`.
-- **Remedy 2 measured live** — a forcing `--corpus constant`, 24 generations: 12/12 fidelity, 0/12 degeneration, 0/12 shape defects, 30 output tokens flat.
-- **Two instrument fixes**: the prompt's kind list now RENDERED from `KINDS`; `body_units` now uses `_addressable_names`.
-- **Memory + index propagation**: the unit-addressing contract written to vision KNOWLEDGE; four index rows corrected; a stale ⚠️ in `benchmarks/.memories/QUICK.md` claiming its tests run in no suite (closed s138) removed.
-- Suite **954 → 1009**; benchmarks 116 → 170. **PR #94 open**, 8 commits.
+- docs(session-arcs): design plan — arcs, .tracking, per-arc numbering (ARC-D1–D15)
+- docs(session-arcs): Codex facts — verified from source at 780d7ab and live on 0.162.1
+- docs(session-arcs): close the unverified set — .agents/skills, TUI hook trust, merge=union measured unsafe
+- docs(session-arcs): ARC-D6 + ARC-D7 decided — the shared/arc split, measured
+- docs(session-arcs): ARC-D8/D11/D12/D13 decided — an arc outlives its branches
+- docs(session-arcs): design complete — ARC-D9, D10, D14–D17 decided (17/17)
+- docs(session-arcs): build plan — v12 in six phases; T-142 filed
+- docs(session-arcs): AB-D1..D5 decided — harvest uses --first-parent --no-merges
+- `feat/p3-d10-freeze` pushed to origin — its 4 commits from 2026-09-08 had no remote copy; `feat/session-arcs` pushed after each round
+- latent-topic-graph: `L-34` filed and pushed (`3c52d9f`) — verify whether `arc:` blocks should become LTG anchors once v12 lands
+- Codex CLI 0.162.1 installed by the user; every probe ran against an isolated `CODEX_HOME` and throwaway repos under `~/workspaces/tmp/` — the user's real `~/.codex` untouched
+- Harvest also listed `PR: P3-D1 FROZEN…` (`71c1fa0`) — s140's PR merge, merged after s140 handed off; dropped by hand, a live instance of AB-D1
 
 ### Decisions Made
 
-- **(B) over (A)/(C)/(D)**, on criteria 1 (12/12), 2 (0/12 — the design-killing case), 4 (0/12), 43 tokens flat, and 5a/5b. Provisional by its own terms until criterion 3 runs.
-- **The operation vocabulary is FOUR, not three** — the entry's "closes the entire residue" is true of STRUCTURE and false of EDITS. Static coverage ≠ edit coverage.
-- **"Who chooses" is NOT decided here.** Lifted to P3-D10 rather than frozen alongside a measured half — a fork inside a frozen entry reads as settled, which is the s135 failure.
-- **Criterion 3 is a BUILD, not a gate.** It cannot gate what it depends on, and a probe costing what the build costs is not a probe. Attached as an acceptance condition (P4-D2 pattern) and written into the plan, where it had lived only in `session-log.md`.
-- **`_UNIT_NODES` deleted** — the plan predicted it; measurement showed a pre-filter blocks nothing the dispatch does and makes the rule untestable. One rule, one enforcement point.
-- **Cheapest-first kept, its justification replaced.** The resolver extension is no longer "also largest" — it ties imports alone.
+- **Arcs, not sessions:** a named line of work spanning harness sessions. It outlives its branches (P3 already used four merged PRs), so it binds to its *current* branch — `start` / `adopt` / `bind`, no worktree conversion, and the tools never create branches (Codex app worktrees are detached HEADs: detect and explain)
+- **Per-arc keys, no allocator** (`HR#3`, `HR-7`) — every id minted by its only writer; legacy `sN` / `T-NN` continue outside arcs
+- **Storage:** in-branch by default; an external folder (OneDrive) is its own git repo with its git data in a separate local folder, found through `git config sessiontracking.root`; one machine writes; conflict copies refused; temp-and-rename for every write
+- **Harnesses:** Claude Code + Codex chosen at install through a live `agent_targets`; one skill file copied per harness; a `session-resume` skill instead of a SessionStart hook (today's resume is ~17,300 tokens); the rules injected per harness
+- **v1 is bash-free** (the work laptop is native Windows) and **ships from GitHub at a tag**, with skills and rules bundled in `src/sessiontracking/assets/`
+- **Build order:** Phase 0 changes nothing for v11 repos; the code PR precedes llm's migration PR; history is never moved
 
 ### Next
 
-- **Freeze P3-D10** (recommendation standing from s136), then **criterion 3 as the production BUILD**: graduate the locator to `LanguagePack` #5, emit+apply in `loop.py`, harness-side detection. `replace_unit`-only is a legitimate first increment because detection makes it safe.
-- **Verify the derived feasibility number**: (B) frees ~6144 tokens of prompt budget (~1.75×, not 3× — the 8192 cap already bounds today's damage). Re-run T-122's sweep and report N/27 against 21/27.
-- Review/merge **PR #94**. Converge the **stale LTG index**. Fold **T-139** into the criterion 3 session — it will produce surprising cells.
+- Session-arcs build, Phase 0 step 0.1: characterize `rotate-session-log.sh` + `handoff-harvest.sh` (three merge shapes, git via `subprocess`) — `docs/plans/session-arcs-build.md`
+- P3 is PARKED on `feat/p3-d10-freeze`: its next handoff waits for arcs (adopt as `P3`, first entry `P3#1`) — or takes `s142` by hand, since this session is `s141`
+- Housekeeping: LTG index stale; delete `~/workspaces/tmp/codex-src-2026-10-08` and `codex-e2e-2026-10-10` once no longer needed
 
 ### Gotchas
 
-- **A measurement taken under today's assumptions cannot price a change to those assumptions.** The census's own docstring argued the added/changed conflation was sound — "a module constant has no path whether you are adding it or editing it" — true, until you give it a path. Three load-bearing numbers were wrong the same way this session.
-- **EVERY defect came from a mutation or a reproduction check; none from a green run.** 10/10 mutations caught only after three survived and became tests.
-- **Two mutations both left the suite green, each neutralised by the other** — a rule enforced twice is a rule no single-point mutation can reach.
-- **A definition owned by code must be RENDERED from it, never restated.** The prompt's kind list and `body_units` were each a second copy of "what counts as a unit"; both went stale the moment `KINDS` grew — one making the new capability unreachable by the model, the other reporting twelve correct answers as fragments.
-- **My own cut definition would have "corrected" a CORRECT published number** — `"oficina/"` also matches `tests/oficina/`. Caught only by checking the new table against s139's.
-- **I wrote "PR #93" into a memory file before the PR existed.** It is #94.
-- The reading guide already recorded the backgrounded-call verdict gap (T-128), so a "new finding" was dropped before filing — reading beat assuming.
+- **Measurement reversed more leans than reasoning did:** `merge=union` looked safe until a two-branch fixture showed silent task resurrection; `.codex/skills` looked trust-gated until the live probe; "Open deferred tasks" looked like a copy of `tasks.md` until a one-fact spot check (T-132's "SIX sessions behind" exists only in the status block)
+- **`rtk git log` drops merge commits** — it hid a merge during the AB-D1 measurement until a graph view exposed it; verify history with `command git`
+- **`rtk` rewrote `wc -c` to print 0** for a 1,035-byte file — `stat -c %s` measured it
+- **Two ideas sharing one word cost the most:** "external" vs "versioned", "about oficina" vs "who reads it", "resume" vs "change git state" — each split removed a problem rather than solving it
+- **A check that could never fire nearly became a design decision** — ARC-D12's "refuse if the entry number is taken" (the pipeline mints at write time); caught by tracing it, not by a test
+- **A side agent caught a plan-level blind spot:** the work laptop has no checkout to install from — a case the repo's own publish trigger had already named
