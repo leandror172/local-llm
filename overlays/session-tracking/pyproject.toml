@@ -30,6 +30,7 @@ dependencies = [
 [project.scripts]
 st-handoff = "sessiontracking.handoff.cli:main"
 st-resume = "sessiontracking.resume.cli:main"
+st-harvest = "sessiontracking.handoff.harvest:main"
 
 [build-system]
 requires = ["setuptools>=68"]

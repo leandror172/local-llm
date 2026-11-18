@@ -3,14 +3,17 @@
 Not collected by pytest (no `test_` prefix). Run through the wrapper:
     overlays/scripts/mutate-goldens.sh
 
-Each mutation applies one plausible port drift to a scratch copy of the bash script, runs the
-matching golden file against it, and compares the set of goldens that went red with the set
+Each mutation applies one plausible drift to a scratch copy of ONE implementation — a bash
+script under files/, or a Python port under src/ — runs the matching golden file, and compares
+the goldens that went red FOR THAT IMPLEMENTATION ([bash…] or [python…] variants) with the set
 expected below. Exit 0 only when every mutation is caught by EXACTLY its expected goldens —
 a mutation caught by nothing means a golden that cannot fail; one caught by an unexpected
 golden means the goldens no longer say what this table claims.
 
-Lifetime: Phase 0. Once step 0.7 turns the scripts into thin wrappers over the Python ports,
-text mutations of the bash no longer reach the behaviour, and this tool is retired.
+Lifetime: the bash rows retire at step 0.7, when the scripts become thin wrappers. A golden that
+a decision FLIPPED (AB-D1/D8/D9) holds the bash as a strict xfail, so a bash mutation shows only
+when it makes the bash produce the new answer (an XPASS); guards that only the port must keep —
+the boundary walking second parents — are therefore Python rows.
 """
 
 import shutil
@@ -20,8 +23,13 @@ import tempfile
 from pathlib import Path
 
 OVERLAY = Path(__file__).resolve().parent.parent
-HARVEST, ROTATE = "handoff-harvest.sh", "rotate-session-log.sh"
-GOLDENS = {HARVEST: "test_harvest_golden.py", ROTATE: "test_rotate_golden.py"}
+HARVEST, ROTATE = "files/handoff-harvest.sh", "files/rotate-session-log.sh"
+HARVEST_PY = "src/sessiontracking/handoff/harvest.py"
+ROTATE_PY = "src/sessiontracking/handoff/rotation.py"
+GOLDENS = {
+    HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
+    ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
+}
 
 SHAPES_AND_HAZARD = {
     "test_shape1_merge_landing_after_a_handoff[bash]",
@@ -30,28 +38,28 @@ SHAPES_AND_HAZARD = {
     "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]",
 }
 
-# (id, script, exact text replaced, replacement, goldens expected to go red)
+# (id, overlay-relative file, exact text replaced, replacement, goldens expected to go red)
 MUTATIONS = [
     ("H1 listing gets --first-parent --no-merges (AB-D1)", HARVEST,
      'git log "$HANDOFF_SHA"..HEAD', 'git log --first-parent --no-merges "$HANDOFF_SHA"..HEAD',
      SHAPES_AND_HAZARD),
+    # --no-merges alone gives the AB-D1 answer only where a merge brought nothing in — AB-D1's case.
     ("H2 listing gets --no-merges only", HARVEST,
      'git log "$HANDOFF_SHA"..HEAD', 'git log --no-merges "$HANDOFF_SHA"..HEAD',
-     SHAPES_AND_HAZARD),
-    ("H3 boundary search gets --first-parent", HARVEST,
-     "git log -n1 --format=%H --grep", "git log --first-parent -n1 --format=%H --grep",
-     SHAPES_AND_HAZARD - {"test_shape2_arc_merges_master_then_commits[bash]"}),
+     {"test_shape1_merge_landing_after_a_handoff[bash]",
+      "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]"}),
+    # H3 (boundary search gets --first-parent) and H6 (topological listing) RETIRED at 0.3: on
+    # flipped goldens the mutated bash still differs from the new answer, so its strict xfail
+    # holds and nothing can go red. H3's guard is a Python row; H6 has none — a first-parent
+    # chain has one order.
     ("H4 boundary matched on the subject only", HARVEST,
      "HANDOFF_SHA=$(git log -n1 --format=%H --grep='^chore(session-handoff): session ' || true)",
      "HANDOFF_SHA=$(git log --format='%H %s' | grep -m1 '^[0-9a-f]* chore(session-handoff): "
      "session ' | cut -d' ' -f1 || true)",
-     {"test_known_defect_boundary_matches_a_body_line[bash]"}),
+     {"test_a_body_line_quoting_a_handoff_is_not_a_boundary[bash]"}),
     ("H5 fallback lists 19", HARVEST,
      "  git log -n 20 --format='%s'", "  git log -n 19 --format='%s'",
      {"test_no_handoff_falls_back_to_exactly_the_last_20[bash]"}),
-    ("H6 listing in topological order", HARVEST,
-     'git log "$HANDOFF_SHA"..HEAD', 'git log --topo-order "$HANDOFF_SHA"..HEAD',
-     {"test_shape2_arc_merges_master_then_commits[bash]"}),
     ("R1 dry-run skips mkdir", ROTATE,
      'mkdir -p "$ARCHIVE_DIR"', '$DRY_RUN || mkdir -p "$ARCHIVE_DIR"',
      {"test_known_defect_dry_run_creates_the_archive_dir[bash]"}),
@@ -81,19 +89,19 @@ MUTATIONS = [
 ]
 
 
-def _red_goldens(workdir: Path, golden: str) -> set:
+def _red_goldens(workdir: Path, golden: str, target: str) -> set:
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-rf", "-p", "no:cacheprovider",
          "--rootdir", str(workdir), str(workdir / "tests" / golden)],
         capture_output=True, text=True,
     )
-    # Only the bash variants: these mutations edit the bash, and the golden files also run
-    # the Python ports, which a bash mutation cannot affect.
     red = {
         line.split(" - ")[0].split("::", 1)[1]
         for line in proc.stdout.splitlines() if line.startswith("FAILED ")
     }
-    return {test for test in red if "[bash" in test}
+    # Judge only the mutated implementation's variants: a bash mutation cannot reach the port.
+    variant = "[bash" if target.startswith("files/") else "[python"
+    return {test for test in red if variant in test}
 
 
 def main() -> int:
@@ -102,16 +110,18 @@ def main() -> int:
         for index, (name, script, old, new, expected) in enumerate(MUTATIONS):
             workdir = Path(tmp) / str(index)
             shutil.copytree(OVERLAY / "files", workdir / "files")
+            shutil.copytree(OVERLAY / "src", workdir / "src")
+            shutil.copy(OVERLAY / "pyproject.toml", workdir)  # pythonpath = ["src"]
             (workdir / "tests").mkdir()
             shutil.copy(OVERLAY / "tests" / GOLDENS[script], workdir / "tests")
-            target = workdir / "files" / script
+            target = workdir / script
             source = target.read_text()
             if source.count(old) != 1:
                 print(f"STALE  {name}: replaced text occurs {source.count(old)}x, not once")
                 drifted += 1
                 continue
             target.write_text(source.replace(old, new))
-            red = _red_goldens(workdir, GOLDENS[script])
+            red = _red_goldens(workdir, GOLDENS[script], script)
             if red == expected:
                 print(f"caught {name}: {len(red)} red")
                 continue
