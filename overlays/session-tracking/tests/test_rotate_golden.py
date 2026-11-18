@@ -177,6 +177,24 @@ def test_keep_2_spills_only_the_oldest(tmp_path, rotate):
     )
 
 
+def test_keep_0_archives_every_entry_and_leaves_only_the_header(tmp_path, rotate):
+    _layout(tmp_path, HEADER + E91 + E89, archive={})
+
+    assert rotate(tmp_path, "--keep", "0") == Outcome(
+        0,
+        archiving(H91, "session-log-2026-06-15-s91-p1-rotate-rewrite.md")
+        + archiving(H89, N89)
+        + done(2, kept=0),
+        "",
+        {
+            "archive/": DIR,
+            "archive/session-log-2026-06-15-s91-p1-rotate-rewrite.md": E91,
+            f"archive/{N89}": E89,
+            "session-log.md": HEADER,
+        },
+    )
+
+
 def test_existing_archive_with_the_same_name_is_overwritten(tmp_path, rotate):
     _layout(tmp_path, HEADER + E91 + E89, archive={N89: b"an earlier rotation\n"})
 
@@ -219,6 +237,9 @@ def test_unknown_argument_fails_before_touching_anything(tmp_path, rotate):
     # str.lower() would turn İ into "i" plus a combining dot and keep an extra "i".)
     ("## 2026-06-12 - Session 89: İzmir Straße",
      "session-log-2026-06-12-s89-zmir-stra-e.md", "ascii-only-lowercase"),
+    # The session number is copied as TEXT: leading zeros survive.
+    ("## 2026-06-12 - Session 007: Padded number",
+     "session-log-2026-06-12-s007-padded-number.md", "number-kept-as-text"),
     # No "Session N: " — the title is discarded and N falls back to 0.
     ("## 2026-06-12 weird heading with no session number",
      "session-log-2026-06-12-s0.md", "no-session-marker"),

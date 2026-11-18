@@ -357,3 +357,13 @@ def test_mechanics_rotate_never_runs_the_installed_script(tmp_path):
         "session-log-2026-06-11-s88-stage-promote-implementation.md",
         "session-log-2026-06-12-s89-handoff-pipeline-fixes-p1-p5.md",
     ]
+
+
+def test_split_lines_ends_lines_only_at_lf_and_round_trips():
+    from sessiontracking.handoff.rotation import split_lines
+
+    assert split_lines(b"") == []
+    assert split_lines(b"a\n") == [b"a\n"]
+    assert split_lines(b"a\r\nb\rc\nno-eol") == [b"a\r\n", b"b\rc\n", b"no-eol"]
+    for data in (b"", b"a\n", b"a\r\nb\rc\nno-eol", b"\n\n"):
+        assert b"".join(split_lines(data)) == data

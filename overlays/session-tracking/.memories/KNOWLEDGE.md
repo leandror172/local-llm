@@ -208,8 +208,9 @@ Source / more detail: `handoff.py`, `orchestrator.py`;
 <!-- ref:handoff-storage-topology -->
 ## Storage topology — latest-only log + slugged archive
 
-`session-log.md` holds **exactly one entry**: the newest. `rotate-session-log.sh` runs
-with `--keep 1` and archives each spilled entry into its own file:
+`session-log.md` holds **exactly one entry**: the newest. Rotation runs in-process
+(`handoff/rotation.py`, called by `mechanics.rotate` since session-arcs step 0.2 — the shipped
+`rotate-session-log.sh` is the same behaviour for a manual run) with `--keep 1` and archives each spilled entry into its own file:
 
 ```
 session-log-<date>-s<N>-<slug>.md      slug = lowercased, alnum→hyphen, ≤40 chars
