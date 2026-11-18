@@ -790,8 +790,12 @@ probes did **not**. The stream carried no hook events.
 - **Code sites rewritten:** the parsers listed under ARC-D5, plus the `.claude` literals listed under
   "Harness coupling".
 - **Harvest:** `last_handoff_head` when an arc records one; the legacy subject grep otherwise.
-  Candidate: `--no-merges` — a merge that lands after a handoff is otherwise credited to the next
-  session (measured on the P3 branch, § "The live case").
+  **Decided — `--first-parent --no-merges`** (build plan AB-D1, 2026-11-18). This doc first proposed
+  `--no-merges` alone, which is **not enough**: it drops a merge commit but keeps the commits that
+  merge brought in. Measured on a scratch repo where an arc merged master and then committed: plain
+  `git log` and `--no-merges` both credited master's commits to the arc; only
+  `--first-parent --no-merges` listed the arc's own work. It matters exactly when an arc merges
+  master to pick up others' work — step 5.3 of the build plan does so to get the arcs code.
 - **Bash-free entry points (ARC-D17):** instructions, skills and hooks move from `.sh` paths to the
   `st-*` commands; the four `.sh` files remain as thin POSIX wrappers so v11 repos keep working.
 - **Every tool that names a `.claude/` tracking path follows the move — found by grep, not by
@@ -826,11 +830,14 @@ do so as an arc, or after the first has merged.
 Measured on that branch (2026-10-28): the harvest boundary is the s140 handoff commit `36aa48a`, and
 `36aa48a..feat/p3-d10-freeze` lists the four 2026-09-08 commits **plus `71c1fa0`**, the PR #94
 merge — s140's work, merged after s140 handed off. The seed is a skeleton the author edits, so the
-line is dropped by hand; `--no-merges` would drop it by construction (§ Migration).
+line is dropped by hand; `--first-parent --no-merges` drops it by construction (§ Migration,
+build plan AB-D1).
 
-This design session can hand off under the legacy scheme as `s141` on `feat/session-arcs`. That is
-safe **as long as the P3 branch's next handoff happens as an arc** — it is then the only legacy
-`s141`.
+This design session hands off under the legacy scheme, as `s141` on `feat/session-arcs`, **when the
+user says so** (build plan AB-D5). That is safe **as long as the P3 branch's next handoff happens as
+an arc** — or takes `s142` by hand — so that it is the only legacy `s141`. Even if both did mint
+`s141`, the collision would be loud: today both would edit the one shared `session-log.md`, and the
+merge would conflict.
 
 ## Non-goals for v1
 
