@@ -54,6 +54,10 @@ Around it:
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit).
 - `handoff/cli.py` — the CLI, entry point `st-handoff`. `run-handoff.sh` — the thin shim.
+- `handoff/rotation.py` — session-log rotation, called in-process by `mechanics.rotate`
+  (session-arcs step 0.2); `handoff/harvest.py` — `st-harvest` (step 0.3): boundary walks ALL
+  parents and matches the subject; both listings `--first-parent --no-merges` (AB-D1/D8/D9).
+  Both are pinned by goldens shared with the bash (`tests/test_{rotate,harvest}_golden.py`).
 - `resume/` — `config.py` (resume.yaml schema) + `steps.py` (step kinds) + `cli.py`
   (`st-resume`). `resume.sh` is its shim.
 

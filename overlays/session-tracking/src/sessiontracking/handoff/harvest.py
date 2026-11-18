@@ -25,6 +25,8 @@ decoded as UTF-8 explicitly rather than in the platform's default encoding.
 
 from __future__ import annotations
 
+import argparse
+import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional, Sequence, TextIO
@@ -53,7 +55,15 @@ def run_git(repo_root: Path, *args: str) -> str:
     Uses ``subprocess.run`` with an argument list (never ``shell=True``), ``capture_output=True`` and
     ``encoding="utf-8"``. A nonzero exit raises ``GitError(returncode, stderr)``.
     """
-    raise NotImplementedError
+    result = subprocess.run(
+        ["git", *args],
+        cwd=repo_root,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    if result.returncode != 0:
+        raise GitError(result.returncode, result.stderr)
+    return result.stdout
 
 
 def find_boundary(repo_root: Path) -> Optional[str]:
@@ -65,7 +75,15 @@ def find_boundary(repo_root: Path) -> Optional[str]:
     No ``--first-parent`` here: the search must walk second parents. A ``GitError`` (for example a
     repository with no commits yet) also means ``None``, as the bash's ``|| true`` did.
     """
-    raise NotImplementedError
+    try:
+        output = run_git(repo_root, "log", "--format=%H%x1f%s", "--grep=^chore(session-handoff): session ")
+    except GitError:
+        return None
+    for line in output.splitlines():
+        sha, _, subject = line.partition("\x1f")
+        if subject.startswith(HANDOFF_PREFIX):
+            return sha
+    return None
 
 
 def list_subjects(repo_root: Path, boundary: Optional[str]) -> List[str]:
@@ -75,7 +93,11 @@ def list_subjects(repo_root: Path, boundary: Optional[str]) -> List[str]:
     - ``boundary`` is ``None``: ``git log -n 20 --first-parent --no-merges --format=%s``.
     An empty range gives ``[]``. A ``GitError`` propagates.
     """
-    raise NotImplementedError
+    if boundary:
+        args = [*LIST_FLAGS, "--format=%s", f"{boundary}..HEAD"]
+    else:
+        args = [*LIST_FLAGS, "--format=%s", "-n", str(FALLBACK_COUNT)]
+    return run_git(repo_root, "log", *args).splitlines()
 
 
 def main(
@@ -94,4 +116,20 @@ def main(
     3. Return 0. If ``list_subjects`` raises ``GitError``, write its ``stderr`` to ``err`` and return
        its ``returncode``.
     """
-    raise NotImplementedError
+    parser = argparse.ArgumentParser(description="Harvest commits for session handoff")
+    parser.add_argument("--repo-root", type=Path, default=".")
+    args = parser.parse_args(argv)
+
+    repo_root = args.repo_root.resolve()
+
+    boundary = find_boundary(repo_root)
+    if boundary is None:
+        print(FALLBACK_NOTE, file=err)
+    try:
+        subjects = list_subjects(repo_root, boundary)
+    except GitError as exc:
+        err.write(exc.stderr)
+        return exc.returncode
+    for subject in subjects:
+        print(subject, file=out)
+    return 0

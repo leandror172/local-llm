@@ -27,7 +27,8 @@ Packages the session continuity system for any Claude Code project.
   uv tool install --editable <llm-repo>/overlays/session-tracking
   ```
 
-  This puts `st-handoff` and `st-resume` on `PATH`. The bash shims exec them, so existing repo
+  This puts `st-handoff`, `st-resume` and `st-harvest` on `PATH` (re-run the install after a new
+  entry point appears — an editable install picks up code, not new launchers). The bash shims exec them, so existing repo
   paths, hooks, and docs keep working. **Code ships as a package; config ships as an overlay.**
 - **PyYAML** is a package dependency — only `register/registry_io.py` imports it; the safety core
   (`register/locator.py`, `handoff/applier.py`, `handoff/verifier.py`) is stdlib-only
