@@ -207,3 +207,21 @@ def test_prefix_reuse_commit_is_not_a_boundary(tmp_path):
     assert "session 95 — real handoff" not in stdout, (
         f"real handoff commit should be excluded (it is the boundary):\n{stdout}"
     )
+
+
+# ---- the port's git-failure path (session-arcs step 0.3) -------------------
+
+def test_port_writes_gits_stderr_verbatim_and_returns_its_code(tmp_path, monkeypatch):
+    """Pins an inline fix: the delivered port PRINTED git's stderr, adding a second newline."""
+    import io
+    from sessiontracking.handoff import harvest
+
+    def failing_list(repo_root, boundary):
+        raise harvest.GitError(128, "fatal: x\n")
+
+    monkeypatch.setattr(harvest, "find_boundary", lambda repo_root: "abc123")
+    monkeypatch.setattr(harvest, "list_subjects", failing_list)
+    out, err = io.StringIO(), io.StringIO()
+
+    assert harvest.main(["--repo-root", str(tmp_path)], out=out, err=err) == 128
+    assert (out.getvalue(), err.getvalue()) == ("", "fatal: x\n")

@@ -39,6 +39,14 @@ external history (ARC-D16); turning this repo's whole `CLAUDE.md` into an `AGENT
 - **Load-bearing contracts stay Claude-authored** (register schema, orchestrator guards, the store
   seam, installer slots); **leaf modules go to the local coder first**, via oficina, with their tests
   written beforehand (CLAUDE.md § Local Model Usage). Each step below is marked.
+- **How a local-coder step is gated** (measured in 0.2/0.3 — both deliveries needed review):
+  (1) the run's `test_cmd` invokes pytest from the worktree ROOT —
+  `PYTHONPATH=<sub>/src python3 -m pytest -p no:cacheprovider --rootdir=. -c <sub>/pyproject.toml <sub>/tests/…`
+  — because a `cd <sub> && pytest` gate passes vacuously (T-143); (2) on delivery, diff the frozen
+  header against the contract FIRST — the coder deleted the module docstring in 2 of 2 runs and the
+  judge scored that scope 5/5 (T-144); (3) re-run the goldens yourself before trusting
+  `tests_passed`; (4) every inline fix gets a test that fails on the delivered file; (5) record the
+  per-run verdict via `run_result` — reading the run from `oficina watch` injects no template.
 - **Windows-safe by construction:** `pathlib` everywhere, no `shell=True`, no bash in any path the
   workflow runs. Native Windows is only *tested* on the work machine (Phase 5).
 
@@ -182,6 +190,6 @@ on the work laptop's path, whose install needs no AI placement.
 |---|---|---|
 | A ported script differs from the bash in an edge case nobody wrote down | 0.2, 0.3 | 0.1's goldens run against *both* before the bash is retired |
 | A guard that cannot fire | 1.3, 1.5, 3.3 | every guard ships with a fixture where it must fire (the old ARC-D12 number check is the precedent) |
-| Native Windows untestable here | all of 4, 5.5 | `pathlib`, no `shell=True`, no bash — then the work machine settles it, step by step |
+| Native Windows untestable here | all of 4, 5.5 | `pathlib`, no `shell=True`, no bash — then the work machine settles it, step by step. **Pending check (from 0.3):** `harvest.py` decodes git's output as UTF-8, but PRINTING a subject to a piped stdout on native Windows uses the ANSI code page, so a `→` or `İ` in a subject may raise `UnicodeEncodeError` — "Windows-safe by construction" covers the decode, not the print |
 | Migration rewrites history | 5.2 | history stays in place by rule (AB-D4); the grep list reviewed before any edit |
 | The other four repos break on reinstall | 5.4 | the root default stays `.claude`; register v1 still loads; `--verify` gates |
