@@ -58,6 +58,9 @@ Around it:
   (session-arcs step 0.2); `handoff/harvest.py` — `st-harvest` (step 0.3): boundary walks ALL
   parents and matches the subject; both listings `--first-parent --no-merges` (AB-D1/D8/D9).
   Both are pinned by goldens shared with the bash (`tests/test_{rotate,harvest}_golden.py`).
+- `roots.py` — the ONE tracking-root resolver (step 0.4): `Roots(project, tracking)` owns every
+  tracking path; lookup `$SESSION_TRACKING_ROOT` → `git config --local sessiontracking.root` →
+  `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10).
 - `resume/` — `config.py` (resume.yaml schema) + `steps.py` (step kinds) + `cli.py`
   (`st-resume`). `resume.sh` is its shim.
 

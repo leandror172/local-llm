@@ -24,6 +24,7 @@ from sessiontracking.handoff.runlog import (
 )
 from sessiontracking.handoff.mechanics import current_session_number as _current_session_number
 from sessiontracking.handoff.gitio import SubprocessGit
+from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
 
 
 def _parse_args(argv=None):
@@ -35,7 +36,8 @@ def _parse_args(argv=None):
     parser.add_argument("--amend", action="store_true",
                         help="Amend modifier for --payload: additive-only, no header write")
     parser.add_argument("--repo-root", type=str, default=None)
-    parser.add_argument("--registry", type=str, default=None)
+    parser.add_argument("--registry", type=str, default=None,
+                        help="default: <tracking-root>/handoff/registry.yaml")
     return parser.parse_args(argv)
 
 
@@ -50,10 +52,10 @@ def _default_repo_root() -> Path:
         return Path.cwd()
 
 
-def _resolve_registry(args, repo_root: Path) -> Path:
+def _resolve_registry(args, roots: Roots) -> Path:
     if args.registry:
         return Path(args.registry)
-    return repo_root / ".claude/handoff/registry.yaml"
+    return roots.registry
 
 
 def _handle_from_run_dir(run_dir: Path) -> str:
@@ -76,7 +78,7 @@ def _build_result(handle: str, status: str, report, run_dir: Path, run_counts: d
     }
 
 
-def _stage_path(args, repo_root: Path, register: dict, git) -> int:
+def _stage_path(args, roots: Roots, register: dict, git) -> int:
     """--payload path: validate → ingest → in-memory apply → write report → emit JSON.
 
     The run dir is created with status="pending" and stays -pending after this call.
@@ -85,6 +87,7 @@ def _stage_path(args, repo_root: Path, register: dict, git) -> int:
     With --amend: only append/checkoff roles are allowed; scalars not required; no header write.
     Amend mode is persisted to <run_dir>/mode so promote can detect it without user re-input.
     """
+    repo_root = roots.project  # PROJECT operations; tracking files go through `roots`
     amend = getattr(args, "amend", False)
     payload_path = Path(args.payload)
 
@@ -110,7 +113,7 @@ def _stage_path(args, repo_root: Path, register: dict, git) -> int:
         session_number = _current_session_number((repo_root / log_rel).read_text())
     else:
         session_number = peek_session_number(repo_root, log_rel)
-    run_dir = create_run_dir(repo_root, session_number, status="pending")
+    run_dir = create_run_dir(roots, session_number, status="pending")
     write_input(run_dir, payload.raw)  # copy — original untouched until success
 
     # 3. Persist amend flag in sidecar so promote knows the mode without user re-input
@@ -135,12 +138,12 @@ def _stage_path(args, repo_root: Path, register: dict, git) -> int:
     # 5. Success: free the well-known path (delete original — last destructive op)
     payload_path.unlink()
 
-    run_counts = count_runs_by_status(repo_root)
+    run_counts = count_runs_by_status(roots)
     print(json.dumps(_build_result(_handle_from_run_dir(run_dir), "stage_ok", report, run_dir, run_counts)))
     return 0
 
 
-def _already_committed(handle: str, payload, run_dir: Path, repo_root: Path, git) -> bool:
+def _already_committed(handle: str, payload, run_dir: Path, roots: Roots, git) -> bool:
     """Return True if the session title is already in recent git history (idempotency guard).
 
     When True, the caller should return 0 immediately; the promoted dir and JSON result
@@ -151,22 +154,23 @@ def _already_committed(handle: str, payload, run_dir: Path, repo_root: Path, git
                for m in git.log_messages(5)):
         return False
     success_dir = promote_run_dir(run_dir)
-    run_counts = count_runs_by_status(repo_root)
+    run_counts = count_runs_by_status(roots)
     print(json.dumps(_build_result(handle, "committed", None, success_dir, run_counts)))
     return True
 
 
-def _promote_path(args, repo_root: Path, register: dict, git) -> int:
+def _promote_path(args, roots: Roots, register: dict, git) -> int:
     """--id path: find -pending run → idempotency check → run_handoff → promote/fail → emit JSON.
 
     Reads <run_dir>/mode sidecar to detect amend runs (written by --payload --amend at stage time).
     Amend runs skip the idempotency title-suffix check (they never write a session title to the header).
     """
+    repo_root = roots.project  # PROJECT operations; tracking files go through `roots`
     handle = args.id
 
     # 1. Find pending run dir
     try:
-        run_dir = find_pending_run(repo_root, handle)
+        run_dir = find_pending_run(roots, handle)
     except RunNotFoundError as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 1
@@ -178,11 +182,12 @@ def _promote_path(args, repo_root: Path, register: dict, git) -> int:
     payload = parse((run_dir / "input.md").read_text())
 
     # 4. Idempotency check (skipped for amend — no header write, no title in commit message)
-    if not amend and _already_committed(handle, payload, run_dir, repo_root, git):
+    if not amend and _already_committed(handle, payload, run_dir, roots, git):
         return 0
 
     # 5. Full commit path
-    report = run_handoff(repo_root, register, payload, git=git, run_dir=run_dir, amend=amend)
+    report = run_handoff(roots.project, register, payload, git=git, run_dir=run_dir, amend=amend,
+                         roots=roots)
 
     if report.committed:
         final_dir = promote_run_dir(run_dir)
@@ -198,22 +203,22 @@ def _promote_path(args, repo_root: Path, register: dict, git) -> int:
         else:
             status = "failed"
 
-    run_counts = count_runs_by_status(repo_root)
+    run_counts = count_runs_by_status(roots)
     print(json.dumps(_build_result(handle, status, report, final_dir, run_counts)))
     return 0 if status == "committed" else 1
 
 
-def _abort_path(args, repo_root: Path, register: dict, git) -> int:
+def _abort_path(args, roots: Roots, register: dict, git) -> int:
     """--abort path: find -pending run → rename to -aborted → emit JSON."""
     handle = args.abort
     try:
-        run_dir = find_pending_run(repo_root, handle)
+        run_dir = find_pending_run(roots, handle)
     except RunNotFoundError as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 1
 
     aborted_dir = mark_run_aborted(run_dir)
-    run_counts = count_runs_by_status(repo_root)
+    run_counts = count_runs_by_status(roots)
     print(json.dumps({
         "handle": handle,
         "status": "aborted",
@@ -226,18 +231,19 @@ def _abort_path(args, repo_root: Path, register: dict, git) -> int:
 def main(argv=None) -> int:
     args = _parse_args(argv)
     repo_root = Path(args.repo_root or _default_repo_root())
-    registry_path = _resolve_registry(args, repo_root)
     try:
-        register = load_register(registry_path)
-    except RegistryError as e:
+        roots = resolve_roots(repo_root)
+        register = load_register(_resolve_registry(args, roots))
+        check_v1_register_fits(roots)
+    except (RegistryError, RootError) as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 2
     git = SubprocessGit(repo_root)
     if args.payload:
-        return _stage_path(args, repo_root, register, git)
+        return _stage_path(args, roots, register, git)
     if args.abort:
-        return _abort_path(args, repo_root, register, git)
-    return _promote_path(args, repo_root, register, git)
+        return _abort_path(args, roots, register, git)
+    return _promote_path(args, roots, register, git)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from typing import List, Sequence, TextIO
 
+from sessiontracking.roots import Roots
+
 SLUG_MAX = 40
 
 
@@ -145,7 +147,7 @@ def rotate_log(
 
 def main(
     argv: Sequence[str],
-    repo_root: Path,
+    roots: Roots,
     *,
     out: TextIO = sys.stdout,
     err: TextIO = sys.stderr,
@@ -157,8 +159,8 @@ def main(
     - ``--dry-run`` sets ``dry_run``.
     - Any other argument prints ``Unknown argument: {arg}`` to ``out`` and returns 1 BEFORE anything
       is created or read.
-    Otherwise calls ``rotate_log(repo_root / ".claude" / "session-log.md",
-    repo_root / ".claude" / "archive", keep=..., dry_run=..., out=out)`` and returns 0.
+    Otherwise calls ``rotate_log(roots.session_log, roots.archive, keep=..., dry_run=..., out=out)``
+    and returns 0. (The tracking root is resolved by the caller — step 0.4.)
     """
     keep = 1
     dry_run = False
@@ -186,8 +188,8 @@ def main(
             return 1
 
     rotate_log(
-        repo_root / ".claude" / "session-log.md",
-        repo_root / ".claude" / "archive",
+        roots.session_log,
+        roots.archive,
         keep=keep,
         dry_run=dry_run,
         out=out,

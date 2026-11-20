@@ -1,4 +1,4 @@
-"""Mutation controls for the step-0.1 goldens — proof that each golden CAN fail.
+"""Mutation controls for session-tracking's goldens and guards — proof that each CAN fail.
 
 Not collected by pytest (no `test_` prefix). Run through the wrapper:
     overlays/scripts/mutate-goldens.sh
@@ -26,6 +26,9 @@ OVERLAY = Path(__file__).resolve().parent.parent
 HARVEST, ROTATE = "files/handoff-harvest.sh", "files/rotate-session-log.sh"
 HARVEST_PY = "src/sessiontracking/handoff/harvest.py"
 ROTATE_PY = "src/sessiontracking/handoff/rotation.py"
+ROOTS = "src/sessiontracking/roots.py"
+HANDOFF_CLI = "src/sessiontracking/handoff/cli.py"
+RESUME_CLI = "src/sessiontracking/resume/cli.py"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -38,7 +41,8 @@ SHAPES_AND_HAZARD = {
     "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]",
 }
 
-# (id, overlay-relative file, exact text replaced, replacement, goldens expected to go red)
+# (id, overlay-relative file, exact text replaced, replacement, tests expected to go red
+#  [, test file — default: the implementation's golden file])
 MUTATIONS = [
     ("H1 listing gets --first-parent --no-merges (AB-D1)", HARVEST,
      'git log "$HANDOFF_SHA"..HEAD', 'git log --first-parent --no-merges "$HANDOFF_SHA"..HEAD',
@@ -104,6 +108,44 @@ MUTATIONS = [
      '    sed -n "${ENTRY_LINES[$i]},${end_line}p"',
      '    [[ -e "$ARCHIVE_DIR/$archive_filename" ]] || sed -n "${ENTRY_LINES[$i]},${end_line}p"',
      {"test_existing_archive_with_the_same_name_is_overwritten[bash]"}),
+    # ---- the tracking-root resolver and its guards (step 0.4; permanent, not Phase-0-only) ----
+    ("T1 guard removed from st-handoff", HANDOFF_CLI,
+     "        check_v1_register_fits(roots)\n", "",
+     {"test_st_handoff_refuses_a_non_default_root_before_doing_anything"}, "test_roots.py"),
+    ("T2 guard removed from st-resume", RESUME_CLI,
+     "        check_v1_register_fits(roots)\n", "",
+     {"test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
+    ("T3 git config read without --local", ROOTS,
+     '"config", "--local", "--get"', '"config", "--get"',
+     {"test_a_value_in_global_config_is_ignored"}, "test_roots.py"),
+    # An EMPTY value falls through whether or not the environment is read, so T4 cannot redden
+    # the empty-value tests — T5 is what they guard.
+    ("T4 environment ignored", ROOTS,
+     "    from_env = environ.get(ENV_VAR)\n", "    from_env = None\n",
+     {"test_environment_wins_over_git_config", "test_git_config_is_not_read_when_the_environment_decides",
+      "test_a_relative_value_is_refused_and_named[.tracking]", "test_a_relative_value_is_refused_and_named[../shared]",
+      "test_an_unexpandable_tilde_is_refused_not_a_crash",
+      "test_st_handoff_refuses_a_non_default_root_before_doing_anything",
+      "test_st_handoff_reports_a_relative_value_without_a_traceback",
+      "test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
+    ("T5 empty value treated as a path", ROOTS,
+     "    if not value:\n        return None\n", "",
+     {"test_an_empty_value_means_not_set_and_falls_through[]",
+      "test_an_empty_value_means_not_set_and_falls_through[   ]",
+      "test_an_empty_value_means_not_set_and_falls_through[\\t\\n]"}, "test_roots.py"),
+    ("T6 is_default without resolve()", ROOTS,
+     "return self.tracking.resolve() == (self.project / DEFAULT_DIRNAME).resolve()",
+     "return self.tracking == self.project / DEFAULT_DIRNAME",
+     {"test_v1_guard_accepts_the_default_however_it_is_spelled[sub/../.claude]"}, "test_roots.py"),
+    ("T7 no ~ expansion", ROOTS,
+     "path = Path(value).expanduser()", "path = Path(value)",
+     {"test_a_leading_tilde_is_expanded", "test_an_unexpandable_tilde_is_refused_not_a_crash"}, "test_roots.py"),
+    ("T8 relative value accepted", ROOTS,
+     "    if not path.is_absolute():\n", "    if False:\n",
+     {"test_a_relative_value_is_refused_and_named[.tracking]", "test_a_relative_value_is_refused_and_named[../shared]",
+      "test_a_relative_git_config_value_names_git_config",
+      "test_st_handoff_reports_a_relative_value_without_a_traceback",
+      "test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
 ]
 
 
@@ -117,6 +159,8 @@ def _red_goldens(workdir: Path, golden: str, target: str) -> set:
         line.split(" - ")[0].split("::", 1)[1]
         for line in proc.stdout.splitlines() if line.startswith("FAILED ")
     }
+    if target not in GOLDENS:  # a plain test file (no implementation variants): judge every test
+        return red
     # Judge only the mutated implementation's variants: a bash mutation cannot reach the port.
     variant = "[bash" if target.startswith("files/") else "[python"
     return {test for test in red if variant in test}
@@ -125,13 +169,15 @@ def _red_goldens(workdir: Path, golden: str, target: str) -> set:
 def main() -> int:
     drifted = 0
     with tempfile.TemporaryDirectory() as tmp:
-        for index, (name, script, old, new, expected) in enumerate(MUTATIONS):
+        for index, (name, script, old, new, expected, *test_file) in enumerate(MUTATIONS):
+            test_file = test_file[0] if test_file else GOLDENS[script]
             workdir = Path(tmp) / str(index)
             shutil.copytree(OVERLAY / "files", workdir / "files")
             shutil.copytree(OVERLAY / "src", workdir / "src")
             shutil.copy(OVERLAY / "pyproject.toml", workdir)  # pythonpath = ["src"]
             (workdir / "tests").mkdir()
-            shutil.copy(OVERLAY / "tests" / GOLDENS[script], workdir / "tests")
+            shutil.copy(OVERLAY / "tests" / test_file, workdir / "tests")
+            shutil.copy(OVERLAY / "tests" / "conftest.py", workdir / "tests")  # the suite's isolation
             target = workdir / script
             source = target.read_text()
             if source.count(old) != 1:
@@ -139,7 +185,7 @@ def main() -> int:
                 drifted += 1
                 continue
             target.write_text(source.replace(old, new))
-            red = _red_goldens(workdir, GOLDENS[script], script)
+            red = _red_goldens(workdir, test_file, script)
             if red == expected:
                 print(f"caught {name}: {len(red)} red")
                 continue

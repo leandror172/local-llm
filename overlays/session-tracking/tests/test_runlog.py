@@ -11,6 +11,7 @@ import datetime
 
 import pytest
 
+from sessiontracking.roots import Roots
 from sessiontracking.handoff.runlog import (
     create_run_dir,
     write_input,
@@ -33,7 +34,7 @@ CLOCK = lambda: FIXED
 
 def test_create_run_dir_path_shape(tmp_path):
     """Run dir lives under .claude/local/handoff-runs/ named session-<N>-<ts>-<status> and exists."""
-    d = create_run_dir(tmp_path, 85, status="pending", clock=CLOCK)
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
     assert d.parent == tmp_path / ".claude" / "local" / "handoff-runs"
     assert d.name == "session-85-20260605-143000-pending"
     assert d.is_dir()
@@ -41,7 +42,7 @@ def test_create_run_dir_path_shape(tmp_path):
 
 def test_create_run_dir_uses_injected_clock(tmp_path):
     """The timestamp in the dir name comes from the injected clock."""
-    d = create_run_dir(tmp_path, 7, status="pending", clock=CLOCK)
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 7, status="pending", clock=CLOCK)
     assert "20260605-143000" in d.name
 
 
@@ -49,7 +50,7 @@ def test_create_run_dir_uses_injected_clock(tmp_path):
 
 def test_write_input_persists_payload_verbatim(tmp_path):
     """input.md holds Claude's exact F7 payload, byte-for-byte (recovery artifact)."""
-    d = create_run_dir(tmp_path, 85, status="pending", clock=CLOCK)
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
     payload = "role: current-status\n\nSome **authored** block — verbatim.\n"
     p = write_input(d, payload)
     assert p == d / "input.md"
@@ -88,7 +89,7 @@ def test_format_report_rolled_back_shows_reason():
 
 def test_write_report_writes_formatted_file(tmp_path):
     """report.md is written into the run dir and contains the formatted report."""
-    d = create_run_dir(tmp_path, 85, status="pending", clock=CLOCK)
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
     report = RunReport(
         session_number=85, committed=True, rolled_back=False, reason="",
         verify_ok=True, edits=[],
@@ -102,7 +103,7 @@ def test_write_report_writes_formatted_file(tmp_path):
 
 def test_input_and_report_share_run_dir(tmp_path):
     """input.md and report.md land in the same session-N+timestamp dir."""
-    d = create_run_dir(tmp_path, 85, status="pending", clock=CLOCK)
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
     ip = write_input(d, "x")
     rp = write_report(d, RunReport(85, True, False, "", True, []))
     assert ip.parent == rp.parent == d
@@ -112,7 +113,7 @@ def test_input_and_report_share_run_dir(tmp_path):
 
 def test_create_run_dir_with_status_appends_suffix(tmp_path):
     """Dir name ends with -<status> when status is provided."""
-    d = create_run_dir(tmp_path, 85, clock=CLOCK, status="pending")
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, clock=CLOCK, status="pending")
     assert d.name.endswith("-pending")
 
 
@@ -125,14 +126,14 @@ def test_find_pending_run_returns_correct_dir(tmp_path):
     handle = "session-85-20260605-143000"
     pending_dir = runs_folder / f"{handle}-pending"
     pending_dir.mkdir()
-    result = find_pending_run(tmp_path, handle)
+    result = find_pending_run(Roots.in_repo_default(tmp_path), handle)
     assert result == pending_dir
 
 
 def test_find_pending_run_raises_on_missing_handle(tmp_path):
     """Raises RunNotFoundError when no dir matches the handle."""
     with pytest.raises(RunNotFoundError):
-        find_pending_run(tmp_path, "nonexistent-handle")
+        find_pending_run(Roots.in_repo_default(tmp_path), "nonexistent-handle")
 
 
 def test_find_pending_run_raises_on_multiple_matches(tmp_path):
@@ -143,7 +144,7 @@ def test_find_pending_run_raises_on_multiple_matches(tmp_path):
     (runs_folder / f"{handle}-pending").mkdir()
     (runs_folder / f"{handle}-v2-pending").mkdir()
     with pytest.raises(RunNotFoundError, match="ambiguous"):
-        find_pending_run(tmp_path, handle)
+        find_pending_run(Roots.in_repo_default(tmp_path), handle)
 
 
 # ---- promote_run_dir --------------------------------------------------------
@@ -193,5 +194,5 @@ def test_count_runs_by_status_returns_correct_counts(tmp_path):
     for i in range(3):
         (runs_folder / f"session-85-20260605-14300{i}-success").mkdir()
     (runs_folder / "session-85-20260605-143000-failed").mkdir()
-    result = count_runs_by_status(tmp_path)
+    result = count_runs_by_status(Roots.in_repo_default(tmp_path))
     assert result == {"pending": 2, "success": 3, "failed": 1, "aborted": 0}

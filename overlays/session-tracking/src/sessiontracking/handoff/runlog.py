@@ -6,6 +6,8 @@
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+
+from sessiontracking.roots import Roots
 import datetime
 
 
@@ -34,17 +36,17 @@ class RunNotFoundError(Exception):
     pass
 
 
-def create_run_dir(repo_root: Path, session_number: int, *, status: str, clock: callable = datetime.datetime.now) -> Path:
-    """Create a per-run directory under repo_root with session-<N>-<ts>-<status> name."""
+def create_run_dir(roots: Roots, session_number: int, *, status: str, clock: callable = datetime.datetime.now) -> Path:
+    """Create a per-run directory under the tracking root's handoff-runs/, named session-<N>-<ts>-<status>."""
     timestamp = clock().strftime("%Y%m%d-%H%M%S")
-    run_dir = repo_root / ".claude" / "local" / "handoff-runs" / f"session-{session_number}-{timestamp}-{status}"
+    run_dir = roots.handoff_runs / f"session-{session_number}-{timestamp}-{status}"
     run_dir.mkdir(parents=True, exist_ok=True)
     return run_dir
 
 
-def find_pending_run(repo_root: Path, handle: str) -> Path:
+def find_pending_run(roots: Roots, handle: str) -> Path:
     """Find the <handle>-pending/ dir under handoff-runs/. Raises RunNotFoundError if missing or ambiguous."""
-    runs_folder = repo_root / ".claude" / "local" / "handoff-runs"
+    runs_folder = roots.handoff_runs
     if not runs_folder.exists():
         raise RunNotFoundError(f"no pending run for handle: {handle}")
     matches = [p for p in runs_folder.iterdir()
@@ -83,9 +85,9 @@ def mark_run_aborted(run_dir: Path) -> Path:
     return new_path
 
 
-def count_runs_by_status(repo_root: Path) -> dict:
+def count_runs_by_status(roots: Roots) -> dict:
     """Count run dirs by suffix (-pending/-success/-failed) under handoff-runs/. Missing statuses get 0."""
-    runs_folder = repo_root / ".claude" / "local" / "handoff-runs"
+    runs_folder = roots.handoff_runs
     counts = {"pending": 0, "success": 0, "failed": 0, "aborted": 0}
     if not runs_folder.exists():
         return counts

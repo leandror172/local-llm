@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Tuple
 
 from sessiontracking.handoff import rotation
 from sessiontracking.register.locator import locate, Region
+from sessiontracking.roots import Roots
 
 
 @dataclass
@@ -150,16 +151,17 @@ def apply_field(text: str, region: Region, value: str) -> str:
     return text[:region.start] + value + text[region.end:]
 
 
-def rotate(repo_root: Path, keep: int = 1) -> CompletedProcess:
+def rotate(repo_root: Path, keep: int = 1, *, roots: Roots | None = None) -> CompletedProcess:
     """Rotate the session log IN-PROCESS — no bash (session-arcs step 0.2, ARC-D17).
 
     Returns a ``CompletedProcess``-shaped result so the orchestrator's contract is unchanged: it
     reads ``returncode`` and ``stderr``. An I/O error raises instead, and the orchestrator's
-    rollback catches it exactly as it caught a nonzero exit.
+    rollback catches it exactly as it caught a nonzero exit. ``roots`` defaults to the in-repo
+    layout under ``repo_root``.
     """
     argv = ["--keep", str(keep)]
     out, err = io.StringIO(), io.StringIO()
-    returncode = rotation.main(argv, Path(repo_root), out=out, err=err)
+    returncode = rotation.main(argv, roots or Roots.in_repo_default(Path(repo_root)), out=out, err=err)
     return CompletedProcess(["rotation", *argv], returncode, out.getvalue(), err.getvalue())
 
 

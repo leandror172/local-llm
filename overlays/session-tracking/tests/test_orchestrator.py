@@ -140,11 +140,11 @@ class FakeGit:
         return []
 
 
-def fake_rotate(repo_root, keep=3):
+def fake_rotate(repo_root, keep=3, **_):
     return types.SimpleNamespace(returncode=0, stdout="", stderr="")
 
 
-def boom_rotate(repo_root, keep=3):
+def boom_rotate(repo_root, keep=3, **_):
     raise RuntimeError("rotate boom")
 
 

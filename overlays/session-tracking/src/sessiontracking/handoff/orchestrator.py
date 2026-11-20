@@ -11,11 +11,12 @@
 import datetime
 from dataclasses import replace as _replace
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from sessiontracking.register.locator import locate, Region, LocatorError
 from sessiontracking.handoff.applier import apply as apply_edit
 from sessiontracking.handoff.verifier import verify, VerifyError
+from sessiontracking.roots import Roots
 from sessiontracking.handoff.mechanics import compute_header_values, apply_field, rotate as default_rotate, current_session_number, render_log_entry
 from sessiontracking.handoff.runlog import (
     peek_session_number,
@@ -38,8 +39,10 @@ def run_handoff(
     clock: Callable = datetime.datetime.now,
     run_dir: Path,
     amend: bool = False,
+    roots: Optional[Roots] = None,
 ) -> RunReport:
     repo_root = Path(repo_root)
+    roots = roots or Roots.in_repo_default(repo_root)
     log_rel = register["header-current-session"]["file"]
 
     # 1. Precondition: tracking files must be clean (rollback would clobber otherwise).
@@ -75,8 +78,8 @@ def run_handoff(
     # 3. Write, rotate, commit — git checkout is the rollback net.
     try:
         _write_all(repo_root, modified_by_file)
-        _run_rotation(rotate, repo_root)
-        git.add(_commit_paths(repo_root, touched))
+        _run_rotation(rotate, repo_root, roots)
+        git.add(_commit_paths(roots, touched))
         git.commit(_commit_message(session_number, payload, amend=amend))
     except Exception as exc:
         git.checkout(list(modified_by_file.keys()))
@@ -219,8 +222,8 @@ def _write_all(repo_root, modified_by_file: Dict[str, str]) -> None:
         (repo_root / rel).write_text(text)
 
 
-def _run_rotation(rotate, repo_root) -> None:
-    result = rotate(repo_root)
+def _run_rotation(rotate, repo_root, roots: Roots) -> None:
+    result = rotate(repo_root, roots=roots)
     if getattr(result, "returncode", 0) != 0:
         raise RuntimeError(f"rotation failed: {getattr(result, 'stderr', '')}")
 
@@ -237,10 +240,10 @@ def _touched_files(register, payload, *, amend: bool = False) -> List[str]:
     return sorted(files)
 
 
-def _commit_paths(repo_root, touched: List[str]) -> List[str]:
+def _commit_paths(roots: Roots, touched: List[str]) -> List[str]:
     paths = list(touched)
-    if (repo_root / ".claude" / "archive").exists():
-        paths.append(".claude/archive")
+    if roots.archive.exists():
+        paths.append(roots.archive.relative_to(roots.project).as_posix())
     return paths
 
 

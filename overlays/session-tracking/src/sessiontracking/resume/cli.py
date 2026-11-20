@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
 from sessiontracking.register import RegistryError, load_register
 
 from .config import ResumeConfigError, load_resume_config
@@ -25,24 +26,25 @@ def _default_repo_root() -> str:
 def _parse_args(argv):
     parser = argparse.ArgumentParser(prog="st-resume", description="Session-start summary")
     parser.add_argument("--repo-root")
-    parser.add_argument("--registry", help="default: <repo-root>/.claude/handoff/registry.yaml")
-    parser.add_argument("--config", help="default: <repo-root>/.claude/resume.yaml")
+    parser.add_argument("--registry", help="default: <tracking-root>/handoff/registry.yaml")
+    parser.add_argument("--config", help="default: <tracking-root>/resume.yaml")
     parser.add_argument("--date", help="override the {date} substitution (testing)")
     return parser.parse_args(argv)
 
 
-def _resolve_paths(args) -> tuple[Path, Path]:
-    repo_root = Path(args.repo_root or _default_repo_root())
-    return repo_root, Path(args.config or repo_root / ".claude" / "resume.yaml")
+def _resolve_paths(args) -> tuple[Roots, Path]:
+    roots = resolve_roots(Path(args.repo_root or _default_repo_root()))
+    return roots, Path(args.config or roots.resume_config)
 
 
-def _resolve_registry(args, repo_root: Path, config) -> Path:
-    """Precedence: --registry > resume.yaml's `registry:` > the default location."""
+def _resolve_registry(args, roots: Roots, config) -> Path:
+    """Precedence: --registry > resume.yaml's `registry:` (relative to the PROJECT root — llm's
+    points into the overlay source) > the default location under the tracking root."""
     if args.registry:
         return Path(args.registry)
     if config.registry:
-        return repo_root / config.registry
-    return repo_root / ".claude" / "handoff" / "registry.yaml"
+        return roots.project / config.registry
+    return roots.registry
 
 
 def _build_context(args, repo_root: Path, registry_path: Path) -> Context:
@@ -59,13 +61,14 @@ def _render_all(config, ctx: Context) -> str:
 
 def main(argv=None) -> int:
     args = _parse_args(argv)
-    repo_root, config_path = _resolve_paths(args)
     try:
+        roots, config_path = _resolve_paths(args)
         config = load_resume_config(config_path)
-        registry_path = _resolve_registry(args, repo_root, config)
-        ctx = _build_context(args, repo_root, registry_path)
+        registry_path = _resolve_registry(args, roots, config)
+        ctx = _build_context(args, roots.project, registry_path)
+        check_v1_register_fits(roots)
         print(_render_all(config, ctx))
-    except (RegistryError, ResumeConfigError, StepError) as e:
+    except (RegistryError, ResumeConfigError, StepError, RootError) as e:
         print(f"st-resume: {e}", file=sys.stderr)
         return 2
     return 0

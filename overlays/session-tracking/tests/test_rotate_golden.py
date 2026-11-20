@@ -74,7 +74,9 @@ def _run_python(root: Path, *args: str) -> Outcome:
     from sessiontracking.handoff import rotation
 
     out, err = io.StringIO(), io.StringIO()  # newline="\n" by default: no CR translation
-    returncode = rotation.main(list(args), root, out=out, err=err)
+    from sessiontracking.roots import Roots
+
+    returncode = rotation.main(list(args), Roots.in_repo_default(root), out=out, err=err)
     return Outcome(returncode, out.getvalue(), err.getvalue(), _snapshot(root / ".claude"))
 
 

@@ -326,7 +326,9 @@ def test_cli_internal_tool_bug_for_verify_mismatch(tmp_path, monkeypatch):
         registry=str(reg),
     )
 
-    rc = _handoff._stage_path(args, root, register, git)
+    from sessiontracking.roots import Roots
+
+    rc = _handoff._stage_path(args, Roots.in_repo_default(root), register, git)
 
     monkeypatch.setattr(builtins, "print", original_print)
 
