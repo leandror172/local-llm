@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from sessiontracking.console import use_utf8_output
 from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
 from sessiontracking.register import RegistryError, load_register
 
@@ -60,6 +61,7 @@ def _render_all(config, ctx: Context) -> str:
 
 
 def main(argv=None) -> int:
+    use_utf8_output()
     args = _parse_args(argv)
     try:
         roots, config_path = _resolve_paths(args)

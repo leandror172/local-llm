@@ -146,10 +146,16 @@ MUTATIONS = [
       "test_a_relative_git_config_value_names_git_config",
       "test_st_handoff_reports_a_relative_value_without_a_traceback",
       "test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
+    ("T9 st-resume writes the platform encoding", RESUME_CLI,
+     "    use_utf8_output()\n", "",
+     {"test_st_resume_prints_characters_the_ansi_code_page_lacks"}, "test_console.py"),
+    ("T10 st-harvest writes the platform encoding", HARVEST_PY,
+     "    use_utf8_output()\n", "",
+     {"test_st_harvest_prints_a_subject_the_ansi_code_page_lacks"}, "test_console.py"),
 ]
 
 
-def _red_goldens(workdir: Path, golden: str, target: str) -> set:
+def _red_goldens(workdir: Path, golden: str, target: str, by_variant: bool) -> set:
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-rf", "-p", "no:cacheprovider",
          "--rootdir", str(workdir), str(workdir / "tests" / golden)],
@@ -159,7 +165,9 @@ def _red_goldens(workdir: Path, golden: str, target: str) -> set:
         line.split(" - ")[0].split("::", 1)[1]
         for line in proc.stdout.splitlines() if line.startswith("FAILED ")
     }
-    if target not in GOLDENS:  # a plain test file (no implementation variants): judge every test
+    # The variant filter belongs to the GOLDEN files — the ones parametrized over implementations.
+    # Keying it on the mutated file instead dropped every plain test of a port file (T10's first run).
+    if not by_variant:
         return red
     # Judge only the mutated implementation's variants: a bash mutation cannot reach the port.
     variant = "[bash" if target.startswith("files/") else "[python"
@@ -170,6 +178,7 @@ def main() -> int:
     drifted = 0
     with tempfile.TemporaryDirectory() as tmp:
         for index, (name, script, old, new, expected, *test_file) in enumerate(MUTATIONS):
+            by_variant = not test_file  # the implementation's own golden file
             test_file = test_file[0] if test_file else GOLDENS[script]
             workdir = Path(tmp) / str(index)
             shutil.copytree(OVERLAY / "files", workdir / "files")
@@ -185,7 +194,7 @@ def main() -> int:
                 drifted += 1
                 continue
             target.write_text(source.replace(old, new))
-            red = _red_goldens(workdir, test_file, script)
+            red = _red_goldens(workdir, test_file, script, by_variant)
             if red == expected:
                 print(f"caught {name}: {len(red)} red")
                 continue

@@ -19,8 +19,9 @@ Behaviour is pinned by ``tests/test_harvest_golden.py``, which runs the SAME gol
 and this port; where AB-D1/AB-D8/AB-D9 changed the answer, the golden expects the port's output and
 the bash variant is a strict xfail.
 
-Windows-safe by construction (ARC-D17): git runs as an argument list (no shell), and its output is
-decoded as UTF-8 explicitly rather than in the platform's default encoding.
+Windows-safe by construction (ARC-D17): git runs as an argument list (no shell), its output is
+decoded as UTF-8 explicitly, and the command WRITES UTF-8 (``sessiontracking.console``) — a piped
+stdout on native Windows would otherwise use the ANSI code page, which has no ``→``.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional, Sequence, TextIO
+
+from sessiontracking.console import use_utf8_output
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
 FALLBACK_COUNT = 20
@@ -116,6 +119,7 @@ def main(
     3. Return 0. If ``list_subjects`` raises ``GitError``, write its ``stderr`` to ``err`` and return
        its ``returncode``.
     """
+    use_utf8_output()
     parser = argparse.ArgumentParser(description="Harvest commits for session handoff")
     parser.add_argument("--repo-root", type=Path, default=".")
     args = parser.parse_args(argv)
@@ -133,3 +137,7 @@ def main(
     for subject in subjects:
         print(subject, file=out)
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
