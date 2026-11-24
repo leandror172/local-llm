@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 from typing import List, Sequence, TextIO
 
+from sessiontracking import fileio
 from sessiontracking.roots import Roots
 
 SLUG_MAX = 40
@@ -133,14 +134,14 @@ def rotate_log(
             print(f"[dry-run] Would archive: {heading.decode('utf-8')} → {name}", file=out)
         else:
             print(f"Archiving: {heading.decode('utf-8')} → {name}", file=out)
-            (archive_dir / name).write_bytes(entry_bytes)
+            fileio.write_bytes(archive_dir / name, entry_bytes)
 
     if dry_run:
         print("[dry-run] No changes made.", file=out)
         return
 
     new_log_data = b"".join(lines[:entry_indices[keep]])
-    session_log.write_bytes(new_log_data)
+    fileio.write_bytes(session_log, new_log_data)
 
     print(f"Done. Archived {count - keep} entries. session-log.md now has {keep} entries.", file=out)
 

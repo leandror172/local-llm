@@ -7,6 +7,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from sessiontracking import fileio
 from sessiontracking.roots import Roots
 import datetime
 
@@ -103,13 +104,13 @@ def count_runs_by_status(roots: Roots) -> dict:
 def peek_session_number(repo_root: Path, log_rel: str) -> int:
     """Return the next session number by reading the current session log."""
     from sessiontracking.handoff.mechanics import next_session_number
-    return next_session_number((repo_root / log_rel).read_text())
+    return next_session_number(fileio.read_text(repo_root / log_rel))
 
 
 def write_input(run_dir: Path, payload: str) -> Path:
     """Write payload verbatim to input.md in the run directory."""
     input_path = run_dir / "input.md"
-    input_path.write_text(payload)
+    fileio.write_text(input_path, payload)
     return input_path
 
 
@@ -142,5 +143,5 @@ def format_report(report: RunReport) -> str:
 def write_report(run_dir: Path, report: RunReport) -> Path:
     """Format the report and write it to report.md in the run directory."""
     report_path = run_dir / "report.md"
-    report_path.write_text(format_report(report))
+    fileio.write_text(report_path, format_report(report))
     return report_path

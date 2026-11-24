@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
+from sessiontracking import fileio
 from sessiontracking.handoff.payload import parse, validate, PayloadError
 from sessiontracking.register.registry_io import load_register, RegistryError
 from sessiontracking.handoff.orchestrator import run_handoff, stage_and_apply
@@ -45,7 +46,7 @@ def _default_repo_root() -> Path:
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, encoding="utf-8", check=True,
         )
         return Path(result.stdout.strip())
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -93,7 +94,7 @@ def _stage_path(args, roots: Roots, register: dict, git) -> int:
 
     # 1. Parse + validate — failure leaves file at well-known path
     try:
-        payload = parse(payload_path.read_text())
+        payload = parse(fileio.read_text(payload_path))
     except PayloadError as e:
         print(json.dumps({"status": "validation_failed", "reason": str(e)}))
         return 2
@@ -110,7 +111,7 @@ def _stage_path(args, roots: Roots, register: dict, git) -> int:
     #    whether the stage succeeds or fails.
     log_rel = register["header-current-session"]["file"]
     if amend:
-        session_number = _current_session_number((repo_root / log_rel).read_text())
+        session_number = _current_session_number(fileio.read_text(repo_root / log_rel))
     else:
         session_number = peek_session_number(repo_root, log_rel)
     run_dir = create_run_dir(roots, session_number, status="pending")
@@ -118,7 +119,7 @@ def _stage_path(args, roots: Roots, register: dict, git) -> int:
 
     # 3. Persist amend flag in sidecar so promote knows the mode without user re-input
     if amend:
-        (run_dir / "mode").write_text("amend")
+        fileio.write_text(run_dir / "mode", "amend")
 
     # 4. In-memory apply; on failure mark run dir as failed (original file stays)
     try:
@@ -176,10 +177,10 @@ def _promote_path(args, roots: Roots, register: dict, git) -> int:
         return 1
 
     # 2. Read amend sidecar
-    amend = (run_dir / "mode").exists() and (run_dir / "mode").read_text().strip() == "amend"
+    amend = (run_dir / "mode").exists() and fileio.read_text(run_dir / "mode").strip() == "amend"
 
     # 3. Parse payload
-    payload = parse((run_dir / "input.md").read_text())
+    payload = parse(fileio.read_text(run_dir / "input.md"))
 
     # 4. Idempotency check (skipped for amend — no header write, no title in commit message)
     if not amend and _already_committed(handle, payload, run_dir, roots, git):

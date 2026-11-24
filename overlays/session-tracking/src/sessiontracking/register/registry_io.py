@@ -11,6 +11,7 @@ except ImportError as exc:  # pragma: no cover - environment guard
         "PyYAML is required for the session-handoff pipeline. "
         "Install it with: pip install pyyaml"
     ) from exc
+from sessiontracking import fileio
 from pathlib import Path
 from typing import Dict, Any
 
@@ -72,8 +73,7 @@ def load_register(path: str | Path) -> Dict[str, Dict[str, Any]]:
         raise RegistryError(f"File not found: {path}")
 
     try:
-        with open(path, "r") as file:
-            data = yaml.safe_load(file)
+        data = yaml.safe_load(fileio.read_text(path))
     except yaml.YAMLError as exc:
         raise RegistryError(f"Invalid YAML format in {path}") from exc
 

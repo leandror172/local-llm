@@ -19,7 +19,7 @@ class SubprocessGit:
             ["git", *args],
             cwd=self.repo_root,
             capture_output=True,
-            text=True,
+            encoding="utf-8",  # git's output is UTF-8; never the platform default (ARC-D17)
             check=True,
         )
 

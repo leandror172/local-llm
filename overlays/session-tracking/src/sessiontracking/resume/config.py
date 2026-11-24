@@ -28,6 +28,7 @@ ref-indexing overlay's `ref-lookup.sh` and loses that rename-safety.
 """
 
 from dataclasses import dataclass, field
+from sessiontracking import fileio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -154,7 +155,7 @@ def _load_yaml_mapping(path: Path) -> Dict[str, Any]:
     if not path.exists():
         raise ResumeConfigError(f"File not found: {path}")
     try:
-        data = yaml.safe_load(path.read_text())
+        data = yaml.safe_load(fileio.read_text(path))
     except yaml.YAMLError as exc:
         raise ResumeConfigError(f"Invalid YAML format in {path}") from exc
     if not isinstance(data, dict):

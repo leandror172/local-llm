@@ -18,7 +18,7 @@ def _default_repo_root() -> str:
     try:
         return subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, encoding="utf-8", check=True,
         ).stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return str(Path.cwd())

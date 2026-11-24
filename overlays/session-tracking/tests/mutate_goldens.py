@@ -29,6 +29,10 @@ ROTATE_PY = "src/sessiontracking/handoff/rotation.py"
 ROOTS = "src/sessiontracking/roots.py"
 HANDOFF_CLI = "src/sessiontracking/handoff/cli.py"
 RESUME_CLI = "src/sessiontracking/resume/cli.py"
+FILEIO = "src/sessiontracking/fileio.py"
+ORCHESTRATOR = "src/sessiontracking/handoff/orchestrator.py"
+STEPS = "src/sessiontracking/resume/steps.py"
+GITIO = "src/sessiontracking/handoff/gitio.py"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -148,10 +152,46 @@ MUTATIONS = [
       "test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
     ("T9 st-resume writes the platform encoding", RESUME_CLI,
      "    use_utf8_output()\n", "",
-     {"test_st_resume_prints_characters_the_ansi_code_page_lacks"}, "test_console.py"),
+     # Under the ASCII default, stdout is ASCII too: the read-side test needs UTF-8 output as well.
+     {"test_st_resume_prints_characters_the_ansi_code_page_lacks",
+      "test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default"}, "test_console.py"),
     ("T10 st-harvest writes the platform encoding", HARVEST_PY,
      "    use_utf8_output()\n", "",
      {"test_st_harvest_prints_a_subject_the_ansi_code_page_lacks"}, "test_console.py"),
+    # ---- the one read path and one write path (step 0.5; permanent) ------------------------------
+    ("F1 read_text in the platform encoding", FILEIO,
+     "    return path.read_text(encoding=ENCODING)\n", "    return path.read_text()\n",
+     {"test_utf8_survives_a_platform_default_that_is_not_utf8"}, "test_fileio.py"),
+    ("F2 write_text in text mode", FILEIO,
+     "    write_bytes(path, text.encode(ENCODING))\n", "    path.write_text(text)\n",
+     {"test_utf8_survives_a_platform_default_that_is_not_utf8"}, "test_fileio.py"),
+    ("F3 no confirm step", FILEIO,
+     "        if _read_back(temp) != data:\n", "        if False:\n",
+     {"test_a_read_back_that_differs_is_refused"}, "test_fileio.py"),
+    ("F4 no cleanup on failure", FILEIO,
+     "        temp.unlink(missing_ok=True)\n", "        pass\n",
+     {"test_a_read_back_that_differs_is_refused",
+      "test_a_failing_rename_leaves_the_target_and_removes_the_temp"}, "test_fileio.py"),
+    ("F5 permission bits not copied", FILEIO,
+     "            shutil.copymode(path, temp)\n", "            pass\n",
+     {"test_permission_bits_survive_the_rename"}, "test_fileio.py"),
+    ("F6 a direct write instead of the rename", FILEIO,
+     "        os.replace(temp, path)\n", "        path.write_bytes(data)\n",
+     {"test_write_creates_the_file_and_leaves_no_temp", "test_a_stale_temp_file_from_a_crash_is_replaced",
+      "test_the_temp_file_sits_beside_the_target",
+      "test_a_failing_rename_leaves_the_target_and_removes_the_temp"}, "test_fileio.py"),
+    ("F7 the orchestrator writes around fileio", ORCHESTRATOR,
+     "        fileio.write_text(repo_root / rel, text)\n", "        (repo_root / rel).write_text(text)\n",
+     {"test_no_module_reads_or_writes_a_file_except_through_fileio"}, "test_fileio.py"),
+    ("F8 resume reads the log around fileio", STEPS,
+     "    return _extract_next_section(fileio.read_text(log))\n", "    return _extract_next_section(log.read_text())\n",
+     {"test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default"}, "test_console.py"),
+    ("F9 resume decodes command output in the platform encoding", STEPS,
+     'capture_output=True, encoding="utf-8", errors="replace",', "capture_output=True, text=True,",
+     {"test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default"}, "test_console.py"),
+    ("F10 the git adapter decodes in the platform encoding", GITIO,
+     '            encoding="utf-8",  # git', '            text=True,  # git',
+     {"test_no_subprocess_output_is_decoded_in_the_platform_encoding"}, "test_fileio.py"),
 ]
 
 

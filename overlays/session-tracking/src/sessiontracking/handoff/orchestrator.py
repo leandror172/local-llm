@@ -13,6 +13,7 @@ from dataclasses import replace as _replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
+from sessiontracking import fileio
 from sessiontracking.register.locator import locate, Region, LocatorError
 from sessiontracking.handoff.applier import apply as apply_edit
 from sessiontracking.handoff.verifier import verify, VerifyError
@@ -55,7 +56,7 @@ def run_handoff(
             verify_ok=False, edits=[],
         )
 
-    log_text = (repo_root / log_rel).read_text()
+    log_text = fileio.read_text(repo_root / log_rel)
     if amend:
         session_number = current_session_number(log_text)
     else:
@@ -108,7 +109,7 @@ def stage_and_apply(
     modified_by_file: Dict[str, str] = {}
     region_edits: List[RegionEdit] = []
     for rel, items in grouped.items():
-        original = (repo_root / rel).read_text()
+        original = fileio.read_text(repo_root / rel)
         modified = _apply_all(original, items)
         verify(original, modified, [(region, content) for _, region, content in items])
         modified_by_file[rel] = modified
@@ -147,7 +148,7 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
 
     def text_of(rel: str) -> str:
         if rel not in cache:
-            cache[rel] = (repo_root / rel).read_text()
+            cache[rel] = fileio.read_text(repo_root / rel)
         return cache[rel]
 
     grouped: Dict[str, List[Tuple[str, Region, str]]] = {}
@@ -219,7 +220,7 @@ def _apply_all(text: str, items: List[Tuple[str, Region, str]]) -> str:
 
 def _write_all(repo_root, modified_by_file: Dict[str, str]) -> None:
     for rel, text in modified_by_file.items():
-        (repo_root / rel).write_text(text)
+        fileio.write_text(repo_root / rel, text)
 
 
 def _run_rotation(rotate, repo_root, roots: Roots) -> None:

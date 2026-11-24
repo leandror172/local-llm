@@ -53,3 +53,25 @@ def test_st_harvest_prints_a_subject_the_ansi_code_page_lacks(tmp_path):
 
     assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
     assert proc.stdout.decode("utf-8") == "feat: a → b\ninit\n"
+
+
+def test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default(tmp_path):
+    """Step 0.5: the READ side. With an ASCII default encoding (simulated: C locale, no UTF-8 mode)
+    the real st-resume died with UnicodeDecodeError — first reading a tracking file, then, once that
+    was fixed, decoding a git_log step's output. This test covers both channels."""
+    repo = _repo(tmp_path / "repo", "feat: x → y")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "session-log.md").write_bytes(
+        "# Session Log\n\n## 2026-01-01 - Session 1: T\n\n### Next\n\n- ═ next → step\n".encode("utf-8"))
+    config = tmp_path / "resume.yaml"
+    config.write_text("version: 1\nsteps:\n  - kind: log_next\n  - kind: git_log\n", encoding="utf-8")
+    env = {**_env(), "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C", "PYTHONUTF8": "0"}
+    env.pop("PYTHONIOENCODING")
+
+    proc = subprocess.run([sys.executable, "-m", "sessiontracking.resume.cli", "--repo-root", str(repo),
+                           "--registry", str(REGISTRY), "--config", str(config)], capture_output=True, env=env)
+
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    out = proc.stdout.decode("utf-8")
+    assert "- ═ next → step" in out      # a tracking FILE read
+    assert "feat: x → y" in out          # COMMAND output (git_log runs through run_shell)

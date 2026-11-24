@@ -32,7 +32,7 @@ class AtomicWriteError(OSError):
 
 def read_text(path: Path) -> str:
     """The file's text, decoded as UTF-8 with universal newlines (CRLF and CR become LF)."""
-    raise NotImplementedError
+    return path.read_text(encoding=ENCODING)
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -48,12 +48,25 @@ def write_bytes(path: Path, data: bytes) -> None:
     On ANY exception once the temp file may exist, remove it (a missing temp file is not an error) and
     re-raise the original exception; ``path`` is untouched.
     """
-    raise NotImplementedError
+    temp = path.with_name(path.name + TMP_SUFFIX)
+    try:
+        with open(temp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            shutil.copymode(path, temp)
+        if _read_back(temp) != data:
+            raise AtomicWriteError(f"Temp file content does not match written data: {path}")
+        os.replace(temp, path)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
 
 
 def write_text(path: Path, text: str) -> None:
     """``write_bytes(path, text.encode(ENCODING))`` — encoded first, so no newline translation."""
-    raise NotImplementedError
+    write_bytes(path, text.encode(ENCODING))
 
 
 def _read_back(path: Path) -> bytes:

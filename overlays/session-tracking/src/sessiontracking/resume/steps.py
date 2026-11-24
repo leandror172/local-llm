@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable, Dict, List
 
+from sessiontracking import fileio
 from sessiontracking.register import LocatorError, locate
 
 from .config import Step
@@ -117,7 +118,7 @@ def _region_interior(role: Dict[str, Any], target: Path) -> str:
     *file* is different — that is a wrong path in the register.
     """
     try:
-        return locate(role, target.read_text()).interior
+        return locate(role, fileio.read_text(target)).interior
     except LocatorError:
         return ""
 
@@ -134,7 +135,7 @@ def _produce_log_next(step: Step, ctx: "Context") -> str:
     log = ctx.repo_root / role["file"]
     if not log.exists():
         return ""
-    return _extract_next_section(log.read_text())
+    return _extract_next_section(fileio.read_text(log))
 
 
 def _newest_entry_lines(text: str) -> List[str]:
@@ -208,7 +209,9 @@ class Context:
     def run_shell(self, command: str) -> str:
         proc = subprocess.run(
             command, shell=True, cwd=self.repo_root,
-            capture_output=True, text=True,
+            # UTF-8, not the platform default (ARC-D17); `replace` because a `run:` step is arbitrary
+            # and resume only DISPLAYS it — one odd byte must not take the summary down.
+            capture_output=True, encoding="utf-8", errors="replace",
         )
         return proc.stdout if proc.returncode == 0 else ""
 

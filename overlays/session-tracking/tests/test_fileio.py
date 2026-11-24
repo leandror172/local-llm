@@ -4,6 +4,7 @@
 # failing rename, a missing parent), the permission bits, and UTF-8 under a platform default that is NOT
 # UTF-8 — simulated with an ASCII locale, under which the real st-resume died with UnicodeDecodeError.
 
+import ast
 import os
 import stat
 import subprocess
@@ -111,14 +112,87 @@ def test_read_normalizes_crlf_and_cr_to_lf(tmp_path):
 
 
 def test_utf8_survives_a_platform_default_that_is_not_utf8(tmp_path):
-    """Round trip in a subprocess whose default encoding is ASCII: plain open() would fail both ways."""
+    """Round trip in a subprocess whose default encoding is ASCII: plain open() would fail both ways.
+
+    The script source stays ASCII (`\\u2713`, not the character): under an ASCII locale Python decodes
+    the command line with surrogate escapes and cannot compile a non-ASCII `-c` script — this test's
+    first version failed for exactly that reason, against a correct implementation."""
     target = tmp_path / "context.md"
     target.write_bytes("═ → — İ\n".encode("utf-8"))
     script = (
         "import sys; from pathlib import Path; from sessiontracking import fileio\n"
-        "p = Path(sys.argv[1]); text = fileio.read_text(p); fileio.write_text(p, text + '✓\\n')\n"
+        "p = Path(sys.argv[1]); text = fileio.read_text(p); fileio.write_text(p, text + '\\u2713\\n')\n"
     )
     env = {**os.environ, **NOT_UTF8, "PYTHONPATH": str(SRC)}
     proc = subprocess.run([sys.executable, "-c", script, str(target)], capture_output=True, env=env)
     assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
     assert target.read_bytes() == "═ → — İ\n✓\n".encode("utf-8")
+
+
+# ---- one read path, one write path: no module bypasses this one -----------------------------------
+
+_FILE_IO_METHODS = {"read_text", "write_text", "write_bytes"}  # read_bytes is encoding-free: allowed
+
+
+def _bypasses(source: str) -> list:
+    """Calls that read or write a file without going through fileio — parsed, so a docstring or a
+    comment that mentions write_text never counts."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == "open":
+            found.append((node.lineno, "open()"))
+        elif (isinstance(func, ast.Attribute) and func.attr in _FILE_IO_METHODS
+              and not (isinstance(func.value, ast.Name) and func.value.id == "fileio")):
+            found.append((node.lineno, f".{func.attr}()"))
+    return found
+
+
+def test_no_module_reads_or_writes_a_file_except_through_fileio():
+    """ARC-D10's "one write path" (and ARC-D17's UTF-8) hold only if nothing goes around them; an
+    atomic write and a direct one produce the same bytes, so no output-based test can tell."""
+    offenders = {
+        str(path.relative_to(SRC)): hits
+        for path in sorted(SRC.rglob("*.py")) if path.name != "fileio.py"
+        for hits in [_bypasses(path.read_text(encoding="utf-8"))] if hits
+    }
+    assert offenders == {}
+
+
+def test_the_bypass_scan_can_fire():
+    """Negative control for the scan itself — and proof a docstring mention is ignored."""
+    source = 'def f(p):\n    """Uses write_text() in prose."""\n    p.write_text("x")\n    open(p)\n'
+    assert _bypasses(source) == [(3, ".write_text()"), (4, "open()")]
+    assert _bypasses("fileio.write_text(p, 'x')\np.read_bytes()\n") == []
+
+
+def _decodes_in_the_platform_encoding(source: str) -> list:
+    """subprocess-style calls that decode output (`text=True` / `universal_newlines=True`) without
+    naming an `encoding=` — the third I/O channel, after file reads and writes."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            keywords = {k.arg: k.value for k in node.keywords}
+            decodes = any(isinstance(keywords.get(k), ast.Constant) and keywords[k].value is True
+                          for k in ("text", "universal_newlines"))
+            if decodes and "encoding" not in keywords:
+                found.append(node.lineno)
+    return found
+
+
+def test_no_subprocess_output_is_decoded_in_the_platform_encoding():
+    """FOUND BY THE REAL st-resume, after the file reads were fixed: its git_log / run: / ref_key:
+    steps decoded command output with text=True, and died under a non-UTF-8 default."""
+    offenders = {
+        str(path.relative_to(SRC)): lines
+        for path in sorted(SRC.rglob("*.py"))
+        for lines in [_decodes_in_the_platform_encoding(path.read_text(encoding="utf-8"))] if lines
+    }
+    assert offenders == {}
+
+
+def test_the_decoding_scan_can_fire():
+    assert _decodes_in_the_platform_encoding("run(c, text=True)\nrun(c, universal_newlines=True)\n") == [1, 2]
+    assert _decodes_in_the_platform_encoding("run(c, text=True, encoding='utf-8')\nrun(c)\n") == []

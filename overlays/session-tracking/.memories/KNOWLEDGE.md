@@ -61,6 +61,9 @@ Around it:
 - `roots.py` — the ONE tracking-root resolver (step 0.4): `Roots(project, tracking)` owns every
   tracking path; lookup `$SESSION_TRACKING_ROOT` → `git config --local sessiontracking.root` →
   `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10).
+- `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
+  writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
+  `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
 - `resume/` — `config.py` (resume.yaml schema) + `steps.py` (step kinds) + `cli.py`
   (`st-resume`). `resume.sh` is its shim.
 
