@@ -64,14 +64,15 @@ class SubprocessGit:
     def commit(self, message: str) -> None:
         self._run(["commit", "-m", message])
 
-    def checkout(self, paths: Iterable) -> None:
-        """Restore the given absolute paths from the INDEX (the rollback primitive).
+    def restore_head(self, paths: Iterable) -> None:
+        """Reset the given absolute paths to HEAD, index AND work tree (the rollback primitive).
 
-        Not from HEAD: once the handoff has run ``add``, this restores the staged NEW content, so a
-        failure at ``commit`` is not rolled back — a pre-existing v11 defect, measured at step 0.6
-        and awaiting the user's decision (docs/plans/session-arcs-build.md, row 0.6).
+        ``--no-overlay`` also removes a file HEAD lacks — a staged new archive file. Restoring
+        from HEAD, not the index, is AB-D12: the handoff stages its own edits before it commits,
+        so a plain ``checkout --`` "restored" the new content after a failed commit. Every path
+        must be known to git (in HEAD or the index), or git aborts the whole restore.
         """
-        self._run(["checkout", "--", *self._pathspecs(paths)])
+        self._run(["checkout", "--no-overlay", "HEAD", "--", *self._pathspecs(paths)])
 
     def status_short(self) -> str:
         return self._run(["status", "--porcelain"]).stdout

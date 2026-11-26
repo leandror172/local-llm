@@ -145,10 +145,12 @@ Break any of these and the failure is silent or near-silent. Each was paid for o
   possible amend mistake is therefore a duplicate appended task.
 - **Two safety layers on write:** in-memory verify-then-write, plus git-checkout
   rollback — both guarded by a clean-tree precondition on the tracking files.
-  ⚠️ **The rollback covers failures BEFORE `git add` only** (measured, step 0.6): `checkout --`
-  restores from the index, which already holds the handoff's staged edits, so a failed
-  `git commit` leaves the files modified and staged while the report says `rolled_back`.
-  Pending a user decision — build plan row 0.6.
+  **The rollback restores HEAD, not the index (AB-D12):** `restore_head` =
+  `checkout --no-overlay HEAD --` — the handoff stages its own edits before committing, so a plain
+  `checkout --` "restored" the NEW content after a rejected commit (v11 shipped that way). Name
+  `archive/` only once it is STAGED: an untracked-only path in the pathspec aborts git's WHOLE
+  restore. The precondition covers `archive/` too, which is what makes removing a part-way
+  rotation's untracked leftover safe. A failing rollback is reported (`failed — NOT rolled back`).
 
 Source / more detail: `.claude/archive/session-tracking-handoff-history.md`
 (sessions 86, 89–90, 93); tests `test_verifier.py`, `test_orchestrator.py`,

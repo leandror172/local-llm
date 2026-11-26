@@ -33,6 +33,7 @@ FILEIO = "src/sessiontracking/fileio.py"
 ORCHESTRATOR = "src/sessiontracking/handoff/orchestrator.py"
 STEPS = "src/sessiontracking/resume/steps.py"
 GITIO = "src/sessiontracking/handoff/gitio.py"
+RUNLOG = "src/sessiontracking/handoff/runlog.py"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -44,6 +45,17 @@ SHAPES_AND_HAZARD = {
     "test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged[bash]",
     "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]",
 }
+
+# The store-seam tests parametrized over the four layouts (test_store_seam.py) — S rows reuse it.
+SEAM_LAYOUTS = ("default", "external", "in-project", "external-via-symlink")
+SEAM_TESTS = (
+    "test_a_handoff_commits_to_the_store_and_nowhere_else",
+    "test_a_dirty_tracking_file_is_refused_before_anything_is_written",
+    "test_a_failed_rotation_rolls_the_store_back",
+    "test_a_rejected_commit_rolls_the_store_back_to_head",
+    "test_a_rotation_that_fails_part_way_leaves_no_archive_file",
+    "test_a_hand_edit_to_an_archived_file_is_refused_before_anything_is_written",
+)
 
 # (id, overlay-relative file, exact text replaced, replacement, tests expected to go red
 #  [, test file — default: the implementation's golden file])
@@ -202,10 +214,7 @@ MUTATIONS = [
     ("S2 the adapter roots paths without resolving them", GITIO,
      "                specs.append(path.resolve().relative_to(root).as_posix())\n",
      "                specs.append(path.relative_to(root).as_posix())\n",
-     {f"{test}[external-via-symlink]" for test in (
-         "test_a_handoff_commits_to_the_store_and_nowhere_else",
-         "test_a_dirty_tracking_file_is_refused_before_anything_is_written",
-         "test_a_failed_rotation_rolls_the_store_back")}, "test_store_seam.py"),
+     {f"{test}[external-via-symlink]" for test in SEAM_TESTS}, "test_store_seam.py"),
     ("S3 the adapter takes a relative path, as before 0.6", GITIO,
      '                raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")\n',
      "                specs.append(path.as_posix())\n                continue\n",
@@ -213,22 +222,50 @@ MUTATIONS = [
     ("S4 a path outside the store escapes the precondition", ORCHESTRATOR,
      "    except StoreError as exc:\n", "    except ZeroDivisionError as exc:\n",
      {"test_tracking_files_outside_the_store_are_refused_before_anything_is_written"}, "test_store_seam.py"),
+    # Retargeted by AB-D12: the adapter refuses the relative paths, and _roll_back REPORTS that.
     ("S5 the rollback names register-relative paths", ORCHESTRATOR,
-     "        git.checkout(_absolute(repo_root, modified_by_file))\n",
-     "        git.checkout(list(modified_by_file))\n",
-     {f"test_a_failed_rotation_rolls_the_store_back[{layout}]"
-      for layout in ("default", "external", "in-project", "external-via-symlink")}, "test_store_seam.py"),
+     "        undo = commit_paths if staged else _absolute(repo_root, touched)\n",
+     "        undo = touched\n",
+     {f"{test}[{layout}]" for test in ("test_a_failed_rotation_rolls_the_store_back",
+                                       "test_a_rejected_commit_rolls_the_store_back_to_head",
+                                       "test_a_rotation_that_fails_part_way_leaves_no_archive_file")
+      for layout in SEAM_LAYOUTS}, "test_store_seam.py"),
     # Every test goes red, the dirty-file ones only because they name the refusal's CAUSE: a guard
     # that refuses every path for the wrong reason would otherwise pass them vacuously.
     ("S6 the orchestrator hands git register-relative paths", ORCHESTRATOR,
      "    return [repo_root / rel for rel in rels]\n", "    return [Path(rel) for rel in rels]\n",
-     {f"{test}[{layout}]"
-      for test in ("test_a_handoff_commits_to_the_store_and_nowhere_else",
-                   "test_a_dirty_tracking_file_is_refused_before_anything_is_written",
-                   "test_a_failed_rotation_rolls_the_store_back")
-      for layout in ("default", "external", "in-project", "external-via-symlink")}
+     {f"{test}[{layout}]" for test in SEAM_TESTS for layout in SEAM_LAYOUTS}
      | {"test_tracking_files_outside_the_store_are_refused_before_anything_is_written"},
      "test_store_seam.py"),
+    # ---- the rollback restores HEAD (AB-D12; permanent) -------------------------------------------
+    ("S7 the rollback restores from the index again", GITIO,
+     '        self._run(["checkout", "--no-overlay", "HEAD", "--", *self._pathspecs(paths)])\n',
+     '        self._run(["checkout", "--", *self._pathspecs(paths)])\n',
+     {f"test_a_rejected_commit_rolls_the_store_back_to_head[{layout}]" for layout in SEAM_LAYOUTS},
+     "test_store_seam.py"),
+    ("S8 the rollback leaves the staged archive in the index", ORCHESTRATOR,
+     "        undo = commit_paths if staged else _absolute(repo_root, touched)\n",
+     "        undo = _absolute(repo_root, touched)\n",
+     {f"test_a_rejected_commit_rolls_the_store_back_to_head[{layout}]" for layout in SEAM_LAYOUTS},
+     "test_store_seam.py"),
+    ("S9 an untracked archive leftover survives the rollback", ORCHESTRATOR,
+     "        for path in _listing(archive) - archived_before:\n            path.unlink()\n",
+     "        pass\n",
+     {f"test_a_rotation_that_fails_part_way_leaves_no_archive_file[{layout}]" for layout in SEAM_LAYOUTS},
+     "test_store_seam.py"),
+    ("S10 the precondition ignores archive/", ORCHESTRATOR,
+     "    refusal = _precondition(git, [*_absolute(repo_root, touched), roots.archive])\n",
+     "    refusal = _precondition(git, _absolute(repo_root, touched))\n",
+     {f"test_a_hand_edit_to_an_archived_file_is_refused_before_anything_is_written[{layout}]"
+      for layout in SEAM_LAYOUTS}, "test_store_seam.py"),
+    ("S11 a failing rollback escapes run_handoff", ORCHESTRATOR,
+     "    except Exception as exc:\n        return str(exc) or type(exc).__name__\n",
+     "    except ZeroDivisionError as exc:\n        return str(exc) or type(exc).__name__\n",
+     {"test_a_rollback_that_fails_is_reported_not_raised"}, "test_orchestrator.py"),
+    ("S12 the report claims a failed rollback rolled back", RUNLOG,
+     '    else:  # the rollback itself failed (AB-D12) — never claim otherwise\n        status = "failed — NOT rolled back"\n',
+     '    else:\n        status = "rolled back"\n',
+     {"test_format_report_failed_rollback_never_claims_rolled_back"}, "test_runlog.py"),
 ]
 
 

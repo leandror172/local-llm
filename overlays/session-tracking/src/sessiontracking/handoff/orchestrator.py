@@ -5,11 +5,9 @@
 #   write -> rotate (F5) -> commit, with git checkout as the rollback net.
 #
 # Two safety layers: in-memory verify-then-write (bad bytes never hit disk),
-# and git checkout for failures only visible after writing (rotate/commit).
-# A clean-tree precondition on the tracking files makes the second layer sound.
-# KNOWN GAP (step 0.6, measured, awaiting a decision): the checkout restores from
-# the INDEX, so it undoes a failed rotation but NOT a failed commit — by then the
-# handoff has staged its own edits. See docs/plans/session-arcs-build.md, row 0.6.
+# and a restore to HEAD for failures only visible after writing (rotate/commit).
+# A clean-tree precondition on the tracking files AND the archive makes the second
+# layer sound: everything the transaction then changes is its own to undo (AB-D12).
 
 import datetime
 from dataclasses import replace as _replace
@@ -55,10 +53,11 @@ def run_handoff(
     roots = roots or Roots.in_repo_default(repo_root)
     log_rel = register["header-current-session"]["file"]
 
-    # 1. Precondition: tracking files must be clean (rollback would clobber otherwise),
+    # 1. Precondition: tracking files AND the archive must be clean — rollback would clobber
+    #    otherwise, and `git add <archive>` would sweep a hand edit into the commit (AB-D12) —
     #    and inside the store (rollback could not reach them otherwise).
     touched = _touched_files(register, payload, amend=amend)
-    refusal = _precondition(git, _absolute(repo_root, touched))
+    refusal = _precondition(git, [*_absolute(repo_root, touched), roots.archive])
     if refusal:
         return RunReport(
             session_number=peek_session_number(repo_root, log_rel),
@@ -87,14 +86,25 @@ def run_handoff(
                      f"[{getattr(exc,'kind','internal')}] verify failed: {exc}",
                      verify_ok=False, edits=[])
 
-    # 3. Write, rotate, commit — git checkout is the rollback net.
+    # 3. Write, rotate, commit — a restore to HEAD is the rollback net (AB-D12).
+    archived_before = _listing(roots.archive)
+    staged = False
     try:
         _write_all(repo_root, modified_by_file)
         _run_rotation(rotate, repo_root, roots)
-        git.add(_commit_paths(repo_root, roots, touched))
+        commit_paths = _commit_paths(repo_root, roots, touched)
+        git.add(commit_paths)
+        staged = True
         git.commit(_commit_message(session_number, payload, amend=amend))
     except Exception as exc:
-        git.checkout(_absolute(repo_root, modified_by_file))
+        # Only a STAGED archive is known to git; naming an untracked one aborts the whole restore.
+        undo = commit_paths if staged else _absolute(repo_root, touched)
+        undo_failure = _roll_back(git, undo, roots.archive, archived_before)
+        if undo_failure:
+            return _fail(run_dir, session_number,
+                         f"apply/commit failed: {exc}; ROLLBACK FAILED: {undo_failure} — the "
+                         f"tracking files may still hold this handoff's edits",
+                         verify_ok=True, rolled_back=False, edits=region_edits)
         return _fail(run_dir, session_number, f"apply/commit failed: {exc}",
                      verify_ok=True, rolled_back=True, edits=region_edits)
 
@@ -265,6 +275,27 @@ def _precondition(git, paths: List[Path]) -> str:
     except StoreError as exc:
         return f"precondition: {exc}"
     return "precondition: tracking files have uncommitted changes"
+
+
+def _listing(folder: Path) -> set:
+    return set(folder.iterdir()) if folder.is_dir() else set()
+
+
+def _roll_back(git, paths: List[Path], archive: Path, archived_before: set) -> str:
+    """Return the store to HEAD: "" when done, else why it could not be (AB-D12).
+
+    ``restore_head`` resets index and work tree, removing a staged file HEAD lacks. A rotation that
+    fails part-way can also leave an UNTRACKED archive file, out of git's reach — and since the
+    precondition proved the archive clean, every entry in it that was not there before this
+    transaction is the transaction's own, so it is removed.
+    """
+    try:
+        git.restore_head(paths)
+        for path in _listing(archive) - archived_before:
+            path.unlink()
+    except Exception as exc:
+        return str(exc) or type(exc).__name__
+    return ""
 
 
 def _commit_paths(repo_root: Path, roots: Roots, touched: List[str]) -> List[Path]:

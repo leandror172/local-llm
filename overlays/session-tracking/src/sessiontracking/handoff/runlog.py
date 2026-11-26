@@ -125,9 +125,14 @@ def _format_region(edit: RegionEdit) -> str:
 
 def format_report(report: RunReport) -> str:
     """Format a RunReport to markdown with required content."""
-    status = "committed" if report.committed else "rolled back"
+    if report.committed:
+        status = "committed"
+    elif report.rolled_back:
+        status = "rolled back"
+    else:  # the rollback itself failed (AB-D12) — never claim otherwise
+        status = "failed — NOT rolled back"
     verify_line = "✅ Verify OK" if report.verify_ok else "❌ Verify Failed"
-    reason_line = f"**Reason**: {report.reason}\n" if report.rolled_back else ""
+    reason_line = f"**Reason**: {report.reason}\n" if not report.committed else ""
 
     regions = "\n".join(_format_region(edit) for edit in report.edits)
 

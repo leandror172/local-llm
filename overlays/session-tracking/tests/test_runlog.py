@@ -85,6 +85,18 @@ def test_format_report_rolled_back_shows_reason():
     assert "verify failed: marker mismatch" in out
 
 
+def test_format_report_failed_rollback_never_claims_rolled_back():
+    """AB-D12: neither committed nor rolled back — the status says so, and the reason (what to
+    restore) is shown. Before, any uncommitted report read "rolled back" and hid the reason."""
+    report = RunReport(
+        session_number=85, committed=False, rolled_back=False,
+        reason="apply/commit failed: x; ROLLBACK FAILED: y", verify_ok=True, edits=[],
+    )
+    out = format_report(report)
+    assert "**Status**: failed — NOT rolled back\n" in out
+    assert "ROLLBACK FAILED: y" in out
+
+
 # ---- write_report -----------------------------------------------------------
 
 def test_write_report_writes_formatted_file(tmp_path):
