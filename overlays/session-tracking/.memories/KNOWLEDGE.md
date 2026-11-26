@@ -48,7 +48,12 @@ Around it:
 - `handoff/mechanics.py` — header-field bumps, `next-session-N` (bootstraps to 1 on a fresh
   repo), date, rotation invoker, `LogEntry` + `render_log_entry()`.
 - `handoff/orchestrator.py` (+ injected `handoff/gitio.py` adapter) — atomic stage → apply → verify →
-  write → rotate → commit.
+  write → rotate → commit. **The store seam (step 0.6):** the orchestrator's `repo_root` is the
+  REGISTER BASE, not necessarily the project or git's root; every path it hands the adapter is
+  ABSOLUTE, and `SubprocessGit` alone roots it at its own repository (relative / outside →
+  `StoreError` → a precondition refusal). Phase 3's external store = this class pointed at the
+  tracking folder. Proved with real git over four layouts in `tests/test_store_seam.py` —
+  `FakeGit` cannot prove rooting (its `is_clean` ignores its paths).
 - `handoff/payload.py` — the payload schema + parser. `register/registry_io.py` — PyYAML
   register loader; validates `registry.yaml`'s `version:` against `SUPPORTED_REGISTER_SCHEMA`.
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<status>/`
@@ -140,6 +145,10 @@ Break any of these and the failure is silent or near-silent. Each was paid for o
   possible amend mistake is therefore a duplicate appended task.
 - **Two safety layers on write:** in-memory verify-then-write, plus git-checkout
   rollback — both guarded by a clean-tree precondition on the tracking files.
+  ⚠️ **The rollback covers failures BEFORE `git add` only** (measured, step 0.6): `checkout --`
+  restores from the index, which already holds the handoff's staged edits, so a failed
+  `git commit` leaves the files modified and staged while the report says `rolled_back`.
+  Pending a user decision — build plan row 0.6.
 
 Source / more detail: `.claude/archive/session-tracking-handoff-history.md`
 (sessions 86, 89–90, 93); tests `test_verifier.py`, `test_orchestrator.py`,

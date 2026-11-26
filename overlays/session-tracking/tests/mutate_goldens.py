@@ -192,6 +192,43 @@ MUTATIONS = [
     ("F10 the git adapter decodes in the platform encoding", GITIO,
      '            encoding="utf-8",  # git', '            text=True,  # git',
      {"test_no_subprocess_output_is_decoded_in_the_platform_encoding"}, "test_fileio.py"),
+    # ---- the store seam (step 0.6; permanent) ----------------------------------------------------
+    # Each row is one way the orchestrator could again assume tracking root == project root.
+    ("S1 the archive is rooted at the project again", ORCHESTRATOR,
+     "        paths.append(roots.archive)   # follows the TRACKING root; the adapter roots it at the store\n",
+     "        paths.append(roots.project / roots.archive.relative_to(roots.project))\n",
+     {f"test_a_handoff_commits_to_the_store_and_nowhere_else[{layout}]"
+      for layout in ("external", "external-via-symlink")}, "test_store_seam.py"),
+    ("S2 the adapter roots paths without resolving them", GITIO,
+     "                specs.append(path.resolve().relative_to(root).as_posix())\n",
+     "                specs.append(path.relative_to(root).as_posix())\n",
+     {f"{test}[external-via-symlink]" for test in (
+         "test_a_handoff_commits_to_the_store_and_nowhere_else",
+         "test_a_dirty_tracking_file_is_refused_before_anything_is_written",
+         "test_a_failed_rotation_rolls_the_store_back")}, "test_store_seam.py"),
+    ("S3 the adapter takes a relative path, as before 0.6", GITIO,
+     '                raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")\n',
+     "                specs.append(path.as_posix())\n                continue\n",
+     {"test_a_relative_path_is_refused"}, "test_gitio.py"),
+    ("S4 a path outside the store escapes the precondition", ORCHESTRATOR,
+     "    except StoreError as exc:\n", "    except ZeroDivisionError as exc:\n",
+     {"test_tracking_files_outside_the_store_are_refused_before_anything_is_written"}, "test_store_seam.py"),
+    ("S5 the rollback names register-relative paths", ORCHESTRATOR,
+     "        git.checkout(_absolute(repo_root, modified_by_file))\n",
+     "        git.checkout(list(modified_by_file))\n",
+     {f"test_a_failed_rotation_rolls_the_store_back[{layout}]"
+      for layout in ("default", "external", "in-project", "external-via-symlink")}, "test_store_seam.py"),
+    # Every test goes red, the dirty-file ones only because they name the refusal's CAUSE: a guard
+    # that refuses every path for the wrong reason would otherwise pass them vacuously.
+    ("S6 the orchestrator hands git register-relative paths", ORCHESTRATOR,
+     "    return [repo_root / rel for rel in rels]\n", "    return [Path(rel) for rel in rels]\n",
+     {f"{test}[{layout}]"
+      for test in ("test_a_handoff_commits_to_the_store_and_nowhere_else",
+                   "test_a_dirty_tracking_file_is_refused_before_anything_is_written",
+                   "test_a_failed_rotation_rolls_the_store_back")
+      for layout in ("default", "external", "in-project", "external-via-symlink")}
+     | {"test_tracking_files_outside_the_store_are_refused_before_anything_is_written"},
+     "test_store_seam.py"),
 ]
 
 

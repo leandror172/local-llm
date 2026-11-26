@@ -2,10 +2,21 @@
 #
 # Tiny git adapter for the handoff orchestrator. Injected so the orchestration
 # logic can be unit-tested with a fake, while production uses real git. All
-# methods run with cwd = repo_root; paths are repo-relative.
+# methods run with cwd = repo_root.
+#
+# The store seam (session-arcs step 0.6; ARC-D2, ARC-D16): callers hand in ABSOLUTE
+# paths, and this adapter alone turns each into a pathspec relative to its own root.
+# Where git runs is therefore independent of where the register's paths resolve and
+# of the project: the v1 layout, a tracking root inside the project, and Phase 3's
+# external store (this class pointed at the tracking folder) all use this one class.
 
 import subprocess
-from typing import List
+from pathlib import Path
+from typing import Iterable, List
+
+
+class StoreError(Exception):
+    """A path handed to the adapter is relative, or lies outside the adapter's repository."""
 
 
 class SubprocessGit:
@@ -23,20 +34,44 @@ class SubprocessGit:
             check=True,
         )
 
-    def is_clean(self, paths: List[str]) -> bool:
-        """True if none of the given repo-relative paths have uncommitted changes."""
-        result = self._run(["status", "--porcelain", "--", *paths])
+    def _pathspecs(self, paths: Iterable) -> List[str]:
+        """Each absolute path as a pathspec relative to this repository's root.
+
+        Both sides are resolved, so a path reached through a symlink still roots correctly
+        (``~/workspaces`` -> ``/mnt/i/workspaces`` on the dev machine). A relative path is
+        refused, never guessed at: read against the wrong root, git reports a missing file as
+        clean, and the precondition passes vacuously.
+        """
+        root = Path(self.repo_root).resolve()
+        specs = []
+        for path in map(Path, paths):
+            if not path.is_absolute():
+                raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")
+            try:
+                specs.append(path.resolve().relative_to(root).as_posix())
+            except ValueError:
+                raise StoreError(f"{path} is outside the store at {root}") from None
+        return specs
+
+    def is_clean(self, paths: Iterable) -> bool:
+        """True if none of the given absolute paths have uncommitted changes."""
+        result = self._run(["status", "--porcelain", "--", *self._pathspecs(paths)])
         return result.stdout.strip() == ""
 
-    def add(self, paths: List[str]) -> None:
-        self._run(["add", "--", *paths])
+    def add(self, paths: Iterable) -> None:
+        self._run(["add", "--", *self._pathspecs(paths)])
 
     def commit(self, message: str) -> None:
         self._run(["commit", "-m", message])
 
-    def checkout(self, paths: List[str]) -> None:
-        """Restore the given paths to HEAD (the rollback primitive)."""
-        self._run(["checkout", "--", *paths])
+    def checkout(self, paths: Iterable) -> None:
+        """Restore the given absolute paths from the INDEX (the rollback primitive).
+
+        Not from HEAD: once the handoff has run ``add``, this restores the staged NEW content, so a
+        failure at ``commit`` is not rolled back — a pre-existing v11 defect, measured at step 0.6
+        and awaiting the user's decision (docs/plans/session-arcs-build.md, row 0.6).
+        """
+        self._run(["checkout", "--", *self._pathspecs(paths)])
 
     def status_short(self) -> str:
         return self._run(["status", "--porcelain"]).stdout

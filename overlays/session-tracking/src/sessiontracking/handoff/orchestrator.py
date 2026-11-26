@@ -7,6 +7,9 @@
 # Two safety layers: in-memory verify-then-write (bad bytes never hit disk),
 # and git checkout for failures only visible after writing (rotate/commit).
 # A clean-tree precondition on the tracking files makes the second layer sound.
+# KNOWN GAP (step 0.6, measured, awaiting a decision): the checkout restores from
+# the INDEX, so it undoes a failed rotation but NOT a failed commit — by then the
+# handoff has staged its own edits. See docs/plans/session-arcs-build.md, row 0.6.
 
 import datetime
 from dataclasses import replace as _replace
@@ -16,6 +19,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from sessiontracking import fileio
 from sessiontracking.register.locator import locate, Region, LocatorError
 from sessiontracking.handoff.applier import apply as apply_edit
+from sessiontracking.handoff.gitio import StoreError
 from sessiontracking.handoff.verifier import verify, VerifyError
 from sessiontracking.roots import Roots
 from sessiontracking.handoff.mechanics import compute_header_values, apply_field, rotate as default_rotate, current_session_number, render_log_entry
@@ -42,17 +46,24 @@ def run_handoff(
     amend: bool = False,
     roots: Optional[Roots] = None,
 ) -> RunReport:
+    """The transaction. ``repo_root`` is the REGISTER BASE — what the register's ``file:`` paths
+    are joined to — which is neither necessarily the project nor where ``git`` runs: every path
+    handed to ``git`` is absolute, and the adapter roots it at its own store (step 0.6). ``roots``
+    gives the tracking paths rotation follows; it defaults to the in-repo layout under ``repo_root``.
+    """
     repo_root = Path(repo_root)
     roots = roots or Roots.in_repo_default(repo_root)
     log_rel = register["header-current-session"]["file"]
 
-    # 1. Precondition: tracking files must be clean (rollback would clobber otherwise).
+    # 1. Precondition: tracking files must be clean (rollback would clobber otherwise),
+    #    and inside the store (rollback could not reach them otherwise).
     touched = _touched_files(register, payload, amend=amend)
-    if not git.is_clean(touched):
+    refusal = _precondition(git, _absolute(repo_root, touched))
+    if refusal:
         return RunReport(
             session_number=peek_session_number(repo_root, log_rel),
             committed=False, rolled_back=False,
-            reason="precondition: tracking files have uncommitted changes",
+            reason=refusal,
             verify_ok=False, edits=[],
         )
 
@@ -80,10 +91,10 @@ def run_handoff(
     try:
         _write_all(repo_root, modified_by_file)
         _run_rotation(rotate, repo_root, roots)
-        git.add(_commit_paths(roots, touched))
+        git.add(_commit_paths(repo_root, roots, touched))
         git.commit(_commit_message(session_number, payload, amend=amend))
     except Exception as exc:
-        git.checkout(list(modified_by_file.keys()))
+        git.checkout(_absolute(repo_root, modified_by_file))
         return _fail(run_dir, session_number, f"apply/commit failed: {exc}",
                      verify_ok=True, rolled_back=True, edits=region_edits)
 
@@ -241,10 +252,25 @@ def _touched_files(register, payload, *, amend: bool = False) -> List[str]:
     return sorted(files)
 
 
-def _commit_paths(roots: Roots, touched: List[str]) -> List[str]:
-    paths = list(touched)
+def _absolute(repo_root: Path, rels) -> List[Path]:
+    """Register-relative paths as the absolute paths the git adapter takes (step 0.6)."""
+    return [repo_root / rel for rel in rels]
+
+
+def _precondition(git, paths: List[Path]) -> str:
+    """Why the transaction may not start, or "" when it may."""
+    try:
+        if git.is_clean(paths):
+            return ""
+    except StoreError as exc:
+        return f"precondition: {exc}"
+    return "precondition: tracking files have uncommitted changes"
+
+
+def _commit_paths(repo_root: Path, roots: Roots, touched: List[str]) -> List[Path]:
+    paths = _absolute(repo_root, touched)
     if roots.archive.exists():
-        paths.append(roots.archive.relative_to(roots.project).as_posix())
+        paths.append(roots.archive)   # follows the TRACKING root; the adapter roots it at the store
     return paths
 
 

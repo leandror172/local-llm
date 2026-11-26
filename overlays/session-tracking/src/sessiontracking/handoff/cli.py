@@ -231,7 +231,8 @@ def _abort_path(args, roots: Roots, register: dict, git) -> int:
 
 def main(argv=None) -> int:
     args = _parse_args(argv)
-    repo_root = Path(args.repo_root or _default_repo_root())
+    # Absolute at the boundary: the git adapter takes absolute paths only (step 0.6).
+    repo_root = Path(args.repo_root or _default_repo_root()).absolute()
     try:
         roots = resolve_roots(repo_root)
         register = load_register(_resolve_registry(args, roots))
