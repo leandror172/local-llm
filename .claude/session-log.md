@@ -1,55 +1,45 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 0 steps 0.1–0.5 built on feat/session-arcs (unpushed), 0.6 next; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-11-24 — Session 142: Session-arcs v12 Phase 0, steps 0.1–0.5 built — goldens, rotation and harvest ported, one root resolver, one UTF-8 read/write path
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 0 built on feat/session-arcs (0.1–0.7, unpushed), Phase 1 next on the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-11-26 — Session 143: Session-arcs v12 Phase 0 built — 0.6 store seam, AB-D12 rollback restores HEAD, 0.7 wrappers, AB-D13 propagate at 5.4
 
 ---
-## 2026-11-24 - Session 142: Session-arcs v12 Phase 0, steps 0.1–0.5 built — goldens, rotation and harvest ported, one root resolver, one UTF-8 read/write path
+## 2026-11-26 - Session 143: Session-arcs v12 Phase 0 built — 0.6 store seam, AB-D12 rollback restores HEAD, 0.7 wrappers, AB-D13 propagate at 5.4
 
 ### Context
 
-Resumed from s141's Next — the session-arcs build, Phase 0 — on `feat/session-arcs`, and built steps 0.1 through 0.5 over four days (2026-11-18 → 11-24), stopping before each step for the user's go-ahead. Two side-agent notes were verified before acting on them: one (a Windows pipe crash) led to the UTF-8 output fix; the other (the ASCII stand-in is stricter than Windows) matched where step 0.5 had already stopped.
+Resumed session-arcs v12 Phase 0 at step 0.6 (the store seam). The user asked mid-session to read the relevant `.memories/` whenever looking into a folder; decided AB-D12 (fix the rollback now) and AB-D13 (build 0.7 in source, propagate at 5.4).
 
 ### What Was Done
 
-- feat(session-tracking): step 0.5 — one read path, one write path; UTF-8 on every I/O channel
-- test(session-tracking): step 0.5 contract — fileio.py, the one read path and one write path (red)
-- fix(session-tracking): st-resume and st-harvest write UTF-8 — they crashed on a Windows pipe
-- feat(session-tracking): step 0.4 — one tracking-root resolver; AB-D10/AB-D11 decided
-- docs(session-arcs): the local-coder gating method, from 0.2/0.3 — and pin harvest's err.write fix
-- docs(tasks): T-144 — second docstring deletion scored scope 5/5 (two of two)
-- feat(session-tracking): step 0.3 — st-harvest, the in-process harvest port
-- test(session-tracking): step 0.3 contract — harvest.py skeleton + flipped goldens (red until the port lands)
-- docs(tasks): T-145 — audit which past oficina runs passed on T-143's vacuous gate
-- test(session-tracking): pin step 0.2's inline fixes — each fails on the coder's delivery
-- feat(session-tracking): step 0.2 — rotation runs in-process; the handoff no longer runs bash
-- test(session-tracking): step 0.2 contract — rotation.py skeleton + python goldens (red until the port lands)
-- test(session-tracking): session-arcs step 0.1 — golden characterization of harvest + rotate; AB-D8 decided
-- Not in a commit: `st-harvest` installed (`uv tool install --editable --force overlays/session-tracking`, user-approved); the live checks — `st-harvest` byte-identical to the bash on llm, `resume.sh` exit 0 in all five repos after 0.4, the real `st-resume` byte-identical under the ASCII stand-in once llm's two bash `run:` steps are set aside
-- Three oficina runs, all verdict 1: `z3-ueE6b6OIMIQ3qy9LCaA` (rotation), `dHPtw961IuhpCEDlCQOM9A` (harvest), `YfurkCaCMcgOqn2erTKIoQ` (fileio) — each verified by re-running the goldens, never by `tests_passed`
+- test(session-tracking): step 0.6 contract — the store seam, proved with real git (red)
+- feat(session-tracking): step 0.6 — the store seam: the git adapter roots every path itself
+- test(session-tracking): AB-D12 contract — the rollback restores HEAD, archive included (red)
+- feat(session-tracking): AB-D12 — the rollback restores HEAD; the precondition covers archive/
+- test(session-tracking): step 0.7 contract — the two scripts as thin wrappers over st-* (red)
+- feat(session-tracking): step 0.7 — the two scripts become thin wrappers; Phase 0 built
+- docs(session-arcs): step 0.7 row — two of the four .sh became POSIX wrappers, not four
+- Measured AB-D12's live reach: the editable install means every repo already runs it; archive/ is clean in all five, and only one historical handoff (expenses s25, 2026-06-08) swept a non-rotation file into its commit
+- Measured AB-D13's exit gate: `--verify` reports exactly three DIFFs in each of the five repos (the two wrappers + the user-level SKILL.md)
 
 ### Decisions Made
 
-- AB-D8 (user): the ports FIX the two data-loss defects the 0.1 goldens pin (an unterminated final line; a commit body quoting a handoff becoming the boundary) and KEEP the three cosmetic ones
-- AB-D9 (user): harvest's no-boundary fallback lists `--first-parent --no-merges` too — it fires in none of the five repos; on a PR-built repo plain `-n 20` is plausible noise, first-parent is visibly stale noise
-- AB-D10 (user): a v1 register refuses any non-default tracking root, until register v2 (Phase 1)
-- AB-D11 (user): a configured root value — empty means unset, a leading `~` is expanded, a relative path is refused
-- Step 0.5 grew on purpose: reads and subprocess decoding changed with the writes (writes alone would double-encode non-ASCII text on Windows); the one argv-encoding crash under the ASCII stand-in is a simulation artifact (PEP 529) and was NOT fixed
+- AB-D12 (user): fix the pre-existing rollback defect in Phase 0 — restore HEAD with `checkout --no-overlay`, cover `archive/` in the precondition, report a failing rollback instead of raising
+- AB-D13 (user): build 0.7 in source only and propagate at 5.4 — a wrapper over `st-harvest` would break harvest in all five repos whenever llm is on master; the `--verify` gate is restated as exactly three DIFFs, not waived
+- No new tasks filed: the three follow-up candidates were offered and not confirmed — they are listed in current-status Next
 
 ### Next
 
-- Session-arcs build, Phase 0 step 0.6 — the store seam (Claude-built): prove by test the orchestrator never assumes `tracking_root == project_root`; then 0.7, the thin `.sh` wrappers
-- Follow the plan's gating method for every local-coder step (test_cmd from the worktree root with `--rootdir=.`; header diff first; re-run the goldens; a test per inline fix; the verdict via `run_result`)
-- P3 stays PARKED on `feat/p3-d10-freeze`: its next handoff waits for arcs, or takes `s143` by hand — this session is `s142`
-- Housekeeping: 10 `oficina-run-*` branches in llm (the user's call); LTG index stale; the two s141 probe folders in `~/workspaces/tmp`
+- Session-arcs build Phase 1 (arcs, write side) — needs the user's explicit go-ahead; start from each Phase 0 row's Done note in docs/plans/session-arcs-build.md
+- Open user choices: the two bash shims now or with Phase 4 (advised Phase 4); re-run `uv tool install --editable overlays/session-tracking` for the `st-rotate` launcher (optional before 5.4)
+- P3 stays PARKED on `feat/p3-d10-freeze`: adopted as `P3` at 5.3, or its next handoff takes `s144` by hand — this session is `s143`
 
 ### Gotchas
 
-- oficina's test gate passes VACUOUSLY when `test_cmd` cds into a subproject: pytest reports rootdir-relative paths, `scope_of` calls every failure out of scope, and baseline-failing keys are subtracted (T-143) — run pytest from the worktree root with `--rootdir=.`
-- The local coder deletes a MODULE docstring in edit mode — 3 of 3 runs, whatever the brief says — and the judge scores it scope 5/5 (T-144); diff the header against the contract first
-- My own test failed a correct delivery (a non-ASCII `-c` script under an ASCII locale) and oficina blamed the model with `auto_verdict: 0` — false FAILS pollute the corpus too (T-145)
-- A harsher-than-real stand-in must have its failures SORTED: the ASCII locale ASCII-encodes command lines, Windows passes UTF-16 — fix only the channels Windows shares
-- `Path.expanduser()` RAISES RuntimeError for an unknown `~user` (Python 3.10) — it reached the CLI as a traceback until caught
-- The mutation tool's variant filter was keyed on the MUTATED file instead of the test file — a correlate, which silently dropped a plain test of a port file; found because T-10 drifted
-- `rtk git log` drops merge commits — every merge-shape measurement ran git through Python `subprocess`
-- The overlay KNOWLEDGE's hf-space copy is gitignored: re-sync it with `cp -p`, it never commits
+- `git checkout -- <paths>` restores from the INDEX, not HEAD: after a `git add`, it "restores" the staged new content. A rollback test that fails before `add` cannot see this
+- `git checkout --no-overlay HEAD -- <paths>` aborts the WHOLE restore if any pathspec is unknown to git (an untracked-only `archive/`) — name the archive only once it is staged
+- A test that runs a shipped script inherits PATH and cwd: `test_harvest.py` passed on the INSTALLED `st-harvest`, and a `$PWD`-rooted wrapper bug would have rotated the caller's real repository
+- `report.md` had two states, so every uncommitted run read "rolled back" — a third state was needed the moment a rollback could fail
+- Porting a mutation row is a port too: R6 was `tr -d "\r"` (every CR); a trailing-only strip is a different drift, and the lone-CR golden's CR is mid-line
+- An enumerated count I quoted to the user (AB-D13's "two DIFFs") was wrong by one — measure the gate before stating its size
+- The hf-space copy of the session-tracking QUICK.md is not a verbatim mirror — compare before syncing it
