@@ -7,9 +7,13 @@
 # (`tools/` excluded — it only holds the script under test). `test_rotate.py` keeps the older
 # substring contract tests; these goldens are what a port must reproduce.
 #
-# Implementation seam: `rotate` is parametrized over IMPLEMENTATIONS — the bash script and, since
-# step 0.2, the in-process Python port (`sessiontracking.handoff.rotation`). Every golden runs
-# against both, unchanged, except where AB-D8 flips one (see `_bash_keeps_this_defect`).
+# Implementation seam: `rotate` is parametrized over IMPLEMENTATIONS — the in-process Python port
+# (`sessiontracking.handoff.rotation`, step 0.2) and, since step 0.7, the shipped script, now a thin
+# POSIX wrapper that execs `st-rotate` (the `st_engine` launchers, first on PATH). Every golden runs
+# against both: the wrapper variant pins the passthrough over REAL process stdio — exit codes, the
+# CR that leaks into stdout, UTF-8 arrows — and the root derived from the script's own location
+# (it runs from pytest's cwd, never the fixture root). Until 0.7 that variant ran the bash itself;
+# the AB-D8 flip held it as a strict xfail, retired with the bash.
 #
 # Goldens marked KNOWN DEFECT pin today's behaviour where it contradicts the script's own
 # header or intent. Whether a port keeps or fixes each one is an open build decision; until
@@ -18,6 +22,7 @@
 # Fixtures are bytes literals on purpose: a CRLF or no-final-newline fixture stored as a file
 # would be at the mercy of git's line-ending conversion on checkout.
 
+import functools
 import io
 import os
 import shutil
@@ -53,12 +58,12 @@ def _snapshot(claude_dir: Path) -> Tree:
     return tree
 
 
-def _run_bash(root: Path, *args: str) -> Outcome:
+def _run_wrapper(root: Path, *args: str, engine: Path) -> Outcome:
     script = root / ".claude" / "tools" / SCRIPT.name
     script.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(SCRIPT, script)
     script.chmod(0o755)
-    env = dict(os.environ, LC_ALL="C.UTF-8")
+    env = dict(os.environ, LC_ALL="C.UTF-8", PATH=f"{engine}{os.pathsep}{os.environ['PATH']}")
     # Bytes, decoded explicitly: text=True would turn the CR in a CRLF heading into a newline.
     proc = subprocess.run([str(script), *args], capture_output=True, env=env)
     return Outcome(
@@ -70,7 +75,7 @@ def _run_bash(root: Path, *args: str) -> Outcome:
 
 
 def _run_python(root: Path, *args: str) -> Outcome:
-    # Imported here so the bash variant still collects if the port fails to import.
+    # Imported here so the wrapper variant still collects if the port fails to import.
     from sessiontracking.handoff import rotation
 
     out, err = io.StringIO(), io.StringIO()  # newline="\n" by default: no CR translation
@@ -80,20 +85,14 @@ def _run_python(root: Path, *args: str) -> Outcome:
     return Outcome(returncode, out.getvalue(), err.getvalue(), _snapshot(root / ".claude"))
 
 
-IMPLEMENTATIONS = {"bash": _run_bash, "python": _run_python}
+IMPLEMENTATIONS = {"python": _run_python, "wrapper": _run_wrapper}
 
 
 @pytest.fixture(params=sorted(IMPLEMENTATIONS))
-def rotate(request):
+def rotate(request, st_engine):
+    if request.param == "wrapper":
+        return functools.partial(_run_wrapper, engine=st_engine)
     return IMPLEMENTATIONS[request.param]
-
-
-def _bash_keeps_this_defect(request, reason: str) -> None:
-    """AB-D8: the port FIXES this defect, so the golden expects the corrected output and the
-    bash variant is a STRICT xfail — it must keep failing, which keeps the defect pinned (an
-    XPASS is reported as a failure). Removed with the bash at step 0.7."""
-    if request.node.callspec.params["rotate"] == "bash":
-        request.applymarker(pytest.mark.xfail(strict=True, reason=f"AB-D8, bash keeps it: {reason}"))
 
 
 def _layout(root: Path, log: bytes, archive: Optional[Tree] = None) -> None:
@@ -319,11 +318,10 @@ def test_known_defect_dry_run_creates_the_archive_dir(tmp_path, rotate):
     )
 
 
-def test_unterminated_final_line_is_archived_not_lost(tmp_path, rotate, request):
+def test_unterminated_final_line_is_archived_not_lost(tmp_path, rotate):
     """AB-D8 FLIP. The bash ends the last entry at `wc -l`, which counts newlines, so a final line
     with no newline is left out of the archive and the truncation then removes it from the log —
     it exists nowhere afterwards. The port archives it, byte-exact (no newline is added)."""
-    _bash_keeps_this_defect(request, "an unterminated final line is lost")
     spilled = b"## 2026-01-01 - Session 1: Old\nbody1\nno-eol"
     _layout(tmp_path, HEADER + E91 + spilled, archive={})
 

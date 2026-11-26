@@ -13,3 +13,35 @@ from sessiontracking.roots import ENV_VAR
 @pytest.fixture(autouse=True)
 def _no_tracking_root_from_the_shell(monkeypatch):
     monkeypatch.delenv(ENV_VAR, raising=False)
+
+
+# ---- the engine the .sh wrappers find on PATH (session-arcs step 0.7) ---------------------------
+# Since 0.7 the two scripts under files/ are thin wrappers that exec `st-rotate` / `st-harvest`.
+# Tests must not depend on the developer's real `uv tool` install (it follows whatever branch llm
+# has checked out), so a session fixture writes launchers that run THIS tree's src/ — in the
+# mutation tool's scratch copy, that is the mutated code — and tests put it FIRST on PATH (`f"{st_engine}{os.pathsep}{PATH}"`).
+
+import shlex
+import sys
+from pathlib import Path
+
+_SRC = Path(__file__).resolve().parent.parent / "src"
+ENGINE_COMMANDS = {
+    "st-rotate": "sessiontracking.handoff.rotation",
+    "st-harvest": "sessiontracking.handoff.harvest",
+}
+
+
+@pytest.fixture(scope="session")
+def st_engine(tmp_path_factory) -> Path:
+    """A directory holding `st-rotate` and `st-harvest` launchers over this tree's src/."""
+    bin_dir = tmp_path_factory.mktemp("st-engine")
+    for command, module in ENGINE_COMMANDS.items():
+        launcher = bin_dir / command
+        launcher.write_text(
+            "#!/bin/sh\n"
+            f"exec env PYTHONPATH={shlex.quote(str(_SRC))} {shlex.quote(sys.executable)} -m {module} \"$@\"\n"
+        )
+        launcher.chmod(0o755)
+    return bin_dir
+
