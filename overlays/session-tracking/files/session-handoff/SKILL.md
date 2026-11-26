@@ -67,18 +67,21 @@ the pipeline refuses a `nomodel` role appearing as a block.
 **First, seed `what_was_done` from the git log** — run this before reviewing the conversation:
 
 ```
-.claude/tools/handoff-harvest.sh
+st-harvest
 ```
 
 This emits the commit subjects since the last `chore(session-handoff):` commit (or the
-last 20 commits with a stderr note if no handoff commit exists). Use those subjects as the
-deterministic skeleton for `### what_was_done` in the `log-entry` block. The model only
-adds what the commits don't capture (e.g. a decision rationale, an abandoned approach, a
-discovery that left no commit). Do not re-derive the commit list from memory.
+last 20 commits with a stderr note if no handoff commit exists) — first-parent, no merges.
+Run it from anywhere inside the repository. (`.claude/tools/handoff-harvest.sh` is the same
+command behind a POSIX wrapper; call `st-harvest` itself, which needs no shell — ARC-D17.)
+Use those subjects as the deterministic skeleton for `### what_was_done` in the
+`log-entry` block. The model only adds what the commits don't capture (e.g. a decision
+rationale, an abandoned approach, a discovery that left no commit). Do not re-derive the
+commit list from memory.
 
 From the conversation (seeded by `$ARGUMENTS` if the user supplied a focus), identify:
 
-- **What was done** — commits from `handoff-harvest.sh` (above) plus any non-commit context.
+- **What was done** — commits from `st-harvest` (above) plus any non-commit context.
 - **What was decided** — design choices and deferred items, with rationale if non-obvious.
 - **What's next** — the pending work / next task the following session should start with.
 - **New gotchas** — anything surprising worth recording.

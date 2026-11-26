@@ -12,7 +12,7 @@
 # POSIX wrapper that execs `st-rotate` (the `st_engine` launchers, first on PATH). Every golden runs
 # against both: the wrapper variant pins the passthrough over REAL process stdio — exit codes, the
 # CR that leaks into stdout, UTF-8 arrows — and the root derived from the script's own location
-# (it runs from pytest's cwd, never the fixture root). Until 0.7 that variant ran the bash itself;
+# (it runs from the fixture's parent directory, never the fixture root). Until 0.7 that variant ran the bash itself;
 # the AB-D8 flip held it as a strict xfail, retired with the bash.
 #
 # Goldens marked KNOWN DEFECT pin today's behaviour where it contradicts the script's own
@@ -65,7 +65,9 @@ def _run_wrapper(root: Path, *args: str, engine: Path) -> Outcome:
     script.chmod(0o755)
     env = dict(os.environ, LC_ALL="C.UTF-8", PATH=f"{engine}{os.pathsep}{os.environ['PATH']}")
     # Bytes, decoded explicitly: text=True would turn the CR in a CRLF heading into a newline.
-    proc = subprocess.run([str(script), *args], capture_output=True, env=env)
+    # cwd = the fixture's parent: NOT the root (so the root must come from the script's location),
+    # and NOT pytest's cwd (a wrapper that wrongly rotated $PWD would rotate a REAL repository).
+    proc = subprocess.run([str(script), *args], capture_output=True, env=env, cwd=root.parent)
     return Outcome(
         proc.returncode,
         proc.stdout.decode("utf-8"),

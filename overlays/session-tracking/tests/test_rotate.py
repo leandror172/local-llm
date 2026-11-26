@@ -1,7 +1,8 @@
 # test_rotate.py
 #
 # Contract tests for rotate-session-log.sh (P1 — latest-only topology).
-# Drives the bash script via subprocess against a tmp dir that mirrors production layout:
+# Drives the shipped script (a thin wrapper over `st-rotate` since step 0.7) via subprocess,
+# against a tmp dir that mirrors production layout:
 #   tmp/.claude/tools/rotate-session-log.sh  (copy of script under test)
 #   tmp/.claude/session-log.md               (fixture)
 #   tmp/.claude/archive/                     (created by script)
@@ -21,6 +22,14 @@ import pytest
 from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).parent.parent / "files" / "rotate-session-log.sh"
+
+
+@pytest.fixture(autouse=True)
+def _engine_first_on_path(monkeypatch, st_engine):
+    """Since step 0.7 the script is a thin wrapper that execs `st-rotate` from PATH. Put THIS tree's
+    engine first (conftest.py), or the wrapper finds the developer's installed tool — which follows
+    whatever branch llm has checked out — and the test passes or fails on that instead."""
+    monkeypatch.setenv("PATH", f"{st_engine}{os.pathsep}{os.environ['PATH']}")
 
 # Three-entry fixture — newest first (same ordering as real session-log.md)
 SESSION_LOG_THREE = (
@@ -87,7 +96,8 @@ def _run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
     script = tmp_path / ".claude" / "tools" / "rotate-session-log.sh"
     return subprocess.run(
         [str(script), *args],
-        capture_output=True, text=True
+        capture_output=True, text=True,
+        cwd=tmp_path.parent,  # never pytest's cwd: a wrapper using $PWD must not reach a real repo
     )
 
 

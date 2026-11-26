@@ -9,9 +9,11 @@
   package; the overlay installs config + docs only. `always_user_files:` is gone.
   Installed + committed in **all five repos**; `--verify` exit 0 everywhere.
 - **Engine:** `uv tool install --editable overlays/session-tracking` → entry points
-  `st-handoff` / `st-resume` / `st-harvest`. **`st-harvest` exists only on `feat/session-arcs`
-  until it merges** — on master its launcher fails to import; nothing calls it yet (SKILL.md runs
-  `handoff-harvest.sh` until step 0.7). Shim order: `st-handoff` → source tree → legacy
+  `st-handoff` / `st-resume` / `st-harvest` / `st-rotate`. **`st-harvest` and `st-rotate` exist
+  only on `feat/session-arcs` until it merges (5.1)** — on master their launchers fail to import.
+  `st-rotate` has no launcher until `uv tool install --editable` is re-run. Since step 0.7 the
+  source `SKILL.md` calls `st-harvest` and the two `.sh` are thin wrappers — none of it propagated
+  until 5.4 (AB-D13), so `--verify` shows exactly three DIFFs everywhere. Shim order: `st-handoff` → source tree → legacy
   `~/.claude/tools/handoff/` (dormant fallback). **PR #71 is MERGED and `src/` is on
   master** (verified 2026-07-21), so the editable install is safe on any branch — the
   old "checking out master breaks `st-resume` in four repos" hazard is resolved.

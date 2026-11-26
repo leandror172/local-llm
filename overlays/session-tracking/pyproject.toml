@@ -25,12 +25,14 @@ dependencies = [
 
 # Console-script entry points. These are launchers, not compiled binaries: installing
 # puts `st-handoff` on PATH, which starts Python and calls the named function. The bash
-# shims (.claude/tools/resume.sh, run-handoff.sh) exec these, so existing repo paths,
-# hooks, and docs keep working — the shim was always the designed seam.
+# shims (.claude/tools/resume.sh, run-handoff.sh, rotate-session-log.sh, handoff-harvest.sh)
+# exec these, so existing repo paths, hooks, and docs keep working — the shim was always
+# the designed seam.
 [project.scripts]
 st-handoff = "sessiontracking.handoff.cli:main"
 st-resume = "sessiontracking.resume.cli:main"
 st-harvest = "sessiontracking.handoff.harvest:main"
+st-rotate = "sessiontracking.handoff.rotation:cli"
 
 [build-system]
 requires = ["setuptools>=68"]

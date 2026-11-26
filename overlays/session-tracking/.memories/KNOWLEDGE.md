@@ -62,7 +62,12 @@ Around it:
 - `handoff/rotation.py` — session-log rotation, called in-process by `mechanics.rotate`
   (session-arcs step 0.2); `handoff/harvest.py` — `st-harvest` (step 0.3): boundary walks ALL
   parents and matches the subject; both listings `--first-parent --no-merges` (AB-D1/D8/D9).
-  Both are pinned by goldens shared with the bash (`tests/test_{rotate,harvest}_golden.py`).
+  Both are pinned by goldens (`tests/test_{rotate,harvest}_golden.py`), run in-process AND through
+  the shipped `.sh`, which since step 0.7 is a thin POSIX wrapper over `st-rotate` (`rotation.cli`)
+  / `st-harvest`. Wrapper tests get their engine from `conftest.py`'s `st_engine` (launchers over
+  the tree's own src/, first on PATH) and run from a scratch cwd — never the developer's installed
+  tool (it follows llm's checked-out branch), never pytest's cwd (a `$PWD` bug would rotate a REAL
+  log). Not propagated to the repos until 5.4 (AB-D13).
 - `roots.py` — the ONE tracking-root resolver (step 0.4): `Roots(project, tracking)` owns every
   tracking path; lookup `$SESSION_TRACKING_ROOT` → `git config --local sessiontracking.root` →
   `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10).

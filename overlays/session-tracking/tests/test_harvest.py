@@ -1,7 +1,8 @@
 # test_harvest.py
 #
 # Contract tests for handoff-harvest.sh (P3 — git-log harvest).
-# Drives the bash script via subprocess against a temp git repo that mirrors
+# Drives the shipped script (a thin wrapper over `st-harvest` since step 0.7) via subprocess,
+# against a temp git repo that mirrors
 # the installed layout:
 #   tmp/.claude/tools/handoff-harvest.sh  (copy of script under test)
 #
@@ -22,6 +23,14 @@ import pytest
 from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).parent.parent / "files" / "handoff-harvest.sh"
+
+
+@pytest.fixture(autouse=True)
+def _engine_first_on_path(monkeypatch, st_engine):
+    """Since step 0.7 the script is a thin wrapper that execs `st-harvest` from PATH. Put THIS tree's
+    engine first (conftest.py), or the wrapper finds the developer's installed tool — which follows
+    whatever branch llm has checked out — and the test passes or fails on that instead."""
+    monkeypatch.setenv("PATH", f"{st_engine}{os.pathsep}{os.environ['PATH']}")
 
 
 def _setup(tmp_path: Path) -> Path:
@@ -66,7 +75,8 @@ def _run(tmp_path: Path) -> subprocess.CompletedProcess:
     script = tmp_path / ".claude" / "tools" / "handoff-harvest.sh"
     return subprocess.run(
         [str(script)],
-        capture_output=True, text=True
+        capture_output=True, text=True,
+        cwd=tmp_path.parent,  # never pytest's cwd: a wrapper using $PWD must not reach a real repo
     )
 
 

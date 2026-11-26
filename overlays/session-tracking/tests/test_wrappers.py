@@ -47,6 +47,9 @@ def _install(root: Path, script: Path) -> Path:
 
 
 def _run(script: Path, *args: str, engine: Path = None, cwd: Path = None, env: dict = None):
+    # Default cwd: the repository's PARENT (``<root>/.claude/tools/x.sh`` -> ``<root>/..``) — never
+    # pytest's cwd, which is a real repository: a wrapper that wrongly used $PWD would rotate it.
+    cwd = cwd if cwd is not None else script.parents[3]
     environ = dict(env if env is not None else os.environ)
     if engine is not None:
         environ["PATH"] = f"{engine}{os.pathsep}{environ['PATH']}"

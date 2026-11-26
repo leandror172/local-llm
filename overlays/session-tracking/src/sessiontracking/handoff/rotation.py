@@ -1,12 +1,14 @@
 """Session-log rotation — the in-process port of ``rotate-session-log.sh`` (session-arcs step 0.2).
 
 Archives each spilled entry of ``session-log.md`` into its own file and keeps the ``keep`` newest
-entries in the log. ``st-handoff`` calls this in-process (``mechanics.rotate``); the bash script is
-retired at step 0.7.
+entries in the log. ``st-handoff`` calls this in-process (``mechanics.rotate``); ``st-rotate``
+(``cli``) is the command, and the shipped ``rotate-session-log.sh`` is a thin wrapper over it
+(step 0.7).
 
 The behaviour is pinned byte-for-byte by ``tests/test_rotate_golden.py``, which runs the SAME
-goldens against the bash and this port. One golden differs ON PURPOSE (AB-D8): an unterminated final
-line is archived here, where the bash loses it.
+goldens in-process and through the wrapper; until 0.7 they ran against the bash this replaced. One
+golden differs from the bash ON PURPOSE (AB-D8): an unterminated final line is archived here, where
+the bash lost it.
 
 Everything works on BYTES, never decoded text, because three bash behaviours depend on it:
 - lines end only at ``b"\\n"`` — a ``b"\\r"`` (CRLF, or a lone CR) stays inside the line, exactly as
@@ -20,10 +22,11 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from typing import List, Sequence, TextIO
+from typing import List, Optional, Sequence, TextIO
 
 from sessiontracking import fileio
-from sessiontracking.roots import Roots
+from sessiontracking.console import use_utf8_output
+from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
 
 SLUG_MAX = 40
 
@@ -196,3 +199,34 @@ def main(
         out=out,
     )
     return 0
+
+
+def cli(argv: Optional[Sequence[str]] = None) -> int:
+    """``st-rotate [--repo-root PATH] [--keep N] [--dry-run]`` — the command (step 0.7).
+
+    ``--repo-root`` is recognised only as the FIRST argument (the wrapper always passes it there) and
+    defaults to the current directory; everything after it goes to ``main`` VERBATIM, so its
+    messages — ``Unknown argument: …`` on stdout, ``--keep needs an integer`` on stderr — are exactly
+    what the goldens pin. The tracking root is resolved as every ``st-*`` command resolves it, and a
+    non-default root under a v1 register is refused before anything is touched (AB-D10). ``argv``
+    of ``None`` means ``sys.argv[1:]``.
+    """
+    use_utf8_output()
+    args = list(sys.argv[1:] if argv is None else argv)
+    project = Path.cwd()
+    if args[:1] == ["--repo-root"]:
+        if len(args) < 2:
+            print("--repo-root needs a path", file=sys.stderr)
+            return 1
+        project, args = Path(args[1]), args[2:]
+    try:
+        roots = resolve_roots(project.absolute())
+        check_v1_register_fits(roots)
+    except RootError as exc:
+        print(f"st-rotate: {exc}", file=sys.stderr)
+        return 2
+    return main(args, roots, out=sys.stdout, err=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

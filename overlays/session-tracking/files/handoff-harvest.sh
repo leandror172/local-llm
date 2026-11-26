@@ -1,39 +1,23 @@
-#!/bin/bash
-# handoff-harvest.sh
+#!/bin/sh
+# Emit the git commit subjects made since the last session-handoff commit — the seed for a
+# handoff's "what was done". A thin wrapper over `st-harvest` (session-arcs step 0.7, ARC-D17);
+# the session-handoff skill calls `st-harvest` directly.
 #
-# Emits git commit subjects made since the last session-handoff commit.
-# Used by the session-handoff skill to determine what was done during a session.
+# Usage: .claude/tools/handoff-harvest.sh        (arguments are ignored, as they always were)
 #
-# Usage: .claude/tools/handoff-harvest.sh
+# Boundary: the newest commit whose SUBJECT starts `chore(session-handoff): session `; listed
+# `--first-parent --no-merges`; with no boundary, the last 20 commits plus a note on stderr.
 #
-# Behavior:
-# 1. Derive PROJECT_ROOT from SCRIPT_DIR using two-level navigation.
-# 2. cd into PROJECT_ROOT so all git commands operate on the correct repo.
-# 3. Find the newest commit with subject starting with 'chore(session-handoff): session '
-# 4. If found, run `git log <sha>..HEAD --format='%s'` and print to stdout.
-#    - If <sha>..HEAD is empty (HEAD equals handoff), stdout is empty — no error or exit code change.
-# 5. If not found:
-#    - Print "handoff-harvest: no 'chore(session-handoff): session ' commit found; falling back to last 20 commits" to stderr
-#    - Fall back to `git log -n 20 --format='%s'` and print to stdout.
-# 6. Always exit 0.
+# The project root is derived from THIS script's location (.claude/tools/ -> two levels up), as the
+# bash this replaced did, so it harvests its own repository from any working directory.
+set -eu
+_here="$(cd "$(dirname "$0")" && pwd)"
+_root="$(cd "$_here/../.." && pwd)"
 
-set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-
-cd "$PROJECT_ROOT" || { echo "Failed to cd into PROJECT_ROOT: $PROJECT_ROOT"; exit 1; }
-
-# Find the newest commit with subject starting with 'chore(session-handoff): session '
-HANDOFF_SHA=$(git log -n1 --format=%H --grep='^chore(session-handoff): session ' || true)
-
-if [[ -z "$HANDOFF_SHA" ]]; then
-  # No handoff commit found — fall back to last 20 commits
-  echo "handoff-harvest: no 'chore(session-handoff): session ' commit found; falling back to last 20 commits" >&2
-  git log -n 20 --format='%s'
-else
-  # Handoff commit exists — show commits after it
-  git log "$HANDOFF_SHA"..HEAD --format='%s'
+if command -v st-harvest >/dev/null 2>&1; then
+  exec st-harvest --repo-root "$_root"
 fi
 
-exit 0
+echo "handoff-harvest: session-tracking is not installed. Install it with:" >&2
+echo "  uv tool install --editable <llm-repo>/overlays/session-tracking" >&2
+exit 127

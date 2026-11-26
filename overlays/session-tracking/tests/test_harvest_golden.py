@@ -94,7 +94,9 @@ def _run_wrapper(repo: Repo, *, engine: Path) -> Outcome:
     # Bytes, decoded explicitly: text=True would apply universal-newline translation.
     env = repo.env()
     env["PATH"] = f"{engine}{os.pathsep}{env['PATH']}"
-    proc = subprocess.run([str(script)], capture_output=True, env=env)
+    # cwd = the fixture's parent: the root must come from the script's location, and a wrapper
+    # that wrongly used $PWD must never reach pytest's cwd (a REAL repository).
+    proc = subprocess.run([str(script)], capture_output=True, env=env, cwd=repo.root.parent)
     return Outcome(proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
 
 

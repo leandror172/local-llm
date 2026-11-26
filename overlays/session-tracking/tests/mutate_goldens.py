@@ -3,17 +3,16 @@
 Not collected by pytest (no `test_` prefix). Run through the wrapper:
     overlays/scripts/mutate-goldens.sh
 
-Each mutation applies one plausible drift to a scratch copy of ONE implementation — a bash
-script under files/, or a Python port under src/ — runs the matching golden file, and compares
-the goldens that went red FOR THAT IMPLEMENTATION ([bash…] or [python…] variants) with the set
-expected below. Exit 0 only when every mutation is caught by EXACTLY its expected goldens —
+Each mutation applies one plausible drift to a scratch copy of ONE file — a wrapper script under
+files/, or a module under src/ — runs the matching test file, and compares the tests that went red
+(for a golden file, in the variants that file's code runs in) with the set expected below. Exit 0 only when every mutation is caught by EXACTLY its expected goldens —
 a mutation caught by nothing means a golden that cannot fail; one caught by an unexpected
 golden means the goldens no longer say what this table claims.
 
-Lifetime: the bash rows retire at step 0.7, when the scripts become thin wrappers. A golden that
-a decision FLIPPED (AB-D1/D8/D9) holds the bash as a strict xfail, so a bash mutation shows only
-when it makes the bash produce the new answer (an XPASS); guards that only the port must keep —
-the boundary walking second parents — are therefore Python rows.
+Since step 0.7 the scripts under files/ are thin wrappers that exec the ports, so the goldens run
+two variants of ONE implementation — in-process ([python…]) and through the wrapper ([wrapper…]).
+A port mutation is judged on both; a wrapper mutation on the wrapper variants, or on
+test_wrappers.py. The bash rows (H, R) retired with the bash; R1–R7 returned as Q1–Q7 on the port.
 """
 
 import shutil
@@ -39,12 +38,13 @@ GOLDENS = {
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
 }
 
-SHAPES_AND_HAZARD = {
-    "test_shape1_merge_landing_after_a_handoff[bash]",
-    "test_shape2_arc_merges_master_then_commits[bash]",
-    "test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged[bash]",
-    "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]",
-}
+def _both(test: str) -> set:
+    """A golden as BOTH variants that run the port: in-process, and through the wrapper (0.7).
+    A parametrized id spells the variant slot ``{impl}``: ``test_x[{impl}-case]``."""
+    if "{impl}" in test:
+        return {test.format(impl=impl) for impl in ("python", "wrapper")}
+    return {f"{test}[{impl}]" for impl in ("python", "wrapper")}
+
 
 # The store-seam tests parametrized over the four layouts (test_store_seam.py) — S rows reuse it.
 SEAM_LAYOUTS = ("default", "external", "in-project", "external-via-symlink")
@@ -59,71 +59,82 @@ SEAM_TESTS = (
 
 # (id, overlay-relative file, exact text replaced, replacement, tests expected to go red
 #  [, test file — default: the implementation's golden file])
+#
+# Retired at step 0.7 with the bash they mutated: H1, H2, H4, H5 (harvest) and R1–R7 (rotation).
+# R1–R7 were the rotation goldens' ONLY controls, so each returns as a Q row on the port.
 MUTATIONS = [
-    ("H1 listing gets --first-parent --no-merges (AB-D1)", HARVEST,
-     'git log "$HANDOFF_SHA"..HEAD', 'git log --first-parent --no-merges "$HANDOFF_SHA"..HEAD',
-     SHAPES_AND_HAZARD),
-    # --no-merges alone gives the AB-D1 answer only where a merge brought nothing in — AB-D1's case.
-    ("H2 listing gets --no-merges only", HARVEST,
-     'git log "$HANDOFF_SHA"..HEAD', 'git log --no-merges "$HANDOFF_SHA"..HEAD',
-     {"test_shape1_merge_landing_after_a_handoff[bash]",
-      "test_newer_foreign_handoff_merged_in_becomes_the_boundary[bash]"}),
-    # H3 (boundary search gets --first-parent) and H6 (topological listing) RETIRED at 0.3: on
-    # flipped goldens the mutated bash still differs from the new answer, so its strict xfail
-    # holds and nothing can go red. H3's guard is a Python row; H6 has none — a first-parent
-    # chain has one order.
-    ("H4 boundary matched on the subject only", HARVEST,
-     "HANDOFF_SHA=$(git log -n1 --format=%H --grep='^chore(session-handoff): session ' || true)",
-     "HANDOFF_SHA=$(git log --format='%H %s' | grep -m1 '^[0-9a-f]* chore(session-handoff): "
-     "session ' | cut -d' ' -f1 || true)",
-     {"test_a_body_line_quoting_a_handoff_is_not_a_boundary[bash]"}),
-    ("H5 fallback lists 19", HARVEST,
-     "  git log -n 20 --format='%s'", "  git log -n 19 --format='%s'",
-     {"test_no_handoff_falls_back_to_exactly_the_last_20[bash]"}),
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
      'run_git(repo_root, "log", "--format=%H%x1f%s",',
      'run_git(repo_root, "log", "--first-parent", "--format=%H%x1f%s",',
-     {"test_shape1_merge_landing_after_a_handoff[python]",
-      "test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged[python]",
-      "test_newer_foreign_handoff_merged_in_becomes_the_boundary[python]"}),
+     _both("test_shape1_merge_landing_after_a_handoff")
+     | _both("test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged")
+     | _both("test_newer_foreign_handoff_merged_in_becomes_the_boundary")),
     ("P2 listing loses --first-parent", HARVEST_PY,
      'LIST_FLAGS = ("--first-parent", "--no-merges")', 'LIST_FLAGS = ("--no-merges",)',
-     {"test_shape2_arc_merges_master_then_commits[python]",
-      "test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged[python]",
-      "test_fallback_lists_first_parent_non_merges[python]"}),
+     _both("test_shape2_arc_merges_master_then_commits")
+     | _both("test_shape3_arc_moves_to_a_new_branch_after_the_old_one_merged")
+     | _both("test_fallback_lists_first_parent_non_merges")),
     ("P3 boundary trusts the --grep pre-filter (body lines)", HARVEST_PY,
      "        if subject.startswith(HANDOFF_PREFIX):", "        if True:",
-     {"test_a_body_line_quoting_a_handoff_is_not_a_boundary[python]"}),
+     _both("test_a_body_line_quoting_a_handoff_is_not_a_boundary")),
     ("P4 fallback lists 19", HARVEST_PY,
      '"-n", str(FALLBACK_COUNT)', '"-n", str(FALLBACK_COUNT - 1)',
-     {"test_no_handoff_falls_back_to_exactly_the_last_20[python]"}),
-    ("R1 dry-run skips mkdir", ROTATE,
-     'mkdir -p "$ARCHIVE_DIR"', '$DRY_RUN || mkdir -p "$ARCHIVE_DIR"',
-     {"test_known_defect_dry_run_creates_the_archive_dir[bash]"}),
-    ("R2 unterminated final line counted", ROTATE,
-     'TOTAL_LINES=$(wc -l < "$SESSION_LOG")', "TOTAL_LINES=$(awk 'END{print NR}' \"$SESSION_LOG\")",
-     {"test_unterminated_final_line_is_archived_not_lost[bash]"}),
-    ("R3 edges stripped after truncation", ROTATE,
-     "    | sed 's/^-//; s/-$//' \\\n    | cut -c1-40 \\",
-     "    | cut -c1-40 \\\n    | sed 's/^-//; s/-$//' \\",
-     {"test_archive_filename[bash-hyphen-at-40]"}),
-    ("R4 title taken after the first marker", ROTATE,
-     "sed 's/^.*Session [0-9]*: //'", "sed 's/^[^S]*Session [0-9]*: //'",
-     {"test_known_defect_title_after_last_session_marker_number_from_first[bash]"}),
-    ("R5 Unicode-aware lowercase", ROTATE,
-     "tr '[:upper:]' '[:lower:]'",
-     "python3 -c 'import sys;sys.stdout.write(sys.stdin.read().lower())'",
-     {"test_archive_filename[bash-ascii-only-lowercase]"}),
-    ("R6 CR stripped from the heading", ROTATE,
-     'heading=$(sed -n "${ENTRY_LINES[$i]}p" "$SESSION_LOG")',
-     'heading=$(sed -n "${ENTRY_LINES[$i]}p" "$SESSION_LOG" | tr -d "\\r")',
-     {"test_crlf_bytes_are_preserved_and_the_cr_leaks_into_stdout[bash]",
-      "test_a_lone_cr_is_not_a_line_break[bash]"}),
-    ("R7 an existing archive is kept", ROTATE,
-     '    sed -n "${ENTRY_LINES[$i]},${end_line}p"',
-     '    [[ -e "$ARCHIVE_DIR/$archive_filename" ]] || sed -n "${ENTRY_LINES[$i]},${end_line}p"',
-     {"test_existing_archive_with_the_same_name_is_overwritten[bash]"}),
+     _both("test_no_handoff_falls_back_to_exactly_the_last_20")),
+    # ---- the rotation PORT (step 0.7): R1–R7, re-aimed at rotation.py ----------------
+    ("Q1 dry-run skips mkdir (R1)", ROTATE_PY,
+     "    archive_dir.mkdir(parents=True, exist_ok=True)\n",
+     "    dry_run or archive_dir.mkdir(parents=True, exist_ok=True)\n",
+     _both("test_known_defect_dry_run_creates_the_archive_dir")),
+    ("Q2 an unterminated final line is dropped (R2, inverted: the port keeps it, AB-D8)", ROTATE_PY,
+     "    if parts[-1]:\n        lines.append(parts[-1])\n", "    pass\n",
+     _both("test_unterminated_final_line_is_archived_not_lost")),
+    ("Q3 edges stripped after truncation (R3)", ROTATE_PY,
+     '    slug = re.sub(rb"-+", b"-", slug).strip(b"-")[:SLUG_MAX]  # strip after collapse = one each\n',
+     '    slug = re.sub(rb"-+", b"-", slug)[:SLUG_MAX].strip(b"-")\n',
+     _both("test_archive_filename[{impl}-hyphen-at-40]")),
+    ("Q4 title taken after the first marker (R4)", ROTATE_PY,
+     '    title = re.sub(rb"^.*Session [0-9]*: ", b"", heading, count=1)\n',
+     '    title = re.sub(rb"^.*?Session [0-9]*: ", b"", heading, count=1)\n',
+     _both("test_known_defect_title_after_last_session_marker_number_from_first")),
+    ("Q5 Unicode-aware lowercase (R5)", ROTATE_PY,
+     '    slug = re.sub(rb"[^a-z0-9]", b"-", title.lower())\n',
+     '    slug = re.sub(rb"[^a-z0-9]", b"-", title.decode("utf-8").lower().encode("utf-8"))\n',
+     _both("test_archive_filename[{impl}-ascii-only-lowercase]")),
+    # R6 was `tr -d "\\r"`: EVERY CR, not a trailing one — the lone-CR golden's CR is mid-line.
+    ("Q6 CR stripped from the heading (R6)", ROTATE_PY,
+     '        heading = lines[start_line].rstrip(b"\\n")\n',
+     '        heading = lines[start_line].rstrip(b"\\n").replace(b"\\r", b"")\n',
+     _both("test_crlf_bytes_are_preserved_and_the_cr_leaks_into_stdout")
+     | _both("test_a_lone_cr_is_not_a_line_break")),
+    ("Q7 an existing archive is kept (R7)", ROTATE_PY,
+     "            fileio.write_bytes(archive_dir / name, entry_bytes)\n",
+     "            (archive_dir / name).exists() or fileio.write_bytes(archive_dir / name, entry_bytes)\n",
+     _both("test_existing_archive_with_the_same_name_is_overwritten")),
+    # ---- the wrappers (step 0.7; permanent) — judged by test_wrappers.py --------------
+    ("W1 the rotate wrapper roots at the caller's directory", ROTATE,
+     '_root="$(cd "$_here/../.." && pwd)"', '_root="$PWD"',
+     {"test_the_rotate_wrapper_rotates_its_own_repository_from_any_directory",
+      "test_the_rotate_wrapper_passes_its_arguments_through",
+      "test_the_done_line_prints_the_integer_it_parsed"}, "test_wrappers.py"),
+    ("W2 the harvest wrapper roots at the caller's directory", HARVEST,
+     '_root="$(cd "$_here/../.." && pwd)"', '_root="$PWD"',
+     {"test_the_harvest_wrapper_harvests_its_own_repository_from_any_directory",
+      "test_the_harvest_wrapper_ignores_arguments_as_the_bash_did"}, "test_wrappers.py"),
+    # Dropped arguments: an invalid --keep is never seen, so the rotation runs (and the done-line
+    # test stays green — default keep 1 prints the same line as `--keep 01`).
+    ("W3 the rotate wrapper drops its arguments", ROTATE,
+     '  exec st-rotate --repo-root "$_root" "$@"', '  exec st-rotate --repo-root "$_root"',
+     {"test_the_rotate_wrapper_passes_its_arguments_through"}
+     | {f"test_an_invalid_keep_is_refused_before_anything_is_touched[{case}]"
+        for case in ("negative", "empty", "missing", "not-a-number", "a-flag")}, "test_wrappers.py"),
+    ("W4 the harvest wrapper forwards its arguments", HARVEST,
+     '  exec st-harvest --repo-root "$_root"', '  exec st-harvest --repo-root "$_root" "$@"',
+     {"test_the_harvest_wrapper_ignores_arguments_as_the_bash_did"}, "test_wrappers.py"),
+    ("W5 the rotate wrapper exits 0 with no engine", ROTATE, "exit 127", "exit 0",
+     {"test_without_an_engine_the_wrapper_says_how_to_install_it[rotate]"}, "test_wrappers.py"),
+    ("W6 the harvest wrapper exits 0 with no engine", HARVEST, "exit 127", "exit 0",
+     {"test_without_an_engine_the_wrapper_says_how_to_install_it[harvest]"}, "test_wrappers.py"),
     # ---- the tracking-root resolver and its guards (step 0.4; permanent, not Phase-0-only) ----
     ("T1 guard removed from st-handoff", HANDOFF_CLI,
      "        check_v1_register_fits(roots)\n", "",
@@ -170,6 +181,9 @@ MUTATIONS = [
     ("T10 st-harvest writes the platform encoding", HARVEST_PY,
      "    use_utf8_output()\n", "",
      {"test_st_harvest_prints_a_subject_the_ansi_code_page_lacks"}, "test_console.py"),
+    ("T11 guard removed from st-rotate", ROTATE_PY,
+     "        check_v1_register_fits(roots)\n", "        pass\n",
+     {"test_st_rotate_refuses_a_non_default_root_under_a_v1_register"}, "test_wrappers.py"),
     # ---- the one read path and one write path (step 0.5; permanent) ------------------------------
     ("F1 read_text in the platform encoding", FILEIO,
      "    return path.read_text(encoding=ENCODING)\n", "    return path.read_text()\n",
@@ -274,6 +288,7 @@ def _red_goldens(workdir: Path, golden: str, target: str, by_variant: bool) -> s
         [sys.executable, "-m", "pytest", "-q", "-rf", "-p", "no:cacheprovider",
          "--rootdir", str(workdir), str(workdir / "tests" / golden)],
         capture_output=True, text=True,
+        cwd=workdir,  # never the caller's cwd: a mutated wrapper that uses $PWD would act on it
     )
     red = {
         line.split(" - ")[0].split("::", 1)[1]
@@ -283,9 +298,10 @@ def _red_goldens(workdir: Path, golden: str, target: str, by_variant: bool) -> s
     # Keying it on the mutated file instead dropped every plain test of a port file (T10's first run).
     if not by_variant:
         return red
-    # Judge only the mutated implementation's variants: a bash mutation cannot reach the port.
-    variant = "[bash" if target.startswith("files/") else "[python"
-    return {test for test in red if variant in test}
+    # Judge only the variants the mutated code runs in: a wrapper (files/) mutation reaches only
+    # the wrapper variants; a port mutation reaches BOTH, since the wrapper execs the port (0.7).
+    variants = ("[wrapper",) if target.startswith("files/") else ("[python", "[wrapper")
+    return {test for test in red if any(v in test for v in variants)}
 
 
 def main() -> int:
