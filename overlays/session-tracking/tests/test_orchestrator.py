@@ -10,6 +10,7 @@ import datetime
 import shutil
 import subprocess
 import types
+from pathlib import Path
 
 import pytest
 
@@ -111,6 +112,14 @@ def _make_run_dir(root, session_number=85):
     return run_dir
 
 
+def _absolute_only(paths):
+    """The adapter's contract since step 0.6: it roots ABSOLUTE paths at its own repository."""
+    paths = list(paths)
+    relative = [p for p in paths if not Path(p).is_absolute()]
+    assert not relative, f"the git adapter takes absolute paths only, got {relative}"
+    return paths
+
+
 class FakeGit:
     def __init__(self, clean=True, fail_commit=False):
         self._clean = clean
@@ -120,10 +129,11 @@ class FakeGit:
         self.checked_out = None
 
     def is_clean(self, paths):
+        _absolute_only(paths)
         return self._clean
 
     def add(self, paths):
-        self.added = list(paths)
+        self.added = _absolute_only(paths)
 
     def commit(self, message):
         if self.fail_commit:
@@ -131,7 +141,7 @@ class FakeGit:
         self.committed = message
 
     def checkout(self, paths):
-        self.checked_out = list(paths)
+        self.checked_out = _absolute_only(paths)
 
     def status_short(self):
         return ""
