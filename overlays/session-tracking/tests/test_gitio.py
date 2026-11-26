@@ -105,12 +105,13 @@ def test_a_change_named_by_absolute_path_is_seen(tmp_path: Path):
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
-def test_add_and_checkout_root_their_paths_too(tmp_path: Path):
+def test_add_and_restore_head_root_their_paths_too(tmp_path: Path):
     repo = _store(tmp_path)
     git = SubprocessGit(repo)
     (repo / "sub" / "f.md").write_text("two\n")
-    git.checkout([repo / "sub" / "f.md"])
-    assert (repo / "sub" / "f.md").read_text() == "one\n"
+    git.add([repo / "sub" / "f.md"])          # staged, as the handoff stages before it commits
+    git.restore_head([repo / "sub" / "f.md"])
+    assert (repo / "sub" / "f.md").read_text() == "one\n", "restored from the index, not HEAD"
     (repo / "sub" / "new.md").write_text("new\n")
     git.add([repo / "sub" / "new.md"])
     staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=repo,

@@ -295,3 +295,70 @@ def test_tracking_files_outside_the_store_are_refused_before_anything_is_written
     assert str(project.resolve()) in report.reason, "the refusal must name the store"
     assert _snapshot(layout) == before
     assert _commit_count(project) == 1 and _porcelain(project) == ""
+
+
+# ---- the rollback restores HEAD (AB-D12, decided 2026-11-26) ------------------------------------
+# Before AB-D12 the rollback was `git checkout -- <paths>`, which restores from the INDEX: once the
+# handoff had run its own `git add`, a failed commit "rolled back" to the staged NEW content.
+
+def _reject_commits(repo: Path, tmp_path: Path) -> None:
+    """A pre-commit hook that refuses every commit — the realistic way `git commit` fails."""
+    hooks = tmp_path / "hooks"
+    hooks.mkdir(exist_ok=True)
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho 'rejected by hook' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    _git(repo, "config", "core.hooksPath", str(hooks))
+
+
+def _archive_files(layout: Layout) -> list:
+    archive = layout.roots.tracking / "archive"
+    return sorted(archive.iterdir()) if archive.is_dir() else []
+
+
+def test_a_rejected_commit_rolls_the_store_back_to_head(layout, tmp_path):
+    before = _snapshot(layout)
+    _reject_commits(layout.store, tmp_path)
+
+    report = _run(layout, tmp_path)   # the real rotation: an archive file is written AND staged
+
+    assert report.rolled_back and not report.committed, report.reason
+    assert _snapshot(layout) == before
+    assert _archive_files(layout) == [], "the staged archive file survived the rollback"
+    assert _porcelain(layout.store) == "", "the rollback left staged or untracked changes"
+    assert _commit_count(layout.store) == 1
+
+
+def _rotate_part_way(repo_root, keep=1, *, roots, **_):
+    """A rotation that archives an entry, then fails writing the log (a held file on Windows)."""
+    roots.archive.mkdir(parents=True, exist_ok=True)
+    (roots.archive / "session-log-2026-06-01-s84-prev-entry.md").write_bytes(b"## archived\n")
+    raise OSError("session-log.md is held by another process")
+
+
+def test_a_rotation_that_fails_part_way_leaves_no_archive_file(layout, tmp_path):
+    before = _snapshot(layout)
+
+    report = _run(layout, tmp_path, rotate=_rotate_part_way)
+
+    assert report.rolled_back and not report.committed, report.reason
+    assert _snapshot(layout) == before
+    assert _archive_files(layout) == [], "an UNTRACKED archive file survived the rollback"
+    assert _porcelain(layout.store) == ""
+
+
+def test_a_hand_edit_to_an_archived_file_is_refused_before_anything_is_written(layout, tmp_path):
+    archived = layout.roots.tracking / "archive" / "session-log-2026-05-01-s83-older.md"
+    archived.parent.mkdir(parents=True, exist_ok=True)
+    archived.write_bytes(b"## 2026-05-01 - Session 83: older\n")
+    _commit(layout.store, [layout.store_prefix + "archive/" + archived.name], "archive s83")
+    edited = archived.read_bytes() + b"a hand edit, not committed\n"
+    archived.write_bytes(edited)
+    before = _snapshot(layout)
+
+    report = _run(layout, tmp_path)
+
+    assert not report.committed and "uncommitted changes" in report.reason, report.reason
+    assert archived.read_bytes() == edited and _snapshot(layout) == before
+    assert _commit_count(layout.store) == 2, "the hand edit was swept into a handoff commit"
+    assert _archive_files(layout) == [archived], "rotation ran past the precondition"
