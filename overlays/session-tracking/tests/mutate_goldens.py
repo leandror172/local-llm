@@ -33,6 +33,14 @@ ORCHESTRATOR = "src/sessiontracking/handoff/orchestrator.py"
 STEPS = "src/sessiontracking/resume/steps.py"
 GITIO = "src/sessiontracking/handoff/gitio.py"
 RUNLOG = "src/sessiontracking/handoff/runlog.py"
+ARC = "src/sessiontracking/arc.py"
+# arc.py anchors that occur once in the CODE — each also has a near-twin in a docstring.
+ARC_CREATED_CHECK = "if isinstance(self.created, datetime) or not isinstance(self.created, date):"
+ARC_DUMP_LINE = ('    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, '
+                 'default_flow_style=False, width=float("inf"))\n')
+ARC_TEXT_FIELDS = ("branch", "title", "phase", "ticket")
+ARC_RETYPED_KEY_NAMES = {f"test_an_unknown_field_yaml_retypes_is_refused_not_crashed_on[{case}]"
+                         for case in ("bool-key", "bool-and-str-keys", "int-key")}
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -280,6 +288,92 @@ MUTATIONS = [
      '    else:  # the rollback itself failed (AB-D12) — never claim otherwise\n        status = "failed — NOT rolled back"\n',
      '    else:\n        status = "rolled back"\n',
      {"test_format_report_failed_rollback_never_claims_rolled_back"}, "test_runlog.py"),
+    # ---- arc.yaml (step 1.1; ARC-D8, ARC-D13, AB-D14) ---------------------------------------------
+    # Every set below was MEASURED before it was written here. A14's set has no key test: with the
+    # type check gone, validate_key's own non-str message still advises quoting, so the tests pin the
+    # OUTCOME (the user is told to quote a retyped key), not the order the contract checks in.
+    ("A1 key matched with match, not fullmatch", ARC,
+     "if not KEY_PATTERN.fullmatch(key):", "if not KEY_PATTERN.match(key):",
+     {f"test_a_malformed_key_is_refused[{case}]" for case in ("seven-chars", "hyphen", "trailing-newline")},
+     "test_arc.py"),
+    ("A2 unknown fields passed through", ARC, "    if unknown_fields:\n", "    if False:\n",
+     {"test_a_worktree_field_is_refused", "test_every_unknown_field_is_named_in_sorted_order",
+      "test_every_parse_refusal_names_its_source[unknown-field]"} | ARC_RETYPED_KEY_NAMES, "test_arc.py"),
+    ("A3 a timestamp passes as a date", ARC, ARC_CREATED_CHECK,
+     "if not isinstance(self.created, date):",
+     {"test_created_as_a_timestamp_is_refused",
+      "test_a_created_that_is_not_a_calendar_date_is_refused[timestamp]",
+      "test_a_created_refusal_asks_for_yyyy_mm_dd_not_for_quotes[timestamp]"}, "test_arc.py"),
+    ("A4 created never checked as a date", ARC, ARC_CREATED_CHECK,
+     "if isinstance(self.created, datetime):",
+     {"test_created_as_a_string_is_refused_by_the_meta",
+      "test_a_created_that_is_not_a_calendar_date_is_refused[integer]"}, "test_arc.py"),
+    ("A5 safe_load's ValueError escapes (2026-13-01)", ARC,
+     "except (yaml.YAMLError, ValueError) as exc:", "except yaml.YAMLError as exc:",
+     {"test_a_created_that_is_not_a_calendar_date_is_refused[month-13]",
+      "test_every_parse_refusal_names_its_source[value-error-in-safe-load]"}, "test_arc.py"),
+    ("A6 refusals lose their source", ARC,
+     '    except ArcError as exc:\n        raise ArcError(f"{source}: {exc}") from exc\n',
+     "    except ArcError:\n        raise\n",
+     {f"test_a_created_that_is_not_a_calendar_date_is_refused[{case}]" for case in (
+         "timestamp", "month-13", "feb-30-quoted", "basic-format-quoted", "integer", "unpadded",
+         "arabic-indic-digits", "word")}
+     | {f"test_every_parse_refusal_names_its_source[{case}]" for case in (
+         "malformed-yaml", "value-error-in-safe-load", "not-a-mapping", "unknown-field",
+         "missing-field", "bad-key", "bad-status")}
+     | ARC_RETYPED_KEY_NAMES | {"test_a_load_refusal_names_the_file"}, "test_arc.py"),
+    ("A7 fromisoformat's ValueError escapes (2026-02-30)", ARC,
+     '        except ValueError as exc:\n            raise ArcError(f"created {created!r}: not',
+     '        except KeyError as exc:\n            raise ArcError(f"created {created!r}: not',
+     {"test_a_created_that_is_not_a_calendar_date_is_refused[feb-30-quoted]"}, "test_arc.py"),
+    # On Python 3.10 fromisoformat itself refuses '20261203', so only the message test sees A8; on
+    # >= 3.11 (likely the work machine) it ACCEPTS that, and the date-refusal test would go red too.
+    ("A8 no DATE_PATTERN before fromisoformat", ARC,
+     "        if not DATE_PATTERN.fullmatch(created):\n", "        if False:\n",
+     {"test_a_created_refusal_asks_for_yyyy_mm_dd_not_for_quotes[quoted-basic-format]"}, "test_arc.py"),
+    ("A9 dump wraps long lines", ARC, ARC_DUMP_LINE, ARC_DUMP_LINE.replace(', width=float("inf")', ""),
+     {"test_a_long_value_stays_on_one_line"}, "test_arc.py"),
+    ("A10 dump sorts the fields", ARC, ARC_DUMP_LINE,
+     ARC_DUMP_LINE.replace("sort_keys=False", "sort_keys=True"),
+     {"test_a_full_meta_dumps_one_field_per_line_in_field_order", "test_absent_optional_fields_are_left_out",
+      "test_a_key_yaml_would_retype_is_written_quoted", "test_write_goes_through_the_one_write_path",
+      "test_write_then_load_round_trips"}, "test_arc.py"),
+    ("A11 dump escapes non-ASCII", ARC, ARC_DUMP_LINE,
+     ARC_DUMP_LINE.replace("allow_unicode=True", "allow_unicode=False"),
+     {"test_a_full_meta_dumps_one_field_per_line_in_field_order", "test_non_ascii_is_written_as_is_not_escaped",
+      "test_write_goes_through_the_one_write_path", "test_write_then_load_round_trips"}, "test_arc.py"),
+    ("A12 commit id matched with match, not fullmatch", ARC,
+     "not HEAD_PATTERN.fullmatch(self.last_handoff_head)", "not HEAD_PATTERN.match(self.last_handoff_head)",
+     {f"test_anything_but_a_full_lowercase_commit_id_is_refused[{case}]"
+      for case in ("41", "63", "65", "trailing-newline")}, "test_arc.py"),
+    ("A13 a blank value passes as non-empty", ARC,
+     "            if not value.strip():\n", "            if not value:\n",
+     {f"test_a_blank_text_field_is_refused[{field}-blank]" for field in ARC_TEXT_FIELDS}, "test_arc.py"),
+    ("A14 no type check (YAML's retyped values get through)", ARC,
+     "            if not isinstance(value, str):\n", "            if False:\n",
+     {f"test_a_text_field_that_is_not_a_string_is_refused_with_advice_to_quote[{field}]"
+      for field in ("status", "branch", "title", "phase", "ticket", "last_handoff_head")}
+     | {f"test_an_unquoted_value_yaml_retypes_is_refused_with_advice_to_quote[{field}-{value}]"
+        for field in ARC_TEXT_FIELDS
+        for value in ("123", "1.0", "0777", "0x1F", ".inf", "2026-12-03", "2026-12-03 10:00:00", "NO")},
+     "test_arc.py"),
+    ("A15 load reads around fileio", ARC,
+     "        text = fileio.read_text(path)\n", '        text = Path(path).read_text(encoding="utf-8")\n',
+     {"test_load_reads_through_the_one_read_path"}, "test_arc.py"),
+    ("A16 write goes around fileio", ARC,
+     "    fileio.write_text(path, dump_arc(meta))\n",
+     '    Path(path).write_text(dump_arc(meta), encoding="utf-8")\n',
+     {"test_write_goes_through_the_one_write_path"}, "test_arc.py"),
+    ("A17 unknown names not stringified (an `on:` key crashes the refusal)", ARC,
+     "sorted(str(k) for k in data if k not in FIELDS)", "sorted(k for k in data if k not in FIELDS)",
+     ARC_RETYPED_KEY_NAMES, "test_arc.py"),
+    ("A18 missing fields passed through", ARC, "    if missing_fields:\n", "    if False:\n",
+     {f"test_a_missing_required_field_is_named[{field}]" for field in ("key", "status", "branch", "created")}
+     | {"test_every_missing_required_field_is_named",
+        "test_every_parse_refusal_names_its_source[missing-field]"}, "test_arc.py"),
+    ("A19 any status accepted", ARC, "        if self.status not in STATUSES:\n", "        if False:\n",
+     {f"test_a_status_outside_open_and_closed_is_refused[{status}]" for status in ("Open", "OPEN", "merged", "done")}
+     | {"test_every_parse_refusal_names_its_source[bad-status]"}, "test_arc.py"),
 ]
 
 

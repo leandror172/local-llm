@@ -103,6 +103,13 @@ def test_the_key_refusal_quotes_the_key():
     assert "'p3'" in str(refused.value)
 
 
+def test_the_key_refusal_states_the_rule():
+    """`st-arc start` shows this to the user: a refusal must say what a valid key looks like.
+    (Gate fix: the 1.1 delivery said only "does not match the required format".)"""
+    with pytest.raises(ArcError, match="2-6"):
+        validate_key("p3")
+
+
 # ---- constructing an ArcMeta validates it ---------------------------------------------------------
 
 def test_a_minimal_meta_has_no_optional_fields():
@@ -264,6 +271,27 @@ def test_a_created_that_is_not_a_calendar_date_is_refused(raw):
         parse_arc(_with(MINIMAL, "created", raw), source="x")
 
 
+@pytest.mark.parametrize("raw", [
+    pytest.param("2026-12-03 10:00:00", id="timestamp"),
+    pytest.param("'20261203'", id="quoted-basic-format"),
+])
+def test_a_created_refusal_asks_for_yyyy_mm_dd_not_for_quotes(raw):
+    """Quoting is the wrong advice here: a quoted timestamp still is not YYYY-MM-DD, and a quoted
+    value is already quoted. (Gate fix: the 1.1 delivery said "quote the value" for both.)"""
+    with pytest.raises(ArcError) as refused:
+        parse_arc(_with(MINIMAL, "created", raw), source="x")
+    assert "YYYY-MM-DD" in str(refused.value) and "quote" not in str(refused.value)
+
+
+@pytest.mark.parametrize("extra", ["on: x\n", "on: x\nzeta: 1\n", "1: x\n"],
+                         ids=["bool-key", "bool-and-str-keys", "int-key"])
+def test_an_unknown_field_yaml_retypes_is_refused_not_crashed_on(extra):
+    """An unquoted `on:` KEY loads as True — the Norway problem on the key side. Sorting or joining
+    the unknown names must not assume they are strings. (Gate fix: TypeError in the 1.1 delivery.)"""
+    with pytest.raises(ArcError, match=r"^x: "):
+        parse_arc(MINIMAL + extra, source="x")
+
+
 @pytest.mark.parametrize("text", [
     pytest.param("key: [P3\n", id="malformed-yaml"),
     pytest.param(_with(MINIMAL, "created", "2026-13-01"), id="value-error-in-safe-load"),
@@ -351,6 +379,12 @@ def test_a_missing_file_is_an_arc_error_naming_it(tmp_path):
     path = tmp_path / "arcs" / "p3" / "arc.yaml"
     with pytest.raises(ArcError, match=re.escape(str(path))):
         load_arc(path)
+
+
+def test_a_missing_file_refusal_says_what_is_wrong(tmp_path):
+    """(Gate fix: the 1.1 delivery's message was the bare path.)"""
+    with pytest.raises(ArcError, match="no such file"):
+        load_arc(tmp_path / "arc.yaml")
 
 
 def test_a_load_refusal_names_the_file(tmp_path):

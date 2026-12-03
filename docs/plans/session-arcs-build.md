@@ -5,7 +5,7 @@
 **Design:** `docs/plans/session-arcs.md` — ARC-D1…ARC-D17, all decided by the user. This plan builds
 that design; it re-decides nothing. Where building needs a choice the design did not make, it is
 listed as an **AB-D** decision (§ "Build decisions") and waits for the user.
-**Status:** BUILDING — **Phase 0 built** (steps 0.1–0.7, 2026-11-26): goldens + 50 mutation controls; rotation ported and run in-process; `st-harvest` built and installed; one tracking-root resolver; one read path and one write path, UTF-8 everywhere; the store seam proved over four layouts with real git; the rollback restores HEAD (AB-D12); the two bash scripts are thin wrappers over `st-rotate` / `st-harvest`, built in source and NOT propagated until 5.4 (AB-D13); AB-D8–AB-D13 decided.
+**Status:** BUILDING — **Phase 1 in progress: 1.1 built** (2026-12-03; `arc.yaml`, AB-D14). **Phase 0 built** (steps 0.1–0.7, 2026-11-26): goldens + 50 mutation controls; rotation ported and run in-process; `st-harvest` built and installed; one tracking-root resolver; one read path and one write path, UTF-8 everywhere; the store seam proved over four layouts with real git; the rollback restores HEAD (AB-D12); the two bash scripts are thin wrappers over `st-rotate` / `st-harvest`, built in source and NOT propagated until 5.4 (AB-D13); AB-D8–AB-D13 decided.
 
 ---
 
@@ -43,8 +43,10 @@ external history (ARC-D16); turning this repo's whole `CLAUDE.md` into an `AGENT
   (1) the run's `test_cmd` invokes pytest from the worktree ROOT —
   `PYTHONPATH=<sub>/src python3 -m pytest -p no:cacheprovider --rootdir=. -c <sub>/pyproject.toml <sub>/tests/…`
   — because a `cd <sub> && pytest` gate passes vacuously (T-143); (2) on delivery, diff the frozen
-  header against the contract FIRST — the coder deleted the module docstring in 3 of 3 runs and the
-  judge scored that scope 5/5 (T-144); (3) re-run the goldens yourself before trusting
+  contract FIRST — the coder deleted the module docstring in 3 of 3 runs and the judge scored that
+  scope 5/5 (T-144); in 1.1 the module docstring survived and a FUNCTION docstring was edited
+  instead, so check every frozen line, not the header: `git diff -U0 <contract-commit> -- <file>`
+  must remove ONLY the `raise NotImplementedError` stubs; (3) re-run the goldens yourself before trusting
   `tests_passed`; (4) every inline fix gets a test that fails on the delivered file; (5) record the
   per-run verdict via `run_result` — reading the run from `oficina watch` injects no template.
 - **Windows-safe by construction:** `pathlib` everywhere, no `shell=True`, no bash in any path the
@@ -87,7 +89,7 @@ until 5.4, each repo reports exactly the three `DIFF`s 0.7's source changes prod
 
 | Step | What | Design | Built by |
 |---|---|---|---|
-| **1.1** | **`arc.yaml`**: `key`, `status: open\|closed`, `branch`, `created`; optional `title` (display text), `phase`, `last_handoff_head`, `ticket` — **no `worktree`** (AB-D14). Key format validated: uppercase letters and digits, 2–6 chars, starts with a letter | ARC-D8, ARC-D13, AB-D14 | **local coder** |
+| **1.1** | **`arc.yaml`**: `key`, `status: open\|closed`, `branch`, `created`; optional `title` (display text), `phase`, `last_handoff_head`, `ticket` — **no `worktree`** (AB-D14). Key format validated: uppercase letters and digits, 2–6 chars, starts with a letter. **Done 2026-12-03:** `sessiontracking/arc.py` — `ArcMeta` (frozen; constructing one validates it, so `dataclasses.replace` — how a handoff will set `last_handoff_head` — validates too), `validate_key`, `parse_arc(text, source=)` (TEXT, not a path: 1.8's key scan and 2.1's resume read arc files with `git show`), `dump_arc`, `load_arc`, `write_arc` (through `fileio`). Contract Claude-authored, bodies by the local coder (oficina run `L04E8Tx-WUyBJGIk3VITSg`, verdict 1; its gate was REAL — `failed`, agreeing with a re-run: 7 of 233 red). **The module docstring survived — the first of four runs — but a FUNCTION docstring was edited** (`write_arc`'s closing ``` `` ``` dropped), which no test sees and a lines-1–91 header diff did not cover: gating rule (2) now checks every frozen line. Fixed inline, each with a test red on the delivery: the source prefix lost for every refusal raised inside `ArcMeta` and a raw `ValueError` from `date.fromisoformat` (both named in the brief, both ignored); half of `created`'s check (a `str`/`int` passed); **an unquoted `on:` KEY loads as `True`, and the unknown-field refusal crashed with `TypeError`** sorting it against a `str` (found reading the delivery; no test had it); two refusals that did not say how to fix (the key rule; "quote the value" for a timestamp, which quoting does not fix). **YAML's implicit typing is the module's main hazard, measured before the tests were written:** unquoted, all seven format-valid keys `NO ON YES OFF TRUE FALSE NULL` load as `bool`/`None`, `0123` as 83, and `2026-13-01` raises `ValueError` from INSIDE `safe_load` — a loader catching only `yaml.YAMLError` crashes on that typo. 240 tests; mutation rows A1–A19, each set measured before it was written (69/69) | ARC-D8, ARC-D13, AB-D14 | **local coder** |
 | **1.2** | **Register v2**: each role gains `scope: shared\|arc`; arc paths templated (`arcs/{arc}/context.md`). `SUPPORTED_REGISTER_SCHEMA` accepts 1 and 2; a v1 register loads unchanged | ARC-D6 | Claude |
 | **1.3** | **`arc:` markers**: the `ref_block` locator takes its prefix as a parameter. **The verifier's marker invariant counts `arc:` markers** — negative control: a payload that drops or duplicates an arc marker is rejected | ARC-D7 | Claude |
 | **1.4** | **Fetch with hash**: `st-resume --region <role> [--arc X]` prints a region's interior and a `base:` hash — what the skill uses instead of `ref-lookup.sh` | ARC-D12, ARC-D17 | Claude |

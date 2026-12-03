@@ -89,7 +89,34 @@ class ArcMeta:
            date).
         6. ``last_handoff_head``, when not ``None``: ``HEAD_PATTERN.fullmatch``.
         """
-        raise NotImplementedError
+        for field in FIELDS:
+            value = getattr(self, field)
+            if field == "created":
+                continue
+            if value is None:
+                continue
+            if not isinstance(value, str):
+                raise ArcError(f"{field} {value!r}: must be a string; quote the value")
+
+        validate_key(self.key)
+
+        for field in FIELDS:
+            value = getattr(self, field)
+            if field == "created":
+                continue
+            if value is None:
+                continue
+            if not value.strip():
+                raise ArcError(f"{field} {value!r}: must be non-empty")
+
+        if self.status not in STATUSES:
+            raise ArcError(f"status {self.status!r}: must be one of {STATUSES}")
+
+        if isinstance(self.created, datetime) or not isinstance(self.created, date):
+            raise ArcError(f"created {self.created!r}: must be a calendar date, written YYYY-MM-DD")
+
+        if self.last_handoff_head and not HEAD_PATTERN.fullmatch(self.last_handoff_head):
+            raise ArcError(f"last_handoff_head {self.last_handoff_head!r}: must be a full lowercase commit id")
 
 
 def validate_key(key: object) -> None:
@@ -99,7 +126,13 @@ def validate_key(key: object) -> None:
 
     Lowercase is refused, never upper-cased: the key the user typed is the key every id will carry.
     """
-    raise NotImplementedError
+    if not isinstance(key, str):
+        raise ArcError(f"key {key!r}: must be a string; quote the value")
+    if not KEY_PATTERN.fullmatch(key):
+        raise ArcError(
+            f"key {key!r}: must be uppercase ASCII letters and digits, 2-6 characters, "
+            f"starting with a letter"
+        )
 
 
 def parse_arc(text: str, *, source: str) -> ArcMeta:
@@ -119,7 +152,41 @@ def parse_arc(text: str, *, source: str) -> ArcMeta:
     EVERY ``ArcError`` this function raises — including one ``ArcMeta`` raises — has a message that
     starts with ``f"{source}: "``; re-raise with ``from`` the original.
     """
-    raise NotImplementedError
+    try:
+        return _parse(text)
+    except ArcError as exc:
+        raise ArcError(f"{source}: {exc}") from exc
+
+
+def _parse(text: str) -> ArcMeta:
+    """``parse_arc``'s steps 1-6, its refusals not yet prefixed with the source."""
+    try:
+        data = yaml.safe_load(text)
+    except (yaml.YAMLError, ValueError) as exc:
+        raise ArcError(f"not readable as YAML: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise ArcError("document is not a mapping")
+
+    # str(): an unquoted `on:` KEY loads as True, and sorted() cannot order a bool against a str.
+    unknown_fields = sorted(str(k) for k in data if k not in FIELDS)
+    if unknown_fields:
+        raise ArcError(f"contains unknown fields: {', '.join(unknown_fields)}")
+
+    missing_fields = sorted(set(REQUIRED) - set(data.keys()))
+    if missing_fields:
+        raise ArcError(f"missing required fields: {', '.join(missing_fields)}")
+
+    created = data["created"]
+    if isinstance(created, str):
+        if not DATE_PATTERN.fullmatch(created):
+            raise ArcError(f"created {created!r}: must be a calendar date, written YYYY-MM-DD")
+        try:
+            data["created"] = date.fromisoformat(created)
+        except ValueError as exc:
+            raise ArcError(f"created {created!r}: not a calendar date ({exc})") from exc
+
+    return ArcMeta(**data)
 
 
 def dump_arc(meta: ArcMeta) -> str:
@@ -131,16 +198,21 @@ def dump_arc(meta: ArcMeta) -> str:
     handoff, so drift in order, quoting or line wrapping would show as a change to a value that did
     not change.
     """
-    raise NotImplementedError
+    data = {field: getattr(meta, field) for field in FIELDS if getattr(meta, field) is not None}
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=False, width=float("inf"))
 
 
 def load_arc(path: Path) -> ArcMeta:
     """``parse_arc(fileio.read_text(path), source=str(path))``. A missing file (``FileNotFoundError``)
     becomes ``ArcError`` naming the path."""
-    raise NotImplementedError
+    try:
+        text = fileio.read_text(path)
+    except FileNotFoundError as exc:
+        raise ArcError(f"{path}: no such file") from exc
+    return parse_arc(text, source=str(path))
 
 
 def write_arc(path: Path, meta: ArcMeta) -> None:
     """``fileio.write_text(path, dump_arc(meta))`` — the one write path (step 0.5). The parent
     directory must already exist."""
-    raise NotImplementedError
+    fileio.write_text(path, dump_arc(meta))
