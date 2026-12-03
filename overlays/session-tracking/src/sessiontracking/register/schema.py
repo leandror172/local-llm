@@ -12,11 +12,13 @@ role a ``scope``:
 
 **Parsing is not running.** The package PARSES both schemas; each caller names the schemas it can
 RUN (``load_register(path, schemas=...)``, default ``(1,)``), and a register outside that set is
-refused at load — before any consumer joins a path. So a consumer not yet taught schema 2 fails
-closed instead of reading a schema-2 path against the project root (resume would otherwise have read
-a project-root ``context.md`` silently). ``st-resume --region`` learns schema 2 at build step 1.4 and
+refused at load — before its caller joins a path. So a consumer not yet taught schema 2 fails closed
+instead of reading a schema-2 path against the project root (resume would otherwise have read a
+project-root ``context.md`` silently). ``st-resume --region`` learns schema 2 at build step 1.4 and
 the handoff at 1.6; the installer's ``--verify`` (``overlays/lib/actions.py``) loads registers too and
-is covered by the same default until Phase 4.
+is covered by the same default until Phase 4. **Not covered:** the legacy flat-module copy in
+``~/.claude/tools/handoff/`` — ``run-handoff.sh``'s third fallback — has its own loader, which checks
+no ``version:`` at all; it runs only when ``st-handoff`` is not on PATH.
 
 **A ``file:`` must stay inside its root on every platform:** relative and ``/``-separated, with no
 empty, ``.`` or ``..`` segment, no backslash and no drive — ``C:/x`` is relative on POSIX and absolute

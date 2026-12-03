@@ -287,8 +287,11 @@ cannot disagree about where a region begins.
 one (exit 2); `version:` must be an INTEGER (`version: true` loaded as schema 1, since `True == 1`).
 An *absent* version is treated as schema 1 — absence cannot prove incompatibility. **Parsing is
 not running:** each caller passes the schemas it can RUN (`schemas=`, default `(1,)`), so a
-schema-2 register is refused at load by every consumer not yet taught it — st-handoff, st-resume
-and the installer's `--verify` — instead of joined to the project root (resume would otherwise read
+schema-2 register is refused at load by every consumer that loads through `load_register` —
+st-handoff, st-resume and the installer's `--verify`, enumerated by what parses `registry.yaml`
+(the persona registry shares the filename) — instead of joined to the project root. NOT by the
+legacy `~/.claude/tools/handoff/` copy (`run-handoff.sh`'s third fallback): its loader checks no
+`version:` at all, and it runs only when `st-handoff` is not on PATH (resume would otherwise read
 a project-root `context.md` silently). Four version facts, do not conflate: package `--version`
 (machine-global), `registry.yaml: version:` (per-file schema contract), CLAUDE.md
 `<!-- overlay:session-tracking vN -->` (per-repo config generation), and the schemas a COMMAND runs.
