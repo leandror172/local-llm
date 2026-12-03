@@ -41,6 +41,32 @@ ARC_DUMP_LINE = ('    return yaml.safe_dump(data, sort_keys=False, allow_unicode
 ARC_TEXT_FIELDS = ("branch", "title", "phase", "ticket")
 ARC_RETYPED_KEY_NAMES = {f"test_an_unknown_field_yaml_retypes_is_refused_not_crashed_on[{case}]"
                          for case in ("bool-key", "bool-and-str-keys", "int-key")}
+REGISTRY_IO = "src/sessiontracking/register/registry_io.py"
+SCHEMA = "src/sessiontracking/register/schema.py"
+
+
+def _ids(test: str, *cases: str) -> set:
+    return {f"{test}[{case}]" for case in cases}
+
+
+V2_LEAVES_ROOT = "test_a_file_that_could_leave_the_tracking_root_is_refused"
+V2_ARC_SEGMENT = "test_an_arc_role_needs_exactly_one_whole_arc_segment"
+V2_SHARED = "test_a_shared_role_has_no_placeholder"
+V2_ARC_NAME = "test_instantiate_refuses_a_name_that_is_not_one_folder"
+#: Every test of schema 2's rules — what removing the validator turns red, and nothing else.
+V2_RULE_TESTS = (
+    _ids("test_a_bad_scope_is_refused", "empty", "null", "number", "yes-is-bool", "capitalised",
+         "unknown", "list")
+    | _ids(V2_LEAVES_ROOT, "posix-absolute", "windows-drive", "windows-drive-relative", "backslash",
+           "unc-like", "dotdot-first", "dotdot-inside", "dot", "empty-segment", "trailing-slash")
+    | _ids("test_a_file_that_is_not_a_path_is_refused", "empty", "null", "number", "list")
+    | _ids("test_a_role_that_is_not_a_mapping_is_refused", "null", "list", "string")
+    | _ids(V2_SHARED, "arc-placeholder", "stray-brace", "other-placeholder")
+    | _ids(V2_ARC_SEGMENT, "no-placeholder", "placeholder-plus-suffix", "two-placeholders",
+           "part-of-a-segment", "format-conversion", "format-attribute", "empty-braces",
+           "doubled-braces", "wrong-case", "other-placeholder")
+    | {"test_a_missing_scope_is_refused", "test_every_v2_refusal_names_the_file"}
+)
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -385,6 +411,48 @@ MUTATIONS = [
     ("A19 any status accepted", ARC, "        if self.status not in STATUSES:\n", "        if False:\n",
      {f"test_a_status_outside_open_and_closed_is_refused[{status}]" for status in ("Open", "OPEN", "merged", "done")}
      | {"test_every_parse_refusal_names_its_source[bad-status]"}, "test_arc.py"),
+    # ---- register schema 2 (step 1.2; ARC-D6, ARC-D9) — every set measured before it was written ----
+    ("V1 a non-integer version accepted (`version: true` is schema 1)", REGISTRY_IO,
+     "    if type(version) is not int:", "    if False:",
+     _ids("test_a_version_that_is_not_an_integer_is_refused", "bool", "float-2", "string", "float-1"),
+     "test_register_schema.py"),
+    # The fail-closed gate: without it, resume prints the project-root file and the handoff runs.
+    ("V2 the fail-closed gate removed (a v2 register reaches v1 consumers)", REGISTRY_IO,
+     "    if version not in schemas:", "    if False:",
+     {"test_a_v2_register_is_refused_by_default", "test_the_v2_refusal_is_not_the_unknown_schema_refusal",
+      "test_st_resume_refuses_a_v2_register_and_prints_nothing_from_the_wrong_root",
+      "test_st_handoff_refuses_a_v2_register_and_writes_nothing"}, "test_register_schema.py"),
+    ("V3 schema 2 never validated", REGISTRY_IO,
+     '        validate_v2(data["roles"], source=str(path))\n', "        pass\n",
+     V2_RULE_TESTS, "test_register_schema.py"),
+    ("V4 a drive path counts as relative", SCHEMA,
+     '    if file.startswith("/") or windows.drive or windows.root:', '    if file.startswith("/"):',
+     _ids(V2_LEAVES_ROOT, "windows-drive", "windows-drive-relative"), "test_register_schema.py"),
+    ("V5 '.' and '..' segments allowed", SCHEMA,
+     '        if segment in ("", ".", ".."):', '        if segment == "":',
+     _ids(V2_LEAVES_ROOT, "dotdot-first", "dotdot-inside", "dot"), "test_register_schema.py"),
+    ("V6 braces allowed inside a segment", SCHEMA,
+     '        if segment != ARC_SEGMENT and ("{" in segment or "}" in segment):', "        if False:",
+     _ids(V2_ARC_SEGMENT, "placeholder-plus-suffix") | _ids(V2_SHARED, "stray-brace", "other-placeholder"),
+     "test_register_schema.py"),
+    ("V7 two {arc} segments allowed", SCHEMA,
+     '        if scope == "arc" and placeholders != 1:', '        if scope == "arc" and placeholders == 0:',
+     _ids(V2_ARC_SEGMENT, "two-placeholders"), "test_register_schema.py"),
+    ("V8 a shared role may hold {arc}", SCHEMA,
+     '        if scope == "shared" and placeholders:', "        if False:",
+     _ids(V2_SHARED, "arc-placeholder"), "test_register_schema.py"),
+    ("V9 any arc name accepted", SCHEMA, "    _require_arc_name(arc)\n", "    pass\n",
+     _ids(V2_ARC_NAME, "empty", "leading-space", "trailing-space", "slash", "backslash", "dot", "dotdot",
+          "placeholder", "colon", "newline", "nul", "none", "int"), "test_register_schema.py"),
+    ("V10 instantiate takes a v1 register", SCHEMA, "    if register.version != 2:", "    if False:",
+     {"test_instantiate_refuses_a_v1_register"}, "test_register_schema.py"),
+    ("V11 instantiate edits its input", SCHEMA, "        role = dict(role)\n", "        pass\n",
+     {"test_instantiate_does_not_touch_its_input"}, "test_register_schema.py"),
+    ("V12 a missing scope passes", SCHEMA,
+     "        if type(scope) is not str or scope not in SCOPES:",
+     "        if scope is not None and (type(scope) is not str or scope not in SCOPES):",
+     {"test_a_missing_scope_is_refused"} | _ids("test_a_bad_scope_is_refused", "null"),
+     "test_register_schema.py"),
 ]
 
 

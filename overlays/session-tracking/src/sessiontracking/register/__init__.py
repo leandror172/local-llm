@@ -14,16 +14,20 @@ the handoff's safety core.
 
 from .locator import Region, LocatorError, locate
 from .registry_io import (
+    DEFAULT_SCHEMAS,
     RegistryError,
-    SUPPORTED_REGISTER_SCHEMA,
     load_register,
 )
+from .schema import SUPPORTED_REGISTER_SCHEMAS, Register, instantiate
 
 __all__ = [
     "Region",
     "LocatorError",
     "locate",
     "RegistryError",
-    "SUPPORTED_REGISTER_SCHEMA",
+    "DEFAULT_SCHEMAS",
+    "SUPPORTED_REGISTER_SCHEMAS",
+    "Register",
+    "instantiate",
     "load_register",
 ]

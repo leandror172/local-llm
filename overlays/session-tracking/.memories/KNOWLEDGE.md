@@ -55,7 +55,9 @@ Around it:
   tracking folder. Proved with real git over four layouts in `tests/test_store_seam.py` —
   `FakeGit` cannot prove rooting (its `is_clean` ignores its paths).
 - `handoff/payload.py` — the payload schema + parser. `register/registry_io.py` — PyYAML
-  register loader; validates `registry.yaml`'s `version:` against `SUPPORTED_REGISTER_SCHEMA`.
+  register loader; validates `registry.yaml`'s `version:` against `SUPPORTED_REGISTER_SCHEMAS` and
+  refuses a schema the caller does not run. `register/schema.py` (step 1.2) — what a register of each
+  schema IS: `Register` (the roles dict + `.version`), `validate_v2`, `instantiate(register, arc)`.
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit).
 - `handoff/cli.py` — the CLI, entry point `st-handoff`. `run-handoff.sh` — the thin shim.
@@ -281,11 +283,15 @@ Package layout: `register/` (primitive: `registry_io` + `locator`) with `handoff
 cannot disagree about where a region begins.
 
 `registry_io.load_register` validates the register's `version:` key against
-`SUPPORTED_REGISTER_SCHEMA` and refuses an unrecognised one (exit 2). An *absent* version
-is treated as schema 1 — absence cannot prove incompatibility. Three version facts, do not
-conflate: package `--version` (machine-global), `registry.yaml: version:` (per-file
-schema contract), CLAUDE.md `<!-- overlay:session-tracking vN -->` (per-repo config
-generation).
+`SUPPORTED_REGISTER_SCHEMAS` (1 and 2, since session-arcs step 1.2) and refuses an unrecognised
+one (exit 2); `version:` must be an INTEGER (`version: true` loaded as schema 1, since `True == 1`).
+An *absent* version is treated as schema 1 — absence cannot prove incompatibility. **Parsing is
+not running:** each caller passes the schemas it can RUN (`schemas=`, default `(1,)`), so a
+schema-2 register is refused at load by every consumer not yet taught it — st-handoff, st-resume
+and the installer's `--verify` — instead of joined to the project root (resume would otherwise read
+a project-root `context.md` silently). Four version facts, do not conflate: package `--version`
+(machine-global), `registry.yaml: version:` (per-file schema contract), CLAUDE.md
+`<!-- overlay:session-tracking vN -->` (per-repo config generation), and the schemas a COMMAND runs.
 
 The overlay still installs at two levels:
 

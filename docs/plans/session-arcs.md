@@ -782,9 +782,10 @@ probes did **not**. The stream carried no hook events.
 
 - **Opt-in.** The root defaults to `.claude` and storage to in-branch, so a repo that changes nothing
   keeps working. All five tracked repos run v11.
-- **Register `version: 2`** (role `scope:`, templated arc paths). `registry_io.load_register` already
-  validates `version:` against `SUPPORTED_REGISTER_SCHEMA`, refuses unknown values and treats an
-  absent key as 1 — the existing mechanism.
+- **Register `version: 2`** (role `scope:`, templated arc paths). `registry_io.load_register`
+  validates `version:` against `SUPPORTED_REGISTER_SCHEMAS`, refuses unknown values and treats an
+  absent key as 1 — the existing mechanism; since build step 1.2 it also refuses a schema the CALLER
+  does not run, so a v11 consumer refuses a v2 register instead of misreading it.
 - **Legacy stays readable:** `session-log.md` and its 95 archived entries are not rewritten;
   `s1–s140` / `T-1…T-141` remain valid citations; work outside any arc continues `sN` / `T-NN`.
 - **Code sites rewritten:** the parsers listed under ARC-D5, plus the `.claude` literals listed under
