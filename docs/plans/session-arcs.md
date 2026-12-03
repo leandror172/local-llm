@@ -141,7 +141,7 @@ failure — conflict copies such as `context-LAPTOP.md`. Hence ARC-D10.
     registry.yaml               # today: .claude/handoff/registry.yaml
     resume.yaml                 # today: .claude/resume.yaml
   arcs/<name>/
-    arc.yaml                    # key, branch, worktree, status, created, last_handoff_head; ticket (optional)
+    arc.yaml                    # key, status, branch, created; optional: title, phase, last_handoff_head, ticket (AB-D14)
     context.md                  # arc context: status, Next, reading guide
     sessions/<NNN>-<slug>.md    # one entry per handoff
 ```
