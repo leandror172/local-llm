@@ -307,7 +307,8 @@ MUTATIONS = [
     ("A4 created never checked as a date", ARC, ARC_CREATED_CHECK,
      "if isinstance(self.created, datetime):",
      {"test_created_as_a_string_is_refused_by_the_meta",
-      "test_a_created_that_is_not_a_calendar_date_is_refused[integer]"}, "test_arc.py"),
+      "test_a_created_that_is_not_a_calendar_date_is_refused[integer]",
+      "test_a_required_field_cannot_be_none[created]"}, "test_arc.py"),  # the type loop skips created
     ("A5 safe_load's ValueError escapes (2026-13-01)", ARC,
      "except (yaml.YAMLError, ValueError) as exc:", "except yaml.YAMLError as exc:",
      {"test_a_created_that_is_not_a_calendar_date_is_refused[month-13]",
@@ -321,7 +322,9 @@ MUTATIONS = [
      | {f"test_every_parse_refusal_names_its_source[{case}]" for case in (
          "malformed-yaml", "value-error-in-safe-load", "not-a-mapping", "unknown-field",
          "missing-field", "bad-key", "bad-status")}
-     | ARC_RETYPED_KEY_NAMES | {"test_a_load_refusal_names_the_file"}, "test_arc.py"),
+     | ARC_RETYPED_KEY_NAMES | {"test_a_load_refusal_names_the_file"}
+     | {f"test_a_null_branch_is_refused_not_written_back_unloadable[{case}]" for case in ("empty", "tilde", "null")},
+     "test_arc.py"),
     ("A7 fromisoformat's ValueError escapes (2026-02-30)", ARC,
      '        except ValueError as exc:\n            raise ArcError(f"created {created!r}: not',
      '        except KeyError as exc:\n            raise ArcError(f"created {created!r}: not',
@@ -355,7 +358,15 @@ MUTATIONS = [
       for field in ("status", "branch", "title", "phase", "ticket", "last_handoff_head")}
      | {f"test_an_unquoted_value_yaml_retypes_is_refused_with_advice_to_quote[{field}-{value}]"
         for field in ARC_TEXT_FIELDS
-        for value in ("123", "1.0", "0777", "0x1F", ".inf", "2026-12-03", "2026-12-03 10:00:00", "NO")},
+        for value in ("123", "1.0", "0777", "0x1F", ".inf", "2026-12-03", "2026-12-03 10:00:00", "NO")}
+     | {"test_the_type_refusal_names_the_type"},
+     "test_arc.py"),
+    # Found after the 1.1 gate, not by it: every round-trip test began from a valid ArcMeta. Only
+    # `branch` reaches the guard — key, status and created are refused by their own later checks.
+    ("A20 a null required field accepted (dumped as a file the next load refuses)", ARC,
+     "                if field in REQUIRED:", "                if False:",
+     {"test_a_required_field_cannot_be_none[branch]"}
+     | {f"test_a_null_branch_is_refused_not_written_back_unloadable[{case}]" for case in ("empty", "tilde", "null")},
      "test_arc.py"),
     ("A15 load reads around fileio", ARC,
      "        text = fileio.read_text(path)\n", '        text = Path(path).read_text(encoding="utf-8")\n',

@@ -122,6 +122,27 @@ def test_a_meta_with_a_malformed_key_cannot_be_built():
         _meta(key="p3")
 
 
+@pytest.mark.parametrize("field", REQUIRED)
+def test_a_required_field_cannot_be_none(field):
+    with pytest.raises(ArcError, match=rf"^{field}\b"):
+        _meta(**{field: None})
+
+
+@pytest.mark.parametrize("raw", ["", "~", "null"], ids=["empty", "tilde", "null"])
+def test_a_null_branch_is_refused_not_written_back_unloadable(raw):
+    """YAML reads `branch:` (empty), `~` and `null` as None. Accepted, it dumped as a file with no
+    branch line, which the next load refused as missing. (Found after the 1.1 gate: every round-trip
+    test began from a valid ArcMeta, so none could reach a state only hand-written text produces.)"""
+    with pytest.raises(ArcError, match=r"^x: branch\b"):
+        parse_arc(_with(MINIMAL, "branch", raw).replace("branch: \n", "branch:\n"), source="x")
+
+
+def test_the_type_refusal_names_the_type():
+    """The contract says the message names the value's type as well as its repr."""
+    with pytest.raises(ArcError, match=r"\bint\b"):
+        _meta(branch=123)
+
+
 def test_replace_revalidates():
     """A handoff sets last_handoff_head with dataclasses.replace — that path must validate too."""
     with pytest.raises(ArcError, match=r"^last_handoff_head"):

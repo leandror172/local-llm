@@ -94,9 +94,17 @@ class ArcMeta:
             if field == "created":
                 continue
             if value is None:
+                if field in REQUIRED:  # `branch:`, `~` and `null` all load as None
+                    raise ArcError(
+                        f"{field} is required, but YAML read it as null (empty, `~` or an unquoted "
+                        f"`null`); give a value, and quote it if it is one of those words"
+                    )
                 continue
             if not isinstance(value, str):
-                raise ArcError(f"{field} {value!r}: must be a string; quote the value")
+                raise ArcError(
+                    f"{field} {value!r} ({type(value).__name__}): must be a string; if it was "
+                    f"written unquoted in YAML, quote it"
+                )
 
         validate_key(self.key)
 
