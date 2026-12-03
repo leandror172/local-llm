@@ -59,9 +59,14 @@ These are additional to the overlay rules above.
 
 ## Project Resume Pointers
 
-This repo is the session-tracking overlay's home: `resume.sh` and the handoff resolve the
-register from the **overlay source** (`overlays/session-tracking/files/registry.yaml`),
-declared in `.claude/resume.yaml`'s `registry:` key rather than copied to `.claude/handoff/`.
+This repo is the session-tracking overlay's home, but it consumes the overlay like any other
+repo: `resume.sh` and the handoff both read the INSTALLED register,
+`.claude/handoff/registry.yaml`. The overlay source (`overlays/session-tracking/files/registry.yaml`)
+is the authoring and distribution copy — edit it there, then copy it in. Nothing checks that the
+two agree: `--verify` checks that the copy's LOCATORS resolve, not that it matches the source (a
+per-repo register may differ by design, T-82) — compare them with `cmp`. (Until 2026-07-09
+resume read the source through a `registry:` key in `.claude/resume.yaml` while the handoff read
+the copy — removed in `241d69ff`, because the two could silently diverge.)
 For deeper project context: `ref-lookup.sh layer4-status` | `ref-lookup.sh bash-wrappers`
 
 ## Troubleshooting Approach
