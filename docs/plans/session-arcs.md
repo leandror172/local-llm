@@ -140,6 +140,9 @@ failure — conflict copies such as `context-LAPTOP.md`. Hence ARC-D10.
   config/
     registry.yaml               # today: .claude/handoff/registry.yaml
     resume.yaml                 # today: .claude/resume.yaml
+  sessions/                     # no-arc sessions, handle sN (AB-D15)
+    <NNN>-<slug>.md             # one entry per no-arc handoff, carrying its own Next
+    LATEST                      # "<N>-<slug>": rewritten by each, so two branches minting one N conflict
   arcs/<name>/
     arc.yaml                    # key, status, branch, created; optional: title, phase, last_handoff_head, ticket (AB-D14)
     context.md                  # arc context: status, Next, reading guide
