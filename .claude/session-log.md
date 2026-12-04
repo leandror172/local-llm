@@ -1,45 +1,46 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 0 built on feat/session-arcs (0.1–0.7, unpushed), Phase 1 next on the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-11-26 — Session 143: Session-arcs v12 Phase 0 built — 0.6 store seam, AB-D12 rollback restores HEAD, 0.7 wrappers, AB-D13 propagate at 5.4
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 in progress on feat/session-arcs (1.1–1.2 built, unpushed), 1.3 next on the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-04 — Session 144: Session-arcs v12 Phase 1 begun — 1.1 arc.yaml, 1.2 register v2 fail-closed, AB-D14 + AB-D15
 
 ---
-## 2026-11-26 - Session 143: Session-arcs v12 Phase 0 built — 0.6 store seam, AB-D12 rollback restores HEAD, 0.7 wrappers, AB-D13 propagate at 5.4
+## 2026-12-04 - Session 144: Session-arcs v12 Phase 1 begun — 1.1 arc.yaml, 1.2 register v2 fail-closed, AB-D14 + AB-D15
 
 ### Context
 
-Resumed session-arcs v12 Phase 0 at step 0.6 (the store seam). The user asked mid-session to read the relevant `.memories/` whenever looking into a folder; decided AB-D12 (fix the rollback now) and AB-D13 (build 0.7 in source, propagate at 5.4).
+Resumed s143's Next: session-arcs Phase 1, which needed the user's go-ahead — given for 1.1, then "proceed" for 1.2. The session paused 2026-12-01 and resumed 2026-12-03/04.
 
 ### What Was Done
 
-- test(session-tracking): step 0.6 contract — the store seam, proved with real git (red)
-- feat(session-tracking): step 0.6 — the store seam: the git adapter roots every path itself
-- test(session-tracking): AB-D12 contract — the rollback restores HEAD, archive included (red)
-- feat(session-tracking): AB-D12 — the rollback restores HEAD; the precondition covers archive/
-- test(session-tracking): step 0.7 contract — the two scripts as thin wrappers over st-* (red)
-- feat(session-tracking): step 0.7 — the two scripts become thin wrappers; Phase 0 built
-- docs(session-arcs): step 0.7 row — two of the four .sh became POSIX wrappers, not four
-- Measured AB-D12's live reach: the editable install means every repo already runs it; archive/ is clean in all five, and only one historical handoff (expenses s25, 2026-06-08) swept a non-rotation file into its commit
-- Measured AB-D13's exit gate: `--verify` reports exactly three DIFFs in each of the five repos (the two wrappers + the user-level SKILL.md)
+- AB-D14 decided by the user and recorded (`922cd6b`): `arc.yaml` has no `worktree`, keeps `phase`, and `name` becomes an optional display title — built as `title`
+- Step 1.1 contract + 233 red tests (`c0a76b5`), proved passable against a throwaway reference before delegation; bodies by the local coder (oficina `L04E8Tx-WUyBJGIk3VITSg`, verdict 1) — 7/233 red, each fixed inline with a test red on the delivery (`b1a4c35`)
+- 1.1 review fix: a null required field (`branch:`) was accepted and dumped unloadable — now refused (`40a8800`); mutation rows A1–A20
+- Step 1.2: register schema 2, loaded fail-closed — `register/schema.py`, `load_register(schemas=)` default `(1,)` (`73b08d8`); mutation rows V1–V12, 82/82
+- 1.2's claim narrowed after enumerating by the defining property — the gate covers three consumers, not every one; owner clauses on 1.4 / 1.6 / 4.1 (`2ae0159`)
+- CLAUDE.md's register pointer fixed — stale since `241d69ff` (2026-07-09); the integer-`version:` v11 change recorded as kept by the user (`e0988ce`)
+- AB-D15 decided and recorded: no-arc sessions in `sessions/` with a `LATEST` merge guard (`e02968d`)
+- Repo suite 1168 → 1494, all six suites green; `--verify` shows exactly AB-D13's three DIFFs in all five repos
 
 ### Decisions Made
 
-- AB-D12 (user): fix the pre-existing rollback defect in Phase 0 — restore HEAD with `checkout --no-overlay`, cover `archive/` in the precondition, report a failing rollback instead of raising
-- AB-D13 (user): build 0.7 in source only and propagate at 5.4 — a wrapper over `st-harvest` would break harvest in all five repos whenever llm is on master; the `--verify` gate is restated as exactly three DIFFs, not waived
-- No new tasks filed: the three follow-up candidates were offered and not confirmed — they are listed in current-status Next
+- AB-D14 (user): no `worktree` in `arc.yaml` — an arc binds a branch (ARC-D11), git derives the worktree; `phase` kept (ARC-D6 item 4); `name` a free display title — built as optional `title`, since `<name>` already means the folder in ARC-D11's commands
+- AB-D15 (user): (A) a shared `sessions/` folder plus a `sessions/LATEST` = `<N>-<slug>` merge guard — over (B) keeping `session-log.md` (two entry formats for good) and (C) requiring an arc (would reverse ARC-D5 / ARC-D11)
+- The integer `version:` rule kept (user) — a v11 behaviour change; none of the five registers affected
+- s143's open choices (user): the bash shims convert with Phase 4; the `uv tool install` re-run, not now
+- 1.2 gates schema 2 in the LOADER, not per CLI — a per-CLI gate would have missed the installer's `--verify`
 
 ### Next
 
-- Session-arcs build Phase 1 (arcs, write side) — needs the user's explicit go-ahead; start from each Phase 0 row's Done note in docs/plans/session-arcs-build.md
-- Open user choices: the two bash shims now or with Phase 4 (advised Phase 4); re-run `uv tool install --editable overlays/session-tracking` for the `st-rotate` launcher (optional before 5.4)
-- P3 stays PARKED on `feat/p3-d10-freeze`: adopted as `P3` at 5.3, or its next handoff takes `s144` by hand — this session is `s143`
+- Session-arcs step 1.3 — `arc:` markers (locator prefix parameter; the verifier counts `arc:` markers; negative control) — Phase 1 approved, but the user confirms each step
+- Read the 1.1 / 1.2 Done notes and the "Owns from 1.2" clauses on 1.4, 1.6 and 4.1 first
+- P3 stays PARKED on `feat/p3-d10-freeze`: adopted as `P3` at 5.3, or its next handoff takes `s145` by hand — this session is `s144`
 
 ### Gotchas
 
-- `git checkout -- <paths>` restores from the INDEX, not HEAD: after a `git add`, it "restores" the staged new content. A rollback test that fails before `add` cannot see this
-- `git checkout --no-overlay HEAD -- <paths>` aborts the WHOLE restore if any pathspec is unknown to git (an untracked-only `archive/`) — name the archive only once it is staged
-- A test that runs a shipped script inherits PATH and cwd: `test_harvest.py` passed on the INSTALLED `st-harvest`, and a `$PWD`-rooted wrapper bug would have rotated the caller's real repository
-- `report.md` had two states, so every uncommitted run read "rolled back" — a third state was needed the moment a rollback could fail
-- Porting a mutation row is a port too: R6 was `tr -d "\r"` (every CR); a trailing-only strip is a different drift, and the lone-CR golden's CR is mid-line
-- An enumerated count I quoted to the user (AB-D13's "two DIFFs") was wrong by one — measure the gate before stating its size
-- The hf-space copy of the session-tracking QUICK.md is not a verbatim mirror — compare before syncing it
+- YAML 1.1 retypes unquoted values: keys `NO ON YES OFF TRUE FALSE NULL` load as bool/None, `0123` as 83, and an invalid date like `2026-13-01` raises `ValueError` from inside `safe_load` — not a `YAMLError`
+- A path that starts with `{arc}` must be quoted in YAML — unquoted, it opens a flow mapping
+- `version: true` passed an `== 1` check (`True == 1`), and `2.0 in (1, 2)` is True — check `type(v) is int`
+- A round-trip test that starts from a constructed valid object cannot reach states only hand-written text produces
+- A mutation table proves existing tests can fire, never that a guard exists — and a row lost to a failed Edit still leaves a green run: count the rows that ran
+- `grep '^ *DIFF'` on `--verify` output matched only the summary line — the item lines read `[DIFF]`
+- The persona registry is also named `registry.yaml` — enumerate by path, not basename
