@@ -36,6 +36,7 @@ class RunReport:
     reason: str
     verify_ok: bool
     edits: list[RegionEdit]
+    entry: str | None = None   # register schema 2: the handle minted at promote (P3#3, s144)
 
 
 class RunCollisionError(Exception):
@@ -177,7 +178,7 @@ def format_report(report: RunReport) -> str:
     regions = "\n".join(_format_region(edit) for edit in report.edits)
 
     return (
-        f"# Session {report.session_number}\n\n"
+        f"# Session {report.entry or report.session_number}\n\n"
         f"**Status**: {status}\n"
         f"{reason_line}"
         f"{verify_line}\n\n"

@@ -91,6 +91,35 @@ class SubprocessGit:
         result.check_returncode()
         return result.stdout.strip()
 
+    def head(self) -> Optional[str]:
+        """The commit HEAD names, as a full id; ``None`` on a branch with no commit yet."""
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+        )
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def subject_of_run(self, trailer: str, handle: str) -> Optional[str]:
+        """The subject of the commit reachable from HEAD whose ``trailer`` is exactly ``handle``;
+        ``None`` when there is none (session-arcs step 1.6: a handoff commit carries its run's
+        handle, so a promote re-run after a crash finds its own commit).
+
+        ``--grep`` only PRE-FILTERS: it also matches a body line that merely quotes the trailer
+        (AB-D8's shape). The answer comes from git's trailer parser.
+        """
+        result = subprocess.run(
+            ["git", "log", "--fixed-strings", f"--grep={trailer}: {handle}",
+             f"--format=%s%x1f%(trailers:key={trailer},valueonly,separator=%x1e)%x1d"],
+            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+        )
+        if result.returncode != 0:  # no commit yet: nothing to find
+            return None
+        for record in result.stdout.split("\x1d"):
+            subject, _, values = record.strip("\n").partition("\x1f")
+            if handle in (value.strip() for value in values.split("\x1e")):
+                return subject
+        return None
+
     def status_short(self) -> str:
         return self._run(["status", "--porcelain"]).stdout
 

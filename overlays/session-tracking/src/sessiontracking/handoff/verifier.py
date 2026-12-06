@@ -14,6 +14,12 @@ _MARKER_RE = re.compile(
     r"<!-- /?(?:%s):[^>]+ -->" % "|".join(re.escape(prefix) for prefix in MARKER_PREFIXES))
 
 
+def block_markers(text: str) -> List[str]:
+    """Every block marker in ``text``, in order — for text that goes through no ``verify``: a
+    session entry is a new file, and must hold none (session-arcs step 1.6)."""
+    return _MARKER_RE.findall(text)
+
+
 class VerifyError(Exception):
     """Exception raised for verification errors."""
     def __init__(self, message, *, kind="internal"):

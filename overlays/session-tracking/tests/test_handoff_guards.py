@@ -331,6 +331,39 @@ def test_another_region_changing_does_not_make_this_one_stale(tmp_path, capsys):
     assert _status_text(root) == "B's status\n"
 
 
+# ---- schema 1 gets none of step 1.6's guards -----------------------------------------------------
+
+def test_a_schema_1_handoff_on_a_detached_head_still_commits(tmp_path, capsys):
+    """AB-D18 (4): a detached HEAD is refused for every schema-2 handoff and for NO schema-1 one —
+    v11 has no `bind` to recover with, and its behaviour does not change under the five repos."""
+    root = _repo(tmp_path)
+    _git(root, "checkout", "-q", "--detach")
+    before = _git(root, "rev-parse", "HEAD")
+    session = Session(root, "A", capsys)
+
+    rc, staged = session.stage(_status_block("A's status"))
+    assert (rc, staged["status"]) == (0, "stage_ok")
+    rc, done = session.promote(staged["handle"])
+
+    assert (rc, done["status"]) == (0, "committed")
+    assert _git(root, "rev-parse", "HEAD~1") == before
+    assert "entry" not in done                      # schema 1's result is the one the skill reads today
+
+
+def test_an_arc_named_under_schema_1_is_refused_before_anything_is_read(tmp_path, capsys):
+    root = _repo(tmp_path)
+    session = Session(root, "A", capsys)
+    session.payload_path.parent.mkdir(parents=True, exist_ok=True)
+    session.payload_path.write_text(_payload_text("session A", _status_block("A's status")))
+
+    rc = handoff_cli.main(["--repo-root", str(root), "--payload", str(session.payload_path), "--arc", "p3"])
+    refused = json.loads(capsys.readouterr().out)
+
+    assert (rc, refused["status"]) == (2, "error")
+    assert "schema 1" in refused["reason"] and "--arc" in refused["reason"]
+    assert session.payload_path.exists() and _status_text(root) == "old status\n"
+
+
 # ---- stale base: the check itself, in memory --------------------------------------------------
 
 def _stage(root: Path, text: str):

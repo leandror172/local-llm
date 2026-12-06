@@ -1,0 +1,355 @@
+"""The handoff under register schema 2: arcs and session entries (session-arcs step 1.6; ARC-D5,
+ARC-D6, ARC-D12, AB-D15, AB-D18, AB-D19, AB-D20).
+
+A path BESIDE the schema-1 transaction (``orchestrator.run_handoff``), which runs in five repos and
+does not move. ``st-handoff`` dispatches on the register's schema.
+
+What differs from schema 1:
+
+- **Where it may run** (``resolve``). A handoff names its arc with ``--arc``, or names none. For an
+  arc: the checkout must be on the arc's bound branch, and the arc open. For none: the checkout must
+  be on a branch — and not one an OPEN arc is bound to, where a forgotten ``--arc`` would mint an
+  ``sN`` and leave a gap in the arc's entries (AB-D19 (2)). The detached-HEAD check comes BEFORE the
+  arc's ``arc.yaml`` is read: on a detached checkout the file may not be there, and "no such file"
+  would hide the cause.
+- **The session entry is a NEW FILE**, where schema 1 prepends to ``session-log.md``. So it passes
+  through no locate / apply / verify: this module checks its text for block markers itself, creates
+  it exclusively, and removes it on rollback — ``restore_head`` aborts on a path git does not know.
+- **The number is minted at promote** (ARC-D12): an arc's from its highest entry file, a no-arc one
+  from ``sessions/LATEST``. Uniqueness is of the NUMBER, not the file name: with a stale ``LATEST``
+  and another title, ``144-bar.md`` would be created beside ``144-foo.md`` — two ``s144``.
+- **An arc's ``arc.yaml`` records the harvest boundary** (AB-D19 (5)): ``last_handoff_head`` is the
+  HEAD this handoff commits on top of. A commit cannot hold its own id.
+- **The commit carries its run** — a ``Handoff-Run: <handle>`` trailer (AB-D20 (4)) — so a promote
+  repeated after a crash finds its own commit, and a new handoff that reuses a title is not mistaken
+  for one already made (schema 1 matches the TITLE in the last five subjects).
+- No rotation, no header fields, no amend (step 1.7).
+"""
+
+from __future__ import annotations
+
+import datetime
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Callable, List, Optional, Tuple
+
+from sessiontracking import fileio
+from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
+from sessiontracking.entry import (
+    Entry, EntryError, dump_entry, entry_stem, handle_for, highest_number, latest_number, render_body,
+)
+from sessiontracking.handoff.guards import (
+    BranchError, check_arc_on_a_branch, check_bound_branch, check_on_a_branch,
+)
+# The region half of a handoff is schema 1's, reused as it is: locate, the stale-base check, apply,
+# verify, the clean-tree precondition. `amend=True` is that code's name for "blocks and checkoffs
+# only — no header fields, no log entry", which is all of it schema 2 wants.
+from sessiontracking.handoff.orchestrator import (
+    StaleBaseError, _absolute, _precondition, _touched_files, _write_all, stage_and_apply,
+)
+from sessiontracking.handoff.payload import HandoffPayload
+from sessiontracking.handoff.runlog import RegionEdit, RunReport, write_report
+from sessiontracking.handoff.verifier import VerifyError, block_markers
+from sessiontracking.register import (
+    LocatorError, Register, RegistryError, arc_metadata_file, arc_sessions_folder, instantiate,
+    shared_sessions_folder,
+)
+from sessiontracking.register.schema import ARC_FILE
+from sessiontracking.roots import Roots
+
+#: The commit trailer that carries the run's handle.
+TRAILER = "Handoff-Run"
+#: Every handoff commit's subject starts with this, under both schemas (AB-D19 (4)): the legacy
+#: harvest boundary, and an older engine reading a branch that holds schema-2 handoffs, match on it.
+SUBJECT_PREFIX = "chore(session-handoff): session "
+LATEST = "LATEST"
+NOT_MINTED = "(minted at promote)"
+
+
+class ArcRefusal(Exception):
+    """The arc this handoff names — or failed to name — cannot take it; the message says what to do."""
+
+
+class TrackingRefusal(Exception):
+    """The tracking files are in a state no number can be minted from; fix them, then hand off."""
+    kind = "tracking"
+
+
+class EntryDefect(Exception):
+    """The payload would produce an entry this package refuses to write."""
+    kind = "payload"
+
+
+def now() -> datetime.datetime:
+    """This moment, with the machine's UTC offset."""
+    return datetime.datetime.now().astimezone()
+
+
+@dataclass(frozen=True)
+class Target:
+    """Where one schema-2 handoff writes: resolved, and allowed to."""
+
+    arc: Optional[str]            # the arc's FOLDER name; None outside any arc
+    meta: Optional[ArcMeta]
+    register: Register            # this arc's register (its {arc} segments filled), or the register
+    base: Path                    # the tracking root — what `file:` paths and the layout hang off
+    sessions: Path                # the folder this handoff's entry goes in
+    arc_file: Optional[Path]
+
+    @property
+    def latest(self) -> Optional[Path]:
+        """``sessions/LATEST`` — outside an arc only (an arc has one writer; AB-D20 (2))."""
+        return None if self.arc else self.sessions / LATEST
+
+
+# ---- where a handoff may run ---------------------------------------------------------------------
+
+def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Optional[str]) -> Target:
+    """The target of a handoff for ``arc`` (``None``: outside any arc) from a checkout on ``branch``
+    (``None``: detached). Raises ``BranchError`` or ``ArcRefusal``. Called at stage AND at promote."""
+    base = roots.tracking
+    if arc is None:
+        check_on_a_branch(branch)
+        _refuse_a_forgotten_arc(base, register, branch)
+        return Target(None, None, register, base, base / shared_sessions_folder(register), None)
+    check_arc_on_a_branch(branch, arc=arc)  # before arc.yaml is read
+    try:
+        own = instantiate(register, arc)
+        arc_file = base / arc_metadata_file(register, arc)
+        sessions = base / arc_sessions_folder(register, arc)
+    except RegistryError as exc:
+        raise ArcRefusal(str(exc)) from exc
+    try:
+        meta = load_arc(arc_file)
+    except ArcError as exc:
+        raise ArcRefusal(
+            f"arc '{arc}': {exc}. --arc takes the arc's FOLDER name; and its folder is on the arc's "
+            f"own branch — is this checkout on it?") from exc
+    if meta.status != "open":
+        raise ArcRefusal(
+            f"arc '{arc}' is closed ({arc_file}). Closing moved its open tasks to the shared file; "
+            f"if the arc really continues, set `status: open` there and commit it, then hand off again.")
+    check_bound_branch(meta, branch, arc=arc)
+    return Target(arc, meta, own, base, sessions, arc_file)
+
+
+def _refuse_a_forgotten_arc(base: Path, register: Register, branch: str) -> None:
+    """A handoff that names no arc, on a branch an OPEN arc is bound to (AB-D19 (2)). An arc whose
+    ``arc.yaml`` cannot be read refuses too: it cannot be shown not to be bound here."""
+    arcs = base / register.layout.arcs
+    if not arcs.is_dir():
+        return
+    for folder in sorted(arcs.iterdir()):
+        arc_file = folder / ARC_FILE
+        if not arc_file.is_file():
+            continue
+        try:
+            meta = load_arc(arc_file)
+        except ArcError as exc:
+            raise ArcRefusal(
+                f"{exc} — it cannot be read, so it cannot be shown NOT to be bound to branch "
+                f"'{branch}'. Fix the file; a handoff outside any arc waits for it.") from exc
+        if meta.status == "open" and meta.branch == branch:
+            raise ArcRefusal(
+                f"branch '{branch}' is the open arc '{folder.name}''s — a handoff without --arc "
+                f"would write a no-arc session and leave a gap in the arc's entries. Pass "
+                f"`--arc {folder.name}`; work that is not the arc's is handed off from another branch.")
+
+
+# ---- the entry ------------------------------------------------------------------------------------
+
+def next_number(target: Target) -> int:
+    """The number this handoff's entry takes. Raises ``TrackingRefusal`` when ``LATEST`` cannot be
+    trusted: unreadable (an unresolved merge), or behind an entry file already in the folder."""
+    taken = highest_number(target.sessions)
+    if target.latest is None:
+        return taken + 1
+    try:
+        number = latest_number(target.latest) + 1
+    except EntryError as exc:
+        raise TrackingRefusal(str(exc)) from exc
+    if taken >= number:
+        raise TrackingRefusal(
+            f"{target.latest} names entry {number - 1}, but {target.sessions} already holds an entry "
+            f"numbered {taken} — LATEST is stale (a merge, or a hand edit). Minting {number} would "
+            f"give two sessions one handle. Write the newest entry's file name, without .md, in "
+            f"LATEST, commit it, and hand off again.")
+    return number
+
+
+def build_entry(target: Target, payload: HandoffPayload, number: int,
+                clock: Callable[[], datetime.datetime]) -> Tuple[Path, Entry, str]:
+    """``(path, entry, text)`` for this handoff's entry, numbered ``number``. Raises ``EntryDefect``
+    for text the entry may not hold — above all a block marker, which nothing else would check:
+    the entry is a new file, outside every region ``verify`` counts markers in."""
+    try:
+        entry = Entry(
+            handle=handle_for(target.meta.key if target.meta else None, number),
+            title=payload.session_title.strip(),
+            written=_to_the_second(clock()),
+            summary=payload.entry.summary,
+            body=render_body(payload.entry),
+        )
+        stem = entry_stem(number, entry.title)
+    except EntryError as exc:
+        raise EntryDefect(str(exc)) from exc
+    text = dump_entry(entry)
+    markers = block_markers(text)
+    if markers:
+        raise EntryDefect(
+            f"the session entry would hold block marker(s) {', '.join(sorted(set(markers)))} — in "
+            f"its title, summary or a slot. An entry is a file of its own, so a marker there is a "
+            f"second copy of that key for every tool that reads markers. Name the block in words.")
+    return target.sessions / f"{stem}.md", entry, text
+
+
+def _to_the_second(moment: datetime.datetime) -> datetime.datetime:
+    """``moment`` with its UTC offset and no fraction of a second — a clock without an offset is
+    taken as this machine's local time."""
+    return moment.astimezone().replace(microsecond=0) if moment.utcoffset() is None \
+        else moment.replace(microsecond=0)
+
+
+# ---- stage: everything knowable before the run is promoted ---------------------------------------
+
+def check(target: Target, payload: HandoffPayload, *,
+          clock: Callable[[], datetime.datetime] = now) -> List[RegionEdit]:
+    """Locate, check bases, apply and verify the region edits in memory, and build the entry with
+    the number it WOULD get now. Writes nothing. Raises what ``run`` would report."""
+    _, edits = _regions(target, payload, clock)
+    _, _, text = build_entry(target, payload, next_number(target), clock)
+    return [*edits, RegionEdit("log-entry", "create", "", text)]
+
+
+def _regions(target: Target, payload: HandoffPayload, clock):
+    """Schema 1's region half, in memory: ``(modified text by file, edits)``. Its stale-base refusal
+    names the command to fetch the region again — which, for an arc, needs the arc as well."""
+    try:
+        return stage_and_apply(target.base, target.register, payload, clock=clock, amend=True)
+    except StaleBaseError as exc:
+        if target.arc is None:
+            raise
+        raise StaleBaseError(f"{exc} The fetch needs the arc too: add `--arc {target.arc}`.") from exc
+
+
+# ---- promote: the transaction --------------------------------------------------------------------
+
+def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: str,
+        clock: Callable[[], datetime.datetime] = now) -> RunReport:
+    """Mint the number, write the region edits, the entry and ``LATEST`` or ``arc.yaml``, and commit
+    them with the run's handle as a trailer — or leave the store exactly at HEAD."""
+    touched = _touched_files(target.register, payload, amend=True)
+    region_paths = _absolute(target.base, touched)
+    guarded = [*region_paths, target.sessions] + ([target.arc_file] if target.arc_file else [])
+    # The sessions folder must be clean too: every file there that this transaction then finds new
+    # is its own to remove, and an untracked leftover would otherwise shift the number (AB-D12).
+    refusal = _precondition(git, guarded)
+    if refusal:
+        return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
+
+    try:
+        number = next_number(target)
+        modified_by_file, edits = _regions(target, payload, clock)
+        entry_path, entry, text = build_entry(target, payload, number, clock)
+    except (LocatorError, StaleBaseError, VerifyError, EntryDefect, TrackingRefusal) as exc:
+        return _fail(run_dir, f"[{getattr(exc, 'kind', 'payload')}] {_LABELS[type(exc)]}: {exc}",
+                     verify_ok=False, edits=[])
+    edits = [*edits, RegionEdit("log-entry", "create", "", text)]
+
+    head = git.head()
+    latest_existed = target.latest is not None and target.latest.exists()
+    bookkeeping = target.latest if target.latest is not None else target.arc_file
+    commit_paths = [*region_paths, entry_path, bookkeeping]
+    # What git already knows — all a restore may name before `add`: an untracked path in the
+    # pathspec makes git abort the WHOLE restore.
+    known = [*region_paths] + ([bookkeeping] if target.arc_file or latest_existed else [])
+    created: List[Path] = []
+    staged = False
+    try:
+        _write_all(target.base, modified_by_file)
+        target.sessions.mkdir(parents=True, exist_ok=True)
+        fileio.create_text(entry_path, text)
+        created.append(entry_path)
+        if target.latest is not None:
+            if not latest_existed:
+                created.append(target.latest)
+            _write_latest(target.latest, entry_path.stem)
+        else:
+            _write_meta(target.arc_file, replace(
+                target.meta, last_handoff_head=head, phase=payload.phase or target.meta.phase))
+        git.add(commit_paths)
+        staged = True
+        git.commit(f"{SUBJECT_PREFIX}{entry.handle} — {entry.title}\n\n{TRAILER}: {handle}\n")
+    except Exception as exc:
+        undo_failure = _roll_back(git, commit_paths if staged else known, created)
+        if undo_failure:
+            return _fail(run_dir, f"apply/commit failed: {exc}; ROLLBACK FAILED: {undo_failure} — "
+                                  f"the tracking files may still hold this handoff's edits",
+                         verify_ok=True, edits=edits, rolled_back=False, entry=entry.handle)
+        return _fail(run_dir, f"apply/commit failed: {exc}", verify_ok=True, edits=edits,
+                     entry=entry.handle)
+
+    report = RunReport(number, True, False, "", True, edits, entry=entry.handle)
+    write_report(run_dir, report)
+    return report
+
+
+_LABELS = {LocatorError: "locate failed", StaleBaseError: "stale base", VerifyError: "verify failed",
+           EntryDefect: "entry refused", TrackingRefusal: "no number to mint"}
+
+
+def _write_latest(path: Path, stem: str) -> None:
+    fileio.write_text(path, f"{stem}\n")
+
+
+def _write_meta(path: Path, meta: ArcMeta) -> None:
+    write_arc(path, meta)
+
+
+def _roll_back(git, known_to_git: List[Path], created: List[Path]) -> str:
+    """Return the store to HEAD: "" when done, else why it could not be.
+
+    ``known_to_git`` are restored from HEAD — which also removes a new file once it is STAGED.
+    ``created`` are the files this transaction made; any still there (it failed before ``add``, when
+    git had not seen them) are removed. The precondition proved the sessions folder clean, so they
+    are this transaction's own.
+    """
+    try:
+        if known_to_git:
+            git.restore_head(known_to_git)
+        for path in created:
+            path.unlink(missing_ok=True)
+    except Exception as exc:
+        return str(exc) or type(exc).__name__
+    return ""
+
+
+def _fail(run_dir: Path, reason: str, *, verify_ok: bool, edits: List[RegionEdit],
+          rolled_back: bool = True, entry: Optional[str] = None) -> RunReport:
+    report = RunReport(0, False, rolled_back, reason, verify_ok, edits, entry=entry or NOT_MINTED)
+    write_report(run_dir, report)
+    return report
+
+
+# ---- a promote repeated ---------------------------------------------------------------------------
+
+def committed_entry(git, handle: str) -> Optional[str]:
+    """The entry handle (``P3#3``, ``s144``) the run ``handle`` was committed as, or ``None`` when no
+    commit reachable from HEAD carries it. Asked BEFORE the guards and the minting: a promote that
+    already committed must say so, wherever the checkout has moved since."""
+    subject = git.subject_of_run(TRAILER, handle)
+    if subject is None:
+        return None
+    return subject[len(SUBJECT_PREFIX):].split(" — ", 1)[0] if subject.startswith(SUBJECT_PREFIX) else subject
+
+
+def status_of(exc: BaseException) -> str:
+    """The JSON ``status`` a refusal is reported under. Never ``internal_tool_bug`` for something the
+    author or the checkout caused — that status asks for a bug report."""
+    if isinstance(exc, BranchError):
+        return "branch_error"
+    if isinstance(exc, ArcRefusal):
+        return "arc_error"
+    if isinstance(exc, TrackingRefusal):
+        return "tracking_error"
+    return "payload_error" if getattr(exc, "kind", "internal") == "payload" else "internal_tool_bug"

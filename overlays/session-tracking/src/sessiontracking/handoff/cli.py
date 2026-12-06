@@ -4,6 +4,10 @@
 #   --payload <file> --amend → amend-stage: additive-only (append/checkoff roles), no header write
 #   --id <handle>            → promote: find pending run + commit + rename dir + emit JSON
 #   --abort <handle>         → abort: rename -pending → -aborted, emit JSON
+#
+# The register's schema picks the transaction (session-arcs step 1.6): schema 1 runs the paths
+# below, unchanged; schema 2 runs `_stage_v2` / `_promote_v2` over `handoff/schema2.py`, where
+# `--payload <file> --arc <name>` hands off for an arc and no `--arc` means outside any.
 
 import argparse
 import datetime
@@ -25,7 +29,12 @@ from sessiontracking.handoff.runlog import (
 )
 from sessiontracking.handoff.mechanics import current_session_number as _current_session_number
 from sessiontracking.handoff.gitio import SubprocessGit
+from sessiontracking.handoff import schema2
+from sessiontracking.handoff.guards import BranchError
 from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
+
+#: The register schemas the handoff runs.
+HANDOFF_SCHEMAS = (1, 2)
 
 
 def _parse_args(argv=None):
@@ -36,6 +45,9 @@ def _parse_args(argv=None):
     group.add_argument("--abort", type=str, metavar="HANDLE", help="Abort a pending run by handle")
     parser.add_argument("--amend", action="store_true",
                         help="Amend modifier for --payload: additive-only, no header write")
+    parser.add_argument("--arc", type=str, default=None, metavar="NAME",
+                        help="With --payload, register schema 2: the tracking arc this session "
+                             "belongs to (its folder name). Omit for a session outside any arc.")
     parser.add_argument("--repo-root", type=str, default=None)
     parser.add_argument("--registry", type=str, default=None,
                         help="default: <tracking-root>/handoff/registry.yaml")
@@ -213,6 +225,119 @@ def _promote_path(args, roots: Roots, register: dict, git) -> int:
     return 0 if status == "committed" else 1
 
 
+# ---- register schema 2 (session-arcs step 1.6) --------------------------------------------------
+
+def _check_v2_can_run(args, roots: Roots) -> None:
+    """What schema 2 does not run yet fails closed, each with its owner (AB-D19)."""
+    try:
+        roots.tracking.resolve().relative_to(roots.project.resolve())
+    except ValueError:
+        raise RootError(
+            f"the tracking root {roots.tracking} is outside this repository ({roots.project}). The "
+            f"handoff commits its files with the project, so it cannot reach them there — an "
+            f"external tracking folder is session-arcs build Phase 3.") from None
+
+
+def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=None, reason: str = "",
+               entry: Optional[str] = None) -> dict:
+    return {
+        "handle": handle,
+        "status": status,
+        "run_dir": str(run_dir),
+        "session_number": None,   # schema 2 mints a number per arc, at promote: see `entry`
+        "entry": entry,
+        "regions": [e.role for e in report.edits] if report else [],
+        "report_path": str(run_dir / "report.md"),
+        "reason": reason or (report.reason if report else ""),
+        "run_counts": count_runs_by_status(roots),
+    }
+
+
+def _stage_v2(args, roots: Roots, register, git) -> int:
+    """--payload under schema 2: validate → may it run here → ingest → in-memory check → emit JSON.
+    Nothing is staged before the branch and arc guards pass; they run again at promote."""
+    payload_path = Path(args.payload)
+    try:
+        payload = parse(fileio.read_text(payload_path), schema=2)
+    except PayloadError as e:
+        print(json.dumps({"status": "validation_failed", "reason": str(e)}))
+        return 2
+    errors = validate(payload, register, amend=args.amend, arc=args.arc)
+    if errors:
+        print(json.dumps({"status": "validation_failed", "reason": "; ".join(errors)}))
+        return 2
+    try:
+        target = schema2.resolve(roots, register, args.arc, git.current_branch())
+    except (BranchError, schema2.ArcRefusal) as e:
+        print(json.dumps({"status": schema2.status_of(e), "reason": str(e)}))
+        return 1
+
+    try:
+        run_dir = create_run_dir(roots, None, status="pending")
+    except RunCollisionError as e:
+        print(json.dumps({"status": "error", "reason": str(e)}))
+        return 1
+    write_input(run_dir, payload.raw)
+    if args.arc is not None:
+        fileio.write_text(run_dir / "arc", args.arc)  # promote reads it: the arc is named once
+
+    try:
+        edits = schema2.check(target, payload, clock=schema2.now)
+        report = RunReport(0, False, False, "", True, edits, entry=schema2.NOT_MINTED)
+        write_report(run_dir, report)
+    except Exception as e:
+        run_dir = mark_run_failed(run_dir)
+        status = schema2.status_of(e)
+        reason = str(e)
+        if status == "internal_tool_bug" and "input.md" not in reason:
+            reason += f"  (report this with {run_dir}/input.md)"
+        print(json.dumps({"status": status, "reason": reason}))
+        return 1
+
+    payload_path.unlink()
+    print(json.dumps(_result_v2(_handle_from_run_dir(run_dir), "stage_ok", run_dir, roots, report=report)))
+    return 0
+
+
+def _promote_v2(args, roots: Roots, register, git) -> int:
+    """--id under schema 2: find the run → was it already committed → may it run here → the
+    transaction → emit JSON."""
+    try:
+        run_dir = find_pending_run(roots, args.id)
+    except RunNotFoundError as e:
+        print(json.dumps({"status": "error", "reason": str(e)}))
+        return 1
+    handle = _handle_from_run_dir(run_dir)  # the run's own name: `--id` may be only a prefix of it
+    arc = fileio.read_text(run_dir / "arc") if (run_dir / "arc").exists() else None
+    payload = parse(fileio.read_text(run_dir / "input.md"), schema=2)
+
+    # Before the guards and the minting: a run that IS committed says so, wherever the checkout is.
+    entry = schema2.committed_entry(git, handle)
+    if entry is not None:
+        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots, entry=entry)))
+        return 0
+
+    try:
+        target = schema2.resolve(roots, register, arc, git.current_branch())
+    except (BranchError, schema2.ArcRefusal) as e:
+        # The run stays -pending: its payload is not wrong and its original file is gone — switch
+        # branch (or fix the arc) and promote again.
+        print(json.dumps(_result_v2(handle, schema2.status_of(e), run_dir, roots, reason=str(e))))
+        return 1
+
+    report = schema2.run(target, payload, git=git, run_dir=run_dir, handle=handle, clock=schema2.now)
+    if report.committed:
+        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots,
+                                    report=report, entry=report.entry)))
+        return 0
+    reason = report.reason or ""
+    status = next((name for prefix, name in (("[payload]", "payload_error"), ("[internal]", "internal_tool_bug"),
+                                             ("[tracking]", "tracking_error")) if reason.startswith(prefix)),
+                  "failed")
+    print(json.dumps(_result_v2(handle, status, mark_run_failed(run_dir), roots, report=report)))
+    return 1
+
+
 def _abort_path(args, roots: Roots, register: dict, git) -> int:
     """--abort path: find -pending run → rename to -aborted → emit JSON."""
     handle = args.abort
@@ -239,12 +364,26 @@ def main(argv=None) -> int:
     repo_root = Path(args.repo_root or _default_repo_root()).absolute()
     try:
         roots = resolve_roots(repo_root)
-        register = load_register(_resolve_registry(args, roots))
+        register = load_register(_resolve_registry(args, roots), schemas=HANDOFF_SCHEMAS)
         check_v1_register_fits(roots, register)
+        if args.arc is not None and not args.payload:
+            raise RegistryError("--arc goes with --payload: a run's arc is fixed when it is staged, "
+                                "and --id / --abort find it by its handle")
+        if register.version == 2:
+            _check_v2_can_run(args, roots)
+        elif args.arc is not None:
+            raise RegistryError("--arc needs register schema 2; this repository's register is "
+                                "schema 1, which has no tracking arcs")
     except (RegistryError, RootError) as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 2
     git = SubprocessGit(repo_root)
+    if register.version == 2:
+        if args.payload:
+            return _stage_v2(args, roots, register, git)
+        if args.abort:
+            return _abort_path(args, roots, register, git)
+        return _promote_v2(args, roots, register, git)
     if args.payload:
         return _stage_path(args, roots, register, git)
     if args.abort:

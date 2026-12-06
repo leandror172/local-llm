@@ -33,12 +33,19 @@ def check_on_a_branch(branch: Optional[str]) -> None:
                           f"branch.")
 
 
-def check_bound_branch(meta: ArcMeta, branch: Optional[str], *, arc: str) -> None:
-    """A handoff for the arc in folder ``arc``: refuse a detached HEAD, and any branch but the one
-    the arc is bound to."""
+def check_arc_on_a_branch(branch: Optional[str], *, arc: str) -> None:
+    """A handoff for the arc in folder ``arc``: refuse a detached HEAD. Callable BEFORE the arc's
+    ``arc.yaml`` is read (step 1.6): on a detached checkout that file may not even be there, and
+    "no such file" would hide the cause."""
     if branch is None:
         raise BranchError(f"{_NO_BRANCH} (or let Codex do it), then bind the arc to it: "
                           f"`st-arc bind {arc}`.")
+
+
+def check_bound_branch(meta: ArcMeta, branch: Optional[str], *, arc: str) -> None:
+    """A handoff for the arc in folder ``arc``: refuse a detached HEAD, and any branch but the one
+    the arc is bound to."""
+    check_arc_on_a_branch(branch, arc=arc)
     if branch != meta.branch:
         raise BranchError(
             f"arc '{arc}' is bound to branch '{meta.branch}', and this checkout is on '{branch}'. "

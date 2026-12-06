@@ -89,6 +89,19 @@ Around it:
   takes a `summary` slot, no `current_layer`, an optional `phase:`, and refuses frontmatter keys it
   does not consume. `validate(payload, register, arc=)` follows the REGISTER's schema and refuses a
   payload parsed for the other one.
+- `handoff/schema2.py` (step 1.6) — the schema-2 transaction, BESIDE `orchestrator.run_handoff`
+  (schema 1, unmoved: session 145's real handoff gives the identical git tree under the engine
+  before 1.6 and after). `cli.main` dispatches on `register.version`. What it must not lose:
+  (1) the entry is a NEW file — outside locate/apply/verify, so block markers are checked in
+  `build_entry`; (2) uniqueness is of the NUMBER, not the file name (`next_number` refuses a
+  `LATEST` behind an entry already in the folder); (3) rollback names to git only paths git
+  knows — before `add` that excludes the new entry (and a first `LATEST`), which are unlinked
+  instead; one unknown path makes git abort the WHOLE restore; (4) `committed_entry` runs BEFORE
+  the guards — a committed run says so wherever the checkout has moved; (5) a branch or arc
+  refusal at promote leaves the run `-pending` (its payload is not wrong); (6) the trailer is
+  read with git's trailer parser, `--grep` only pre-filters. `st-rotate` refuses a schema-2
+  repository; `--amend` is refused until 1.7; a tracking root outside the project waits for
+  Phase 3.
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<suffix>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit). The name minus
   its status is the run's HANDLE; `<suffix>` is six random hex digits (step 1.6), and a run with no

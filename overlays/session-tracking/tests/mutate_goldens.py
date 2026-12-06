@@ -116,6 +116,20 @@ LAYOUT_VALUES = _ids("test_a_layout_value_that_is_not_one_folder_name_is_refused
                      "yaml-bool", "number", "empty", "null", "two-segments", "backslash", "parent", "here",
                      "placeholder", "leading-space", "drive", "list", "no-is-bool")
 ROLE_FENCED = "test_a_role_may_not_point_into_what_the_handoff_owns"
+SCHEMA2 = "src/sessiontracking/handoff/schema2.py"
+ROLLBACK = "test_a_failed_handoff_leaves_the_store_at_head"
+ROLLBACK_BEFORE_ADD = _ids(ROLLBACK, "arc-first-before-add", "arc-later-before-add",
+                           "no-arc-first-before-add", "no-arc-later-before-add")
+ROLLBACK_AT_COMMIT = _ids(ROLLBACK, "arc-first-at-commit", "arc-later-at-commit",
+                          "no-arc-first-at-commit", "no-arc-later-at-commit")
+ARC_WRITES = "test_an_arc_handoff_writes_its_entry_its_region_and_its_boundary_in_one_commit"
+ARC_SECOND = "test_an_arcs_second_handoff_takes_the_next_number_and_moves_the_boundary"
+OFF_BRANCH = "test_an_arc_handoff_off_its_bound_branch_is_refused_and_nothing_is_staged"
+MOVED_BRANCH = "test_a_branch_change_between_stage_and_promote_is_refused_and_the_run_waits"
+DETACHED = "test_a_detached_head_is_refused_before_the_arc_is_even_looked_up"
+FORGOTTEN_ARC = "test_a_no_arc_handoff_on_an_open_arcs_branch_is_refused_and_says_the_flag"
+UNREADABLE_ARC = "test_an_arc_file_that_cannot_be_read_stops_a_no_arc_handoff"
+REPEATED = "test_a_promote_repeated_after_a_crash_reports_the_commit_it_already_made"
 ENTRY = "src/sessiontracking/entry.py"
 ENTRY_REFUSED = "test_an_entry_this_package_will_not_read_is_refused_and_says_which_file"
 SLUG_SAFE = "test_a_slug_is_safe_in_a_file_name_on_every_platform_and_never_too_long"
@@ -479,8 +493,9 @@ MUTATIONS = [
     ("V2 the fail-closed gate removed (a v2 register reaches v1 consumers)", REGISTRY_IO,
      "    if version not in schemas:", "    if False:",
      {"test_a_v2_register_is_refused_by_default", "test_the_v2_refusal_is_not_the_unknown_schema_refusal",
-      "test_st_resume_refuses_a_v2_register_and_prints_nothing_from_the_wrong_root",
-      "test_st_handoff_refuses_a_v2_register_and_writes_nothing"}, "test_register_schema.py"),
+      "test_st_resume_refuses_a_v2_register_and_prints_nothing_from_the_wrong_root"},
+     # st-handoff left this row at step 1.6: it opts into schema 2 (HANDOFF_SCHEMAS).
+     "test_register_schema.py"),
     ("V3 schema 2 never validated", REGISTRY_IO,
      '        validate_v2(data["roles"], source=str(path), layout=layout)\n', "        pass\n",
      V2_RULE_TESTS, "test_register_schema.py"),
@@ -787,6 +802,108 @@ MUTATIONS = [
      '    _require_arc_name(arc)\n    return f"{layout.arcs}/{arc}"\n', '    return f"{layout.arcs}/{arc}"\n',
      _ids("test_a_path_is_never_derived_from_a_name_that_is_not_one_folder",
           "parent", "two-segments", "empty", "here", "placeholder", "leading-space"), "test_register_layout.py"),
+    # ---- the schema-2 handoff (step 1.6, slice D): tests/test_handoff_v2.py ----
+    ("D1 an arc hands off from any branch (the bound-branch guard is not called)", SCHEMA2,
+     "    check_bound_branch(meta, branch, arc=arc)\n", "", {OFF_BRANCH, MOVED_BRANCH}, "test_handoff_v2.py"),
+    ("D2 a detached HEAD is noticed only after the arc's file was read", SCHEMA2,
+     "    check_arc_on_a_branch(branch, arc=arc)  # before arc.yaml is read\n", "",
+     _ids(DETACHED, "an-arc-whose-folder-is-missing"), "test_handoff_v2.py"),
+    ("D3 a no-arc handoff commits on a detached HEAD", SCHEMA2,
+     "        check_on_a_branch(branch)\n", "", _ids(DETACHED, "no-arc"), "test_handoff_v2.py"),
+    ("D4 a forgotten --arc mints an sN on the arc's branch", SCHEMA2,
+     "        _refuse_a_forgotten_arc(base, register, branch)\n", "",
+     {FORGOTTEN_ARC, UNREADABLE_ARC}, "test_handoff_v2.py"),
+    ("D5 a closed arc still claims its branch", SCHEMA2,
+     '        if meta.status == "open" and meta.branch == branch:\n', "        if meta.branch == branch:\n",
+     {"test_a_closed_arc_does_not_claim_its_branch"}, "test_handoff_v2.py"),
+    ("D6 a closed arc takes a handoff", SCHEMA2, '    if meta.status != "open":\n', "    if False:\n",
+     {"test_a_handoff_to_a_closed_arc_is_refused"}, "test_handoff_v2.py"),
+    ("D7 an arc file that cannot be read is skipped", SCHEMA2,
+     "        except ArcError as exc:\n            raise ArcRefusal(\n                f\"{exc} — it cannot be read",
+     "        except ArcError as exc:\n            continue\n            raise ArcRefusal(\n                f\"{exc} — it cannot be read",
+     {UNREADABLE_ARC}, "test_handoff_v2.py"),
+    # D8 is exclusivity on the file NAME alone: 144-bar.md beside 144-foo.md.
+    ("D8 LATEST is trusted over the entries already in the folder", SCHEMA2,
+     "    if taken >= number:\n", "    if False:\n",
+     {"test_a_latest_behind_an_entry_already_there_is_refused_whatever_the_new_title",
+      "test_the_same_refusal_at_promote_when_the_entry_arrived_after_the_stage"}, "test_handoff_v2.py"),
+    ("D9 an entry may hold a block marker", SCHEMA2, "    if markers:\n", "    if False:\n",
+     _ids("test_a_block_marker_in_the_entry_is_refused_at_stage", "title", "summary"), "test_handoff_v2.py"),
+    ("D10 the harvest boundary is never recorded", SCHEMA2,
+     "target.meta, last_handoff_head=head, phase=", "target.meta, phase=",
+     {ARC_WRITES, ARC_SECOND}, "test_handoff_v2.py"),
+    ("D11 the payload's phase never reaches arc.yaml", SCHEMA2,
+     "phase=payload.phase or target.meta.phase))", "phase=target.meta.phase))",
+     {ARC_WRITES, ARC_SECOND}, "test_handoff_v2.py"),
+    ("D12 a handoff with no phase erases the arc's", SCHEMA2,
+     "phase=payload.phase or target.meta.phase))", "phase=payload.phase))",
+     {ARC_SECOND}, "test_handoff_v2.py"),
+    # D13: an untracked path in the pathspec makes git abort the WHOLE restore.
+    ("D13 a rollback before `add` names paths git has never seen", SCHEMA2,
+     "_roll_back(git, commit_paths if staged else known, created)", "_roll_back(git, commit_paths, created)",
+     ROLLBACK_BEFORE_ADD, "test_handoff_v2.py"),
+    ("D14 a rollback leaves the files the transaction created", SCHEMA2,
+     "        for path in created:\n            path.unlink(missing_ok=True)\n", "",
+     ROLLBACK_BEFORE_ADD, "test_handoff_v2.py"),
+    ("D15 a rollback restores nothing from HEAD", SCHEMA2,
+     "        if known_to_git:\n            git.restore_head(known_to_git)\n", "",
+     ROLLBACK_BEFORE_ADD | ROLLBACK_AT_COMMIT, "test_handoff_v2.py"),
+    ("D16 the sessions folder is outside the precondition", SCHEMA2,
+     "    guarded = [*region_paths, target.sessions] + (", "    guarded = [*region_paths] + (",
+     {"test_a_stray_file_in_the_sessions_folder_is_refused_not_counted"}, "test_handoff_v2.py"),
+    ("D17 the arc's arc.yaml is outside the precondition", SCHEMA2,
+     "    guarded = [*region_paths, target.sessions] + ([target.arc_file] if target.arc_file else [])\n",
+     "    guarded = [*region_paths, target.sessions]\n",
+     {"test_an_arc_on_a_branch_with_no_commit_yet_is_refused_by_the_precondition"}, "test_handoff_v2.py"),
+    ("D18 a promote does not look for its own commit first", HANDOFF_CLI,
+     '    if entry is not None:\n        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir)',
+     '    if False:\n        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir)',
+     {REPEATED}, "test_handoff_v2.py"),
+    ("D19 the commit does not carry its run", SCHEMA2,
+     '\\n\\n{TRAILER}: {handle}\\n")', '")',
+     {ARC_WRITES, REPEATED, "test_the_trailer_holds_the_runs_whole_handle_even_when_id_was_a_prefix"},
+     "test_handoff_v2.py"),
+    ("D20 the trailer holds whatever --id was given", HANDOFF_CLI,
+     "    handle = _handle_from_run_dir(run_dir)  # the run's own name", "    handle = args.id  # the run's own name",
+     {"test_the_trailer_holds_the_runs_whole_handle_even_when_id_was_a_prefix"}, "test_handoff_v2.py"),
+    # D21 is AB-D8's shape: --grep also matches a body line that only quotes the trailer.
+    ("D21 a commit that quotes the run counts as the run's commit", GITIO,
+     '            if handle in (value.strip() for value in values.split("\\x1e")):\n', "            if record.strip():\n",
+     {"test_a_commit_that_only_quotes_the_run_is_not_the_runs_commit"}, "test_handoff_v2.py"),
+    ("D22 a branch refusal at promote consumes the run", HANDOFF_CLI,
+     "print(json.dumps(_result_v2(handle, schema2.status_of(e), run_dir, roots, reason=str(e))))",
+     "print(json.dumps(_result_v2(handle, schema2.status_of(e), mark_run_failed(run_dir), roots, reason=str(e))))",
+     {MOVED_BRANCH}, "test_handoff_v2.py"),
+    ("D23 the entry keeps the clock's microseconds", SCHEMA2,
+     "        else moment.replace(microsecond=0)\n", "        else moment\n", {ARC_WRITES}, "test_handoff_v2.py"),
+    ("D24 --arc is accepted beside --id", HANDOFF_CLI,
+     "        if args.arc is not None and not args.payload:\n", "        if False:\n",
+     {"test_an_arc_named_with_a_handle_is_refused"}, "test_handoff_v2.py"),
+    ("D25 a tracking root outside the repository is tried", HANDOFF_CLI,
+     "        roots.tracking.resolve().relative_to(roots.project.resolve())\n", "        pass\n",
+     {"test_a_tracking_root_outside_the_repository_is_refused_and_says_who_owns_it"}, "test_handoff_v2.py"),
+    ("D26 st-rotate rotates a schema-2 repository", ROTATE_PY,
+     "        if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:\n",
+     "        if False:\n",
+     _ids("test_rotation_is_schema_1s_and_refuses_a_schema_2_repository", "schema-2"), "test_handoff_v2.py"),
+    ("D27 an arc refusal is reported as a tool bug", SCHEMA2,
+     '    if isinstance(exc, ArcRefusal):\n        return "arc_error"\n', "",
+     {FORGOTTEN_ARC, UNREADABLE_ARC, "test_a_handoff_to_a_closed_arc_is_refused"}
+     | _ids("test_an_arc_that_is_not_there_is_the_authors_to_fix_not_a_tool_bug", "unknown", "two-segments", "parent"),
+     "test_handoff_v2.py"),
+    # D28 is AB-D15's own reason for the slug: git merges identical changes cleanly.
+    ("D28 LATEST holds the bare number", SCHEMA2,
+     "            _write_latest(target.latest, entry_path.stem)\n", "            _write_latest(target.latest, str(number))\n",
+     {"test_a_no_arc_handoff_writes_its_entry_and_latest",
+      "test_a_no_arc_number_continues_from_latest_with_no_entry_file_before_it",
+      "test_two_branches_minting_one_number_conflict_at_merge"}, "test_handoff_v2.py"),
+    ("D29 the fetch an arc's stale base names is the one without the arc", SCHEMA2,
+     "        if target.arc is None:\n            raise\n", "        if True:\n            raise\n",
+     {"test_schema_2_refuses_a_replace_block_with_no_base_and_one_gone_stale"}, "test_handoff_v2.py"),
+    ("D30 --arc is silently dropped under schema 1", HANDOFF_CLI,
+     '        elif args.arc is not None:\n            raise RegistryError("--arc needs register schema 2',
+     '        elif False:\n            raise RegistryError("--arc needs register schema 2',
+     {"test_an_arc_named_under_schema_1_is_refused_before_anything_is_read"}, "test_handoff_guards.py"),
     # ---- session entries (step 1.6, slice B; AB-D15, AB-D19 (6), AB-D20) ----
     # E1 is v11's archive slug: cut AFTER the strip, so a dash that lands on the cut survives.
     ("E1 the slug keeps a dash that lands on the cut (v11's archive name)", ENTRY,

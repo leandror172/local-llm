@@ -5,6 +5,11 @@ disk, read back and compared, then ``os.replace``d over the target — so any re
 OneDrive included, sees the complete old file or the complete new one, never half. A failure at any
 point leaves the target untouched and removes the temp file.
 
+**A NEW file is created exclusively** (``create_text``, step 1.6): a session entry must never replace
+one that is already there, and ``os.replace`` would. So it is opened with ``O_EXCL`` — which leaves no
+moment where another writer's file could be overwritten — written, flushed and read back; a failure
+after the create removes the file again.
+
 **UTF-8 always, never the platform default.** On native Windows the default is the ANSI code page:
 reading UTF-8 tracking files that way garbles them or crashes (simulated here with an ASCII default —
 ``st-resume`` died with ``UnicodeDecodeError``), and writing in it re-encodes them. Reads and writes
@@ -67,6 +72,24 @@ def write_bytes(path: Path, data: bytes) -> None:
 def write_text(path: Path, text: str) -> None:
     """``write_bytes(path, text.encode(ENCODING))`` — encoded first, so no newline translation."""
     write_bytes(path, text.encode(ENCODING))
+
+
+def create_text(path: Path, text: str) -> None:
+    """Create ``path`` holding ``text`` (UTF-8, no newline translation), or raise ``FileExistsError``
+    when anything is already there — never overwriting it. The parent directory must already exist.
+    On any failure after the file was created, it is removed again and the exception re-raised."""
+    data = text.encode(ENCODING)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
+    try:
+        with os.fdopen(descriptor, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if _read_back(path) != data:
+            raise AtomicWriteError(f"New file content does not match written data: {path}")
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def _read_back(path: Path) -> bytes:

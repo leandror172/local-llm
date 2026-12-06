@@ -308,7 +308,10 @@ def _snapshot(root: Path) -> dict:
             if p.is_file() and ".git" not in p.relative_to(root).parts}
 
 
-def test_st_handoff_refuses_a_v2_register_and_writes_nothing(tmp_path, capsys):
+def test_st_handoff_runs_a_v2_register_since_step_1_6_and_this_payload_is_what_it_refuses(tmp_path, capsys):
+    """Until step 1.6 the REGISTER was refused here ("schema 2"), by the fail-closed gate. The
+    handoff now runs schema 2 (tests/test_handoff_v2.py), so it gets as far as the payload — which
+    has no frontmatter — and still writes nothing."""
     from sessiontracking.handoff import cli
     project = _project_with_a_planted_context(tmp_path)
     registry = _write(tmp_path, V2)
@@ -317,6 +320,6 @@ def test_st_handoff_refuses_a_v2_register_and_writes_nothing(tmp_path, capsys):
     assert cli.main(["--payload", str(payload), "--repo-root", str(project),
                      "--registry", str(registry)]) == 2
     result = json.loads(capsys.readouterr().out)
-    assert result["status"] == "error" and "schema 2" in result["reason"]
+    assert result["status"] == "validation_failed" and "frontmatter" in result["reason"]
     assert _snapshot(project) == before
     assert payload.exists()
