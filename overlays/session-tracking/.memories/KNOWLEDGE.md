@@ -72,6 +72,23 @@ Around it:
   register loader; validates `registry.yaml`'s `version:` against `SUPPORTED_REGISTER_SCHEMAS` and
   refuses a schema the caller does not run. `register/schema.py` (step 1.2) — what a register of each
   schema IS: `Register` (the roles dict + `.version`), `validate_v2`, `instantiate(register, arc)`.
+- `register/schema.py` `Layout` (step 1.6, AB-D20 (5)) — a schema-2 register's `layout:` block names
+  two folders below the tracking root, `arcs` and `sessions` (ARC-D3's names by default). ONE
+  spelling: an arc role's `file:` must start with `<arcs>/{arc}/`, and code never spells either
+  folder — it asks `arc_folder` / `arc_metadata_file` / `arc_sessions_folder` /
+  `shared_sessions_folder`. No role may point at an entry folder, `LATEST` or `arc.yaml` (the
+  handoff writes those whole), and `log-entry` / the two header roles are REFUSED under schema 2.
+  `Register.layout` is `None` under schema 1; like `.version`, it does not survive a plain copy.
+- `entry.py` (step 1.6) — the session entry FILE: frontmatter (`handle`, `title`, `written` with its
+  UTC offset, `summary`) + the v11 sections. Reads and formats only; top-level because resume's
+  views (2.2) read it and `handoff`/`resume` never import each other. An arc's next number is its
+  highest entry file + 1 (`number_of` is loose on purpose: a miscount skips a number, a miss mints
+  one twice); a no-arc number comes from `sessions/LATEST`, which refuses an unresolved merge.
+- `handoff/payload.py` has TWO paths since step 1.6: `parse(text)` is v11's parser, unmoved (272
+  retained payloads parse identically to the previous handoff commit's); `parse(text, schema=2)`
+  takes a `summary` slot, no `current_layer`, an optional `phase:`, and refuses frontmatter keys it
+  does not consume. `validate(payload, register, arc=)` follows the REGISTER's schema and refuses a
+  payload parsed for the other one.
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<suffix>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit). The name minus
   its status is the run's HANDLE; `<suffix>` is six random hex digits (step 1.6), and a run with no

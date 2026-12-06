@@ -18,7 +18,10 @@ from .registry_io import (
     RegistryError,
     load_register,
 )
-from .schema import SUPPORTED_REGISTER_SCHEMAS, Register, instantiate
+from .schema import (
+    SUPPORTED_REGISTER_SCHEMAS, Layout, Register, arc_folder, arc_metadata_file, arc_sessions_folder,
+    instantiate, shared_sessions_folder,
+)
 
 __all__ = [
     "Region",
@@ -29,6 +32,11 @@ __all__ = [
     "DEFAULT_SCHEMAS",
     "SUPPORTED_REGISTER_SCHEMAS",
     "Register",
+    "Layout",
     "instantiate",
+    "arc_folder",
+    "arc_metadata_file",
+    "arc_sessions_folder",
+    "shared_sessions_folder",
     "load_register",
 ]

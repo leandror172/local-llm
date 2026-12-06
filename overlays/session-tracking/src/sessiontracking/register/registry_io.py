@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Dict, Any, Iterable
 
 # RegistryError lives in `schema` (it raises it too); re-exported here, where callers import it from.
-from .schema import SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, validate_v2
+from .schema import SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, parse_layout, validate_v2
 
 #: The schemas a caller runs unless it says otherwise. NOT the same as SUPPORTED_REGISTER_SCHEMAS:
 #: see "three version facts" in docs/plans/resume-config-steps.md — the installed package is
@@ -104,5 +104,7 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
         raise RegistryError("Missing 'roles' key or it is not a mapping")
 
     if version == 2:
-        validate_v2(data["roles"], source=str(path))
-    return Register(data["roles"], version=version)
+        layout = parse_layout(data.get("layout"), source=str(path))  # before the roles: they are judged by it
+        validate_v2(data["roles"], source=str(path), layout=layout)
+        return Register(data["roles"], version=version, layout=layout)
+    return Register(data["roles"], version=version)  # schema 1: a `layout:` key is not read

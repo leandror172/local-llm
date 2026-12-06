@@ -7,8 +7,17 @@ role a ``scope``:
 
 - ``shared`` — one file every arc reads and writes (``context.md``, ``tasks.md``);
 - ``arc`` — one file per arc: exactly one path segment is the literal ``{arc}``
-  (``arcs/{arc}/context.md``), which ``instantiate`` replaces with the arc's folder name. A path
-  that STARTS with it must be quoted in the YAML — unquoted, ``{arc}/x.md`` opens a flow mapping.
+  (``arcs/{arc}/context.md``), which ``instantiate`` replaces with the arc's folder name.
+
+**The layout (step 1.6; ARC-D3, AB-D20 (5)).** A schema-2 register may carry a ``layout:`` block —
+``arcs:`` and ``sessions:``, one folder name each, defaulting to ARC-D3's. It gives the arc folder
+ONE spelling: an arc role's ``file:`` must start with ``<arcs>/{arc}/``, and the code derives the
+arc's ``arc.yaml`` and the entry folders from the same two names (``arc_metadata_file``,
+``arc_sessions_folder``, ``shared_sessions_folder``). It also fences what the handoff writes WHOLE
+— entry files, ``LATEST``, ``arc.yaml`` — from the roles, which edit regions; a shared role may not
+sit under ``<arcs>/`` at all (an arc file found by ``ref:`` markers, ARC-D7). And the three roles
+schema 2 no longer consumes (``RETIRED_ROLES``) are refused, never ignored: a role nothing reads
+loads fine and silently does nothing.
 
 The scope also names a ``ref_block``'s markers (``locator.marker_prefix``; step 1.3, AB-D16): an
 arc-scoped role's block sits between ``<!-- arc:KEY -->`` markers, a shared role's between
@@ -35,15 +44,31 @@ and the template is filled segment by segment, never with ``str.format``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import PureWindowsPath
-from typing import Any, List, Mapping
+from typing import Any, List, Mapping, Optional
 
 #: Every schema this package can PARSE. What a caller can RUN is its own ``schemas=``.
 SUPPORTED_REGISTER_SCHEMAS = (1, 2)
 SCOPES = ("shared", "arc")
 ARC_SEGMENT = "{arc}"
-#: Characters an arc's folder name may not contain: path separators, a drive colon, template braces.
+#: Characters one folder name may not contain: path separators, a drive colon, template braces.
 _NOT_IN_ARC_NAME = frozenset("/\\:{}")
+#: An arc's metadata file, directly inside its folder.
+ARC_FILE = "arc.yaml"
+#: Schema-1 roles schema 2 has no use for: each session is an entry file, and there is no log header.
+RETIRED_ROLES = ("log-entry", "header-current-session", "header-current-layer")
+
+
+@dataclass(frozen=True)
+class Layout:
+    """The two folder names a schema-2 register fixes below the tracking root (ARC-D3)."""
+
+    arcs: str = "arcs"
+    sessions: str = "sessions"
+
+
+LAYOUT_KEYS = ("arcs", "sessions")
 
 
 class RegistryError(Exception):
@@ -63,16 +88,55 @@ class Register(dict):
     default. Equality ignores it too — a ``Register`` equals a ``dict`` with the same roles.
     """
 
-    def __init__(self, roles: Mapping[str, Any], *, version: int) -> None:
+    def __init__(self, roles: Mapping[str, Any], *, version: int, layout: Optional[Layout] = None) -> None:
         super().__init__(roles)
         self.version = version
+        #: Schema 2's folder names (the defaults unless given); ``None`` under schema 1, which has
+        #: neither arcs nor entry folders. Shed by a plain copy, exactly as ``.version`` is.
+        self.layout = (layout or Layout()) if version == 2 else None
 
 
-def validate_v2(roles: Mapping[str, Any], *, source: str) -> None:
+def parse_layout(raw: object, *, source: str) -> Layout:
+    """The ``layout:`` block of a schema-2 register, as loaded from YAML. Absent (``None``) gives the
+    defaults; so does a key left out. Each value must be ONE folder name, and the two must differ —
+    also where case does not count, as on Windows and macOS."""
+    if raw is None:
+        return Layout()
+    where = f"{source}: layout"
+    if not isinstance(raw, dict):
+        raise RegistryError(f"{where}: must be a mapping of {', '.join(LAYOUT_KEYS)}, got "
+                            f"{type(raw).__name__} {raw!r}")
+    # str(): an unquoted `on:` KEY loads as True, and sorted() cannot order a bool against a str.
+    unknown = sorted(str(key) for key in raw if key not in LAYOUT_KEYS)
+    if unknown:
+        raise RegistryError(f"{where}: unknown key(s) {', '.join(unknown)} — it takes "
+                            f"{', '.join(LAYOUT_KEYS)}")
+    for key, value in raw.items():
+        if not _is_one_folder_name(value):
+            raise RegistryError(
+                f"{where}: {key} must be one folder name (text; not empty, no surrounding spaces, "
+                f"not '.' or '..', and none of / \\ : {{ }}), got {type(value).__name__} {value!r} — "
+                f"quote it if YAML read it as something else")
+    layout = Layout(**raw)
+    if layout.arcs.casefold() == layout.sessions.casefold():
+        raise RegistryError(
+            f"{where}: arcs and sessions must differ (both are {layout.arcs!r} and "
+            f"{layout.sessions!r}; case does not tell folders apart on Windows or macOS) — one "
+            f"folder cannot hold both the no-arc entries and every arc")
+    return layout
+
+
+def validate_v2(roles: Mapping[str, Any], *, source: str, layout: Optional[Layout] = None) -> None:
     """Refuse a schema-2 ``roles:`` mapping that breaks the module doc's rules, naming ``source``
-    and the role."""
+    and the role. ``layout`` defaults to ARC-D3's names."""
+    layout = layout or Layout()
     for name, role in roles.items():
         where = f"{source}: role {name!r}"
+        if name in RETIRED_ROLES:
+            raise RegistryError(
+                f"{where}: register schema 2 has no such role — every session is written as an "
+                f"entry file under layout.sessions, and there is no session-log header. Remove it; "
+                f"declared, it would be silently ignored")
         if not isinstance(role, dict):
             raise RegistryError(f"{where}: must be a mapping, got {type(role).__name__} {role!r}")
         scope = role.get("scope")
@@ -96,6 +160,7 @@ def validate_v2(roles: Mapping[str, Any], *, source: str) -> None:
                 f"{where}: file {file!r} is shared, so it cannot contain {ARC_SEGMENT} — one file "
                 f"for every arc; make the role arc-scoped instead"
             )
+        _require_in_layout(scope, segments, file, layout, where)
 
 
 def instantiate(register: Register, arc: str) -> Register:
@@ -115,7 +180,64 @@ def instantiate(register: Register, arc: str) -> Register:
             # (separators, '.', '..', empty, braces), so a re-check could never fire.
             role["file"] = "/".join(arc if s == ARC_SEGMENT else s for s in role["file"].split("/"))
         roles[name] = role
-    return Register(roles, version=register.version)
+    return Register(roles, version=register.version, layout=register.layout)
+
+
+# ---- the paths the code derives from the layout (relative to the tracking root) ----------------
+
+def arc_folder(register: Register, arc: str) -> str:
+    """Arc ``arc``'s folder: ``<arcs>/<arc>``."""
+    layout = _layout_of(register)
+    _require_arc_name(arc)
+    return f"{layout.arcs}/{arc}"
+
+
+def arc_metadata_file(register: Register, arc: str) -> str:
+    """Arc ``arc``'s ``arc.yaml``."""
+    return f"{arc_folder(register, arc)}/{ARC_FILE}"
+
+
+def arc_sessions_folder(register: Register, arc: str) -> str:
+    """Where arc ``arc``'s session entries are written."""
+    return f"{arc_folder(register, arc)}/{_layout_of(register).sessions}"
+
+
+def shared_sessions_folder(register: Register) -> str:
+    """Where the entries of sessions outside any arc are written, with their ``LATEST``."""
+    return _layout_of(register).sessions
+
+
+def _layout_of(register: Register) -> Layout:
+    if register.version != 2:
+        raise RegistryError(
+            f"arcs and session entries need register schema 2; this register is schema {register.version}"
+        )
+    return register.layout
+
+
+def _require_in_layout(scope: str, segments: List[str], file: str, layout: Layout, where: str) -> None:
+    """One spelling for the arc folder, and the fence around what the handoff writes whole. Folder
+    names are compared without regard to case where the question is "is this INSIDE it": on Windows
+    and macOS it would be."""
+    arcs, sessions = layout.arcs.casefold(), layout.sessions.casefold()
+    if scope == "shared":
+        if segments[0].casefold() in (arcs, sessions):
+            raise RegistryError(
+                f"{where}: file {file!r} is inside layout.{'arcs' if segments[0].casefold() == arcs else 'sessions'} "
+                f"({segments[0]}/) — the arcs folder holds arc-scoped files only, and the sessions "
+                f"folder holds the entries the handoff writes whole")
+        return
+    prefix = f"{layout.arcs}/{ARC_SEGMENT}/"
+    if segments[:2] != [layout.arcs, ARC_SEGMENT] or len(segments) < 3:
+        raise RegistryError(
+            f"{where}: file {file!r} is arc-scoped, so it must start with {prefix} — layout.arcs is "
+            f"where every arc's folder is, and the handoff looks for the arc's {ARC_FILE} there")
+    inside = [segment.casefold() for segment in segments[2:]]
+    if inside[0] == sessions or inside == [ARC_FILE]:
+        raise RegistryError(
+            f"{where}: file {file!r} points at what the handoff writes whole — the arc's "
+            f"{ARC_FILE}, and its entries under layout.sessions ({layout.sessions}/); a role "
+            f"edits a region of a file it shares with nothing else")
 
 
 def _segments(file: str, where: str) -> List[str]:
@@ -142,9 +264,13 @@ def _segments(file: str, where: str) -> List[str]:
     return segments
 
 
+def _is_one_folder_name(name: object) -> bool:
+    return (type(name) is str and bool(name) and name == name.strip() and name not in (".", "..")
+            and not any(c in _NOT_IN_ARC_NAME or ord(c) < 32 for c in name))
+
+
 def _require_arc_name(arc: object) -> None:
-    if (type(arc) is not str or not arc or arc != arc.strip() or arc in (".", "..")
-            or any(c in _NOT_IN_ARC_NAME or ord(c) < 32 for c in arc)):
+    if not _is_one_folder_name(arc):
         raise RegistryError(
             f"arc name {arc!r} must be one folder name: not empty, no surrounding spaces, not '.' "
             f"or '..', and none of / \\ : {{ }} or control characters"

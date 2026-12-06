@@ -119,8 +119,10 @@ def test_a_caller_cannot_opt_into_a_schema_the_package_does_not_know(tmp_path):
     ("shared", "context.md"),
     ("shared", "config/notes.md"),
     ("arc", "arcs/{arc}/context.md"),
-    ("arc", "'{arc}/context.md'"),  # unquoted, a leading `{` opens a YAML flow mapping
-    ("arc", "'arcs/{arc}/sessions/index.md'"),
+    # Until step 1.6 these two also loaded: `'{arc}/context.md'` (no parent folder) and
+    # `'arcs/{arc}/sessions/index.md'` (inside the entries folder). The layout refuses both —
+    # tests/test_register_layout.py.
+    ("arc", "'arcs/{arc}/notes/index.md'"),
 ])
 def test_a_well_formed_v2_role_loads(tmp_path, scope, file):
     load_register(_write(tmp_path, _one_role(scope, file)), schemas=BOTH)
@@ -129,13 +131,13 @@ def test_a_well_formed_v2_role_loads(tmp_path, scope, file):
 @pytest.mark.parametrize("scope", ["''", "~", "3", "yes", "Shared", "both", "[shared]"],
                          ids=["empty", "null", "number", "yes-is-bool", "capitalised", "unknown", "list"])
 def test_a_bad_scope_is_refused(tmp_path, scope):
-    with pytest.raises(RegistryError, match=r"'r'.*scope"):
+    with pytest.raises(RegistryError, match=r"'r'.*scope must be one of"):
         load_register(_write(tmp_path, _one_role(scope, "context.md")), schemas=BOTH)
 
 
 def test_a_missing_scope_is_refused(tmp_path):
     text = "version: 2\nroles:\n  r:\n    file: context.md\n"
-    with pytest.raises(RegistryError, match=r"'r'.*scope"):
+    with pytest.raises(RegistryError, match=r"'r'.*scope must be one of"):
         load_register(_write(tmp_path, text), schemas=BOTH)
 
 
@@ -185,7 +187,9 @@ def test_an_arc_role_needs_exactly_one_whole_arc_segment(tmp_path, file):
         load_register(_write(tmp_path, _one_role("arc", file)), schemas=BOTH)
 
 
-@pytest.mark.parametrize("file", ["'arcs/{arc}/context.md'", "'notes}.md'", "'{x}.md'"],
+# Not `arcs/{arc}/…`: since step 1.6 a shared file inside the arcs folder is refused for THAT, so
+# the placeholder rule would no longer be what this case tests.
+@pytest.mark.parametrize("file", ["'notes/{arc}/context.md'", "'notes}.md'", "'{x}.md'"],
                          ids=["arc-placeholder", "stray-brace", "other-placeholder"])
 def test_a_shared_role_has_no_placeholder(tmp_path, file):
     with pytest.raises(RegistryError, match=r"'r'.*file"):
