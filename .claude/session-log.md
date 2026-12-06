@@ -1,46 +1,46 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 in progress on feat/session-arcs (1.1–1.2 built, unpushed), 1.3 next on the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-12-04 — Session 144: Session-arcs v12 Phase 1 begun — 1.1 arc.yaml, 1.2 register v2 fail-closed, AB-D14 + AB-D15
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 in progress on feat/session-arcs (1.1–1.5 built, unpushed), 1.6 next on the user's go-ahead (AB-D19 decided); oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-06 — Session 145: Session-arcs v12 Phase 1 — 1.3 arc markers, 1.4 fetch with hash, 1.5 stale-base + branch guards; AB-D16–AB-D19
 
 ---
-## 2026-12-04 - Session 144: Session-arcs v12 Phase 1 begun — 1.1 arc.yaml, 1.2 register v2 fail-closed, AB-D14 + AB-D15
+## 2026-12-06 - Session 145: Session-arcs v12 Phase 1 — 1.3 arc markers, 1.4 fetch with hash, 1.5 stale-base + branch guards; AB-D16–AB-D19
 
 ### Context
 
-Resumed s143's Next: session-arcs Phase 1, which needed the user's go-ahead — given for 1.1, then "proceed" for 1.2. The session paused 2026-12-01 and resumed 2026-12-03/04.
+Resumed at step 1.3 of the session-arcs v12 build. The user confirmed each step and decided every open choice (AB-D16 to AB-D19).
 
 ### What Was Done
 
-- AB-D14 decided by the user and recorded (`922cd6b`): `arc.yaml` has no `worktree`, keeps `phase`, and `name` becomes an optional display title — built as `title`
-- Step 1.1 contract + 233 red tests (`c0a76b5`), proved passable against a throwaway reference before delegation; bodies by the local coder (oficina `L04E8Tx-WUyBJGIk3VITSg`, verdict 1) — 7/233 red, each fixed inline with a test red on the delivery (`b1a4c35`)
-- 1.1 review fix: a null required field (`branch:`) was accepted and dumped unloadable — now refused (`40a8800`); mutation rows A1–A20
-- Step 1.2: register schema 2, loaded fail-closed — `register/schema.py`, `load_register(schemas=)` default `(1,)` (`73b08d8`); mutation rows V1–V12, 82/82
-- 1.2's claim narrowed after enumerating by the defining property — the gate covers three consumers, not every one; owner clauses on 1.4 / 1.6 / 4.1 (`2ae0159`)
-- CLAUDE.md's register pointer fixed — stale since `241d69ff` (2026-07-09); the integer-`version:` v11 change recorded as kept by the user (`e0988ce`)
-- AB-D15 decided and recorded: no-arc sessions in `sessions/` with a `LATEST` merge guard (`e02968d`)
-- Repo suite 1168 → 1494, all six suites green; `--verify` shows exactly AB-D13's three DIFFs in all five repos
+- Step 1.3 — arc markers found by scope, counted by the verifier (commit 6e91c0a)
+- Step 1.4 — the region fetch with a base hash, first consumer that runs register schema 2 (commit 4bb7f7d)
+- Step 1.5 — stale-base check, branch guards, run-directory collision refused (commit 659a4dc)
+- AB-D19 decided — step 1.6's seven open choices and its build traps recorded (commit 62e7dab)
+- Repo suite 1494 to 1612; mutation table 82 to 117 rows; the installer's verify output unchanged in all five repos after every step
+- This handoff is the first live use of a base on a payload role header
 
 ### Decisions Made
 
-- AB-D14 (user): no `worktree` in `arc.yaml` — an arc binds a branch (ARC-D11), git derives the worktree; `phase` kept (ARC-D6 item 4); `name` a free display title — built as optional `title`, since `<name>` already means the folder in ARC-D11's commands
-- AB-D15 (user): (A) a shared `sessions/` folder plus a `sessions/LATEST` = `<N>-<slug>` merge guard — over (B) keeping `session-log.md` (two entry formats for good) and (C) requiring an arc (would reverse ARC-D5 / ARC-D11)
-- The integer `version:` rule kept (user) — a v11 behaviour change; none of the five registers affected
-- s143's open choices (user): the bash shims convert with Phase 4; the `uv tool install` re-run, not now
-- 1.2 gates schema 2 in the LOADER, not per CLI — a per-CLI gate would have missed the installer's `--verify`
+- AB-D16: a block's marker prefix follows the role's scope — no register field
+- AB-D17: the six wire choices of the fetch (base on line 1, 16 hex, folder name for the arc, only ref_block and field fetchable, an absent block is an error, a shared role accepts an arc)
+- AB-D18: the base rides on the role header; schema 2 demands it; branch guards built at 1.5 and wired at 1.6; a detached HEAD refused for every schema-2 handoff
+- AB-D19: seven choices for 1.6 — see the build plan
+- The same-second stage is refused now; run names become unique by construction at 1.6
+- Step 1.6 is built in a fresh session, from the recorded decisions
 
 ### Next
 
-- Session-arcs step 1.3 — `arc:` markers (locator prefix parameter; the verifier counts `arc:` markers; negative control) — Phase 1 approved, but the user confirms each step
-- Read the 1.1 / 1.2 Done notes and the "Owns from 1.2" clauses on 1.4, 1.6 and 4.1 first
-- P3 stays PARKED on `feat/p3-d10-freeze`: adopted as `P3` at 5.3, or its next handoff takes `s145` by hand — this session is `s144`
+- Session-arcs step 1.6 — session entries, and the handoff learning schema 2 and arcs; read AB-D19 first
+- Build schema 2 as a path beside v1, dispatched on the register's version — the working tree is the live engine for five repos
+- P3 stays parked on feat/p3-d10-freeze
 
 ### Gotchas
 
-- YAML 1.1 retypes unquoted values: keys `NO ON YES OFF TRUE FALSE NULL` load as bool/None, `0123` as 83, and an invalid date like `2026-13-01` raises `ValueError` from inside `safe_load` — not a `YAMLError`
-- A path that starts with `{arc}` must be quoted in YAML — unquoted, it opens a flow mapping
-- `version: true` passed an `== 1` check (`True == 1`), and `2.0 in (1, 2)` is True — check `type(v) is int`
-- A round-trip test that starts from a constructed valid object cannot reach states only hand-written text produces
-- A mutation table proves existing tests can fire, never that a guard exists — and a row lost to a failed Edit still leaves a green run: count the rows that ran
-- `grep '^ *DIFF'` on `--verify` output matched only the summary line — the item lines read `[DIFF]`
-- The persona registry is also named `registry.yaml` — enumerate by path, not basename
+- A test that deletes a marker from the modified text never reaches the marker check — the byte comparison fires first; the marker must travel inside the edit
+- Comparing two command outputs proves nothing unless one of them is asserted to have succeeded — two failures compare equal
+- An assertion on the words "not found" is satisfied by any other file's not-found message; assert the path or the marker
+- The tool interpreter behind the installed commands has no pytest; system python3 with PYTHONPATH does
+- A diff run through the command rewriter printed "Files are identical" for files that differed — use `command diff` and its exit code
+- A comparison against the previous commit's code must print which copy it imported, or it may compare the tree with itself
+- Two failed stages in one second nest one run directory inside the other — measured, not fixed; owned by 1.6's run naming
+- `overlays/install-overlay.py` is stored 100644 while the README runs it directly; T-138 counted only shell files
