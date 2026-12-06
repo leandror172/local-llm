@@ -108,8 +108,8 @@ def _repo(tmp_path: Path) -> Path:
     return root
 
 
-def _payload_text(title: str, sections: str) -> str:
-    return (f"---\nsession_title: {title}\ncurrent_layer: Layer\n---\n"
+def _payload_text(title: str, sections: str, frontmatter: str = "") -> str:
+    return (f"---\nsession_title: {title}\ncurrent_layer: Layer\n{frontmatter}---\n"
             "## role: log-entry\n\n### what_was_done\n- worked\n\n### next\n- more\n\n" + sections)
 
 
@@ -137,9 +137,9 @@ class Session:
         rc = handoff_cli.main(["--repo-root", str(self.root), *args])
         return rc, json.loads(self.capsys.readouterr().out)
 
-    def stage(self, sections: str):
+    def stage(self, sections: str, frontmatter: str = ""):
         self.payload_path.parent.mkdir(parents=True, exist_ok=True)
-        self.payload_path.write_text(_payload_text(f"session {self.name}", sections))
+        self.payload_path.write_text(_payload_text(f"session {self.name}", sections, frontmatter))
         return self._handoff("--payload", str(self.payload_path))
 
     def promote(self, handle: str):
@@ -209,27 +209,56 @@ def test_without_a_base_the_second_session_overwrites_the_first(tmp_path, capsys
 @pytest.fixture
 def clock(monkeypatch):
     """The stage's run-directory clock, under the test's control: `clock.tick()` moves it a second.
-    A run directory is named by session number and SECOND, and both sessions here mint the same
-    number."""
+    A run directory is named by session number, SECOND and a random suffix, and both sessions here
+    mint the same number. `clock.suffix = "..."` pins the suffix too — the one way two stages can
+    still be given one name."""
     class Clock:
         now = datetime.datetime(2026, 12, 5, 12, 0, 0)
+        suffix = None
 
         def tick(self):
             self.now += datetime.timedelta(seconds=1)
 
     ticking = Clock()
     real = runlog.create_run_dir
-    monkeypatch.setattr(handoff_cli, "create_run_dir",
-                        lambda roots, number, *, status: real(roots, number, status=status,
-                                                              clock=lambda: ticking.now))
+
+    def create(roots, number, *, status):
+        pinned = {"suffix": lambda: ticking.suffix} if ticking.suffix else {}
+        return real(roots, number, status=status, clock=lambda: ticking.now, **pinned)
+
+    monkeypatch.setattr(handoff_cli, "create_run_dir", create)
     return ticking
 
 
-def test_two_sessions_staging_in_the_same_second_do_not_share_a_run(tmp_path, capsys, clock):
-    """Found building the fixture below: the second stage reused the first's run directory
-    (`mkdir(exist_ok=True)`) and overwrote its input.md — so the first session's promote committed
-    the SECOND session's text. Now the second stage is refused, and nothing of the first's changes."""
+def test_two_sessions_staging_in_the_same_second_each_get_a_run_of_their_own(tmp_path, capsys, clock):
+    """Found at step 1.5: the second stage reused the first's run directory (`mkdir(exist_ok=True)`)
+    and overwrote its input.md — so the first session's promote committed the SECOND session's
+    text. 1.5 refused the second stage; since 1.6 a run's name carries a random suffix, so both
+    stage, and each handle commits its own session's text."""
     root = _repo(tmp_path)
+    a, b = Session(root, "A", capsys), Session(root, "B", capsys)
+
+    rc_a, staged_a = a.stage(_status_block("A's status"))
+    rc_b, staged_b = b.stage(_status_block("B's status"))        # the clock has not moved
+
+    assert (rc_a, staged_a["status"]) == (0, "stage_ok")
+    assert (rc_b, staged_b["status"]) == (0, "stage_ok")
+    assert staged_a["handle"] != staged_b["handle"]
+    assert "session A" in (Path(staged_a["run_dir"]) / "input.md").read_text(encoding="utf-8")
+    assert "session B" in (Path(staged_b["run_dir"]) / "input.md").read_text(encoding="utf-8")
+
+    assert a.promote(staged_a["handle"])[1]["status"] == "committed"
+    assert _git(root, "log", "-1", "--format=%s").endswith("— session A")
+    assert _status_text(root) == "A's status\n"
+    assert b.promote(staged_b["handle"])[1]["status"] == "committed"
+    assert _git(root, "log", "-1", "--format=%s").endswith("— session B")
+
+
+def test_one_name_handed_out_twice_still_refuses_the_second_stage(tmp_path, capsys, clock):
+    """The backstop under the suffix, with the suffix pinned: the second stage is refused, and
+    nothing of the first's changes — its handle still commits its own text."""
+    root = _repo(tmp_path)
+    clock.suffix = "a1b2c3"
     a, b = Session(root, "A", capsys), Session(root, "B", capsys)
     rc, staged_a = a.stage(_status_block("A's status"))
     assert (rc, staged_a["status"]) == (0, "stage_ok")
@@ -237,14 +266,30 @@ def test_two_sessions_staging_in_the_same_second_do_not_share_a_run(tmp_path, ca
     rc, refused = b.stage(_status_block("B's status"))
 
     assert (rc, refused["status"]) == (1, "error")
-    assert "same second" in refused["reason"] and "stage again" in refused["reason"]
+    assert "stage again" in refused["reason"] and staged_a["handle"] in refused["reason"]
     assert b.payload_path.exists()
     assert "session A" in (Path(staged_a["run_dir"]) / "input.md").read_text(encoding="utf-8")
     assert a.promote(staged_a["handle"])[1]["status"] == "committed"
     assert _status_text(root) == "A's status\n"
 
-    clock.tick()
-    assert b.stage(_status_block("B's status"))[1]["status"] == "stage_ok"   # a second later: fine
+
+def test_two_failed_stages_in_one_second_leave_two_run_directories(tmp_path, capsys, clock):
+    """Measured at step 1.5 and left for this step: the second failed run was MOVED INTO the
+    first's `-failed` directory (`...-failed/...-pending`), so one run's evidence hid the other's.
+    Each stage fails on a checkoff of a task that is not there — AFTER its run directory exists,
+    and without leaning on the stale-base check, which has controls of its own."""
+    root = _repo(tmp_path)
+    a, b = Session(root, "A", capsys), Session(root, "B", capsys)
+
+    for session in (a, b):
+        rc, refused = session.stage("", "checkoffs: [T-404]\n")
+        assert (rc, refused["status"]) == (1, "payload_error")
+        assert "T-404" in refused["reason"]
+
+    runs = sorted((root / ".claude" / "local" / "handoff-runs").iterdir())
+    assert len(runs) == 2 and all(run.name.endswith("-failed") for run in runs)
+    assert all(sorted(p.name for p in run.iterdir()) == ["input.md"] for run in runs)   # nothing nested
+    assert sorted(("session A" in (run / "input.md").read_text(encoding="utf-8")) for run in runs) == [False, True]
 
 
 def test_a_base_gone_stale_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys, clock):
@@ -343,7 +388,13 @@ def test_trailing_spaces_after_a_plain_role_header_are_still_fine():
 
 V1 = Register({"log-entry": {"write_mode": "prepend"}, "current-status": {"write_mode": "replace"},
                "tasks-append": {"write_mode": "append"}}, version=1)
-V2 = Register(dict(V1), version=2)
+V2 = Register({role: definition for role, definition in V1.items() if role != "log-entry"}, version=2)
+
+
+def _payload_text_v2(title: str, sections: str) -> str:
+    """A no-arc payload as register schema 2 takes it (step 1.6): no current_layer, a summary slot."""
+    return (f"---\nsession_title: {title}\n---\n## role: log-entry\n\n### summary\nwhat happened\n\n"
+            "### what_was_done\n- worked\n\n### next\n- more\n\n" + sections)
 
 
 @pytest.mark.parametrize("base", ["0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0",
@@ -365,14 +416,14 @@ def test_a_base_on_a_block_that_does_not_replace_is_a_validation_error(section, 
 
 
 def test_schema_2_demands_a_base_for_every_block_that_replaces():
-    errors = validate(parse(_payload_text("t", _status_block("new"))), V2)
+    errors = validate(parse(_payload_text_v2("t", _status_block("new")), schema=2), V2)
     assert len(errors) == 1
     assert "current-status" in errors[0] and "st-resume --region current-status" in errors[0]
 
 
 def test_schema_2_is_satisfied_by_a_base_and_asks_none_of_an_append():
-    text = _payload_text("t", _status_block("new", GOOD) + "\n## role: tasks-append\n- [ ] (T-1) x\n")
-    assert validate(parse(text), V2) == []
+    text = _payload_text_v2("t", _status_block("new", GOOD) + "\n## role: tasks-append\n- [ ] (T-1) x\n")
+    assert validate(parse(text, schema=2), V2) == []
 
 
 def test_schema_1_does_not_demand_a_base():
@@ -381,7 +432,7 @@ def test_schema_1_does_not_demand_a_base():
 
 def test_validate_needs_the_register_itself_to_know_the_schema():
     with pytest.raises(AttributeError):
-        validate(parse(_payload_text("t", _status_block("new"))), dict(V2))
+        validate(parse(_payload_text_v2("t", _status_block("new")), schema=2), dict(V2))
 
 
 # ---- the current branch, from real git --------------------------------------------------------

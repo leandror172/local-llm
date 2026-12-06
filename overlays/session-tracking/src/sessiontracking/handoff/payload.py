@@ -14,11 +14,17 @@
 # `## role: <name> base: <hash>`, the hash `st-resume --region <name>` printed. The handoff refuses
 # when the region no longer hashes to it. Anything else after the name is refused, not read as
 # content.
+#
+# Step 1.6 (AB-D19 (3), AB-D20) — register schema 2 takes a payload of its own, parsed and validated
+# on a path BESIDE schema 1's (`parse(text, schema=2)`; `validate` follows the register): a required
+# `summary` slot, no `current_layer`, an optional `phase:`, and a `next` slot that an arc's entry may
+# not carry and a no-arc entry must. Schema 1's path does not move — it runs in five repos.
 
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from sessiontracking.entry import EntrySlots
 from sessiontracking.handoff.mechanics import LogEntry
 from sessiontracking.register.locator import BASE_HEX_DIGITS
 
@@ -39,9 +45,18 @@ class HandoffPayload:
     checkoffs: List[str]            # task ids to flip done
     raw: str                        # the payload text, verbatim (== input.md)
     bases: Dict[str, str] = field(default_factory=dict)   # role_name -> the base its header carries
+    schema: int = 1                 # the register schema this payload was parsed for
+    entry: Optional[EntrySlots] = None   # schema 2: the entry's slots (log_entry stays None)
+    phase: Optional[str] = None     # schema 2: the arc's new phase, for its arc.yaml
 
 
-def parse(text: str) -> HandoffPayload:
+def parse(text: str, *, schema: int = 1) -> HandoffPayload:
+    """The payload as register schema ``schema`` takes it — the caller has loaded the register and
+    knows. Schema 1 is the default and v11's parser, unchanged."""
+    if schema == 2:
+        return _parse_v2(text)
+    if schema != 1:
+        raise ValueError(f"no payload format for register schema {schema}")
     frontmatter, body = _split_frontmatter(text)
     fields = _parse_frontmatter(frontmatter)
     all_blocks, bases = _parse_sections(body)
@@ -66,7 +81,16 @@ def parse(text: str) -> HandoffPayload:
     )
 
 
-def validate(payload: HandoffPayload, register: Dict[str, Dict[str, str]], *, amend: bool = False) -> List[str]:
+def validate(payload: HandoffPayload, register: Dict[str, Dict[str, str]], *, amend: bool = False,
+             arc: Optional[str] = None) -> List[str]:
+    """Why this payload may not be handed off, or ``[]``. ``register`` is the loaded ``Register``;
+    its schema picks the rules, and must be the schema the payload was parsed for. ``arc`` is the
+    arc's folder name, ``None`` for a handoff outside any arc — schema 2 only."""
+    if payload.schema != register.version:
+        raise ValueError(f"the payload was parsed for register schema {payload.schema}, but the "
+                         f"register is schema {register.version} — TOOL BUG")
+    if payload.schema == 2:
+        return _validate_v2(payload, register, amend=amend, arc=arc)
     errors: List[str] = []
     if amend:
         errors.extend(_amend_role_errors(payload, register))
@@ -84,6 +108,175 @@ def validate(payload: HandoffPayload, register: Dict[str, Dict[str, str]], *, am
         # via LogEntry.__post_init__; this is a belt-and-suspenders check here)
     errors.extend(_checkoff_errors(payload))
     errors.extend(_base_errors(payload, register))
+    return errors
+
+
+# ---- register schema 2 (session-arcs step 1.6) ------------------------------------------------
+
+#: Every frontmatter key a schema-2 payload may carry. Anything else is refused: schema 1 skips a
+#: key it does not know, and a value nothing reads is a value silently dropped.
+_V2_FRONTMATTER = ("session_title", "phase", "checkoffs")
+_V2_MOVED = {
+    "current_layer": "register schema 2 has no Current Layer header — an arc's phase goes in "
+                     "`phase:`, which updates its arc.yaml",
+    "arc": "the arc is named once, by `st-handoff --arc <name>`, never in the payload",
+}
+_V2_SLOTS = ("summary", "context", "what_was_done", "decisions", "next", "gotchas")
+
+
+def _parse_v2(text: str) -> HandoffPayload:
+    frontmatter, body = _split_frontmatter(text)
+    fields = _parse_frontmatter_v2(frontmatter)
+    blocks, bases = _parse_sections(body)
+    entry = None
+    if "log-entry" in blocks:
+        entry = _entry_slots(blocks.pop("log-entry"))
+    return HandoffPayload(
+        session_title=fields.get("session_title", ""),
+        current_layer="",
+        blocks=blocks,
+        log_entry=None,
+        checkoffs=_parse_checkoffs(fields.get("checkoffs", "")),
+        raw=text,
+        bases=bases,
+        schema=2,
+        entry=entry,
+        phase=fields.get("phase") or None,
+    )
+
+
+def _parse_frontmatter_v2(text: str) -> Dict[str, str]:
+    fields: Dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        key, sep, value = line.partition(":")
+        key = key.strip()
+        if not sep:
+            raise PayloadError(f"frontmatter line {line.strip()!r} is not `key: value`")
+        if key in _V2_MOVED:
+            raise PayloadError(f"frontmatter key '{key}': {_V2_MOVED[key]}")
+        if key not in _V2_FRONTMATTER:
+            raise PayloadError(
+                f"unknown frontmatter key '{key}'. Register schema 2 reads: "
+                f"{', '.join(_V2_FRONTMATTER)}")
+        fields[key] = value.strip()
+    return fields
+
+
+def _entry_slots(content: str) -> EntrySlots:
+    slots = _split_slots(content, _V2_SLOTS)
+    return EntrySlots(
+        summary="\n".join(_trim_blank_lines(slots["summary"])).strip(),
+        context="\n".join(_trim_blank_lines(slots["context"])).strip(),
+        what_was_done=_bullets(slots["what_was_done"]),
+        decisions=_bullets(slots["decisions"]),
+        next=_bullets(slots["next"]),
+        gotchas=_bullets(slots["gotchas"]),
+    )
+
+
+# The three helpers below repeat what schema 1's `_parse_log_entry_slots` does inline. Duplicated,
+# not shared: that function is v11's parser, live in five repos, and it goes when schema 1 does.
+
+_TITLE_CASE_HEADERS = ("### Summary", "### Context", "### What Was Done", "### Decisions Made",
+                       "### Next", "### Gotchas")
+
+
+def _split_slots(content: str, allowed: Tuple[str, ...]) -> Dict[str, List[str]]:
+    """The lines under each `### <slot>` header of a log-entry body. Refuses a slot not in
+    ``allowed``, and both old forms: a heading the author wrote, and Title-Case section headers —
+    `### What Was Done` has spaces, so it would otherwise be read as the previous slot's content."""
+    lines = content.splitlines()
+    wanted = " / ".join(f"### {name}" for name in allowed)
+    if any(_OLD_FORM_HEADING.match(line.strip()) for line in lines):
+        raise PayloadError(
+            "log-entry contains a '## <date> - Session N:' heading — the pipeline renders the "
+            f"heading itself. Give only the slots ({wanted}).")
+    title_case = [line.strip() for line in lines if line.strip() in _TITLE_CASE_HEADERS]
+    if title_case:
+        raise PayloadError(
+            f"log-entry uses Title-Case section headers ({', '.join(title_case)}) — the pipeline "
+            f"renders all section headings. Use the slot keys: {wanted}.")
+    slots: Dict[str, List[str]] = {name: [] for name in allowed}
+    current: Optional[str] = None
+    for line in lines:
+        slot = _slot_header(line)
+        if slot is None:
+            if current is not None:
+                slots[current].append(line)
+        elif slot not in allowed:
+            raise PayloadError(f"unknown log-entry slot: '{slot}'. Valid slots: {', '.join(allowed)}.")
+        else:
+            current = slot
+    return slots
+
+
+def _trim_blank_lines(lines: List[str]) -> List[str]:
+    """``lines`` without the blank ones at either end."""
+    start, end = 0, len(lines)
+    while start < end and not lines[start].strip():
+        start += 1
+    while end > start and not lines[end - 1].strip():
+        end -= 1
+    return lines[start:end]
+
+
+def _bullets(lines: List[str]) -> List[str]:
+    """The `- ` items of a slot; a line that is not one continues the item above it."""
+    items: List[str] = []
+    for line in _trim_blank_lines(lines):
+        text = line.strip()
+        if text.startswith("- "):
+            items.append(text[2:])
+        elif text and items:
+            items[-1] += " " + text
+        elif text:
+            items.append(text)
+    return items
+
+
+def _validate_v2(payload: HandoffPayload, register, *, amend: bool, arc: Optional[str]) -> List[str]:
+    if amend:
+        return ["amend is not available under register schema 2 yet — what an amend adds to is "
+                "decided at session-arcs build step 1.7; hand off without --amend"]
+    errors = _role_errors(payload, register)
+    if arc is None:
+        errors.extend(
+            f"role '{role}' is arc-scoped — one file per tracking arc — and this handoff names no "
+            f"arc: pass `--arc <name>` to st-handoff, or drop the block"
+            for role in payload.blocks if register.get(role, {}).get("scope") == "arc")
+    if not payload.session_title.strip():
+        errors.append("session_title is required because it titles this session's entry")
+    errors.extend(_entry_errors(payload.entry, arc))
+    if payload.phase is not None and arc is None:
+        errors.append("phase: updates an arc's arc.yaml, and this handoff names no arc — pass "
+                      "`--arc <name>` to st-handoff, or drop the line")
+    if "log-entry" in payload.bases:
+        errors.append("role 'log-entry' carries a base, but the entry is a new file — there is no "
+                      "region for a base to vouch for; remove it from the role header")
+    errors.extend(_checkoff_errors(payload))
+    errors.extend(_base_errors(payload, register))
+    return errors
+
+
+def _entry_errors(entry: Optional[EntrySlots], arc: Optional[str]) -> List[str]:
+    if entry is None:
+        return ["a `## role: log-entry` section is required: under register schema 2 every handoff "
+                "writes a session entry"]
+    errors = []
+    if not entry.summary:
+        errors.append("log-entry requires a non-empty 'summary' slot — one paragraph; the "
+                      "recent-sessions view is built from it")
+    if not entry.what_was_done:
+        errors.append("log-entry requires a non-empty 'what_was_done' slot")
+    if arc is not None and entry.next:
+        errors.append(
+            f"log-entry has a 'next' slot, but arc '{arc}' keeps its Next in its context file "
+            f"(one place, not two) — move it to the arc's Next region and drop the slot")
+    if arc is None and not entry.next:
+        errors.append("log-entry requires a non-empty 'next' slot: outside an arc the entry is "
+                      "the only place a Next lives")
     return errors
 
 

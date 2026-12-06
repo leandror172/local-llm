@@ -72,8 +72,10 @@ Around it:
   register loader; validates `registry.yaml`'s `version:` against `SUPPORTED_REGISTER_SCHEMAS` and
   refuses a schema the caller does not run. `register/schema.py` (step 1.2) — what a register of each
   schema IS: `Register` (the roles dict + `.version`), `validate_v2`, `instantiate(register, arc)`.
-- `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<status>/`
-  holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit).
+- `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<suffix>-<status>/`
+  holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit). The name minus
+  its status is the run's HANDLE; `<suffix>` is six random hex digits (step 1.6), and a run with no
+  session number yet (register schema 2 mints it at promote) is `handoff-<ts>-<suffix>-<status>`.
 - `handoff/cli.py` — the CLI, entry point `st-handoff`. `run-handoff.sh` — the thin shim.
 - `handoff/rotation.py` — session-log rotation, called in-process by `mechanics.rotate`
   (session-arcs step 0.2); `handoff/harvest.py` — `st-harvest` (step 0.3): boundary walks ALL
@@ -102,7 +104,10 @@ Around it:
   `st-handoff` calls them from step 1.6, for schema-2 handoffs only.
 - `handoff/runlog.py` `create_run_dir` REFUSES an existing directory (step 1.5): the name is the
   run's handle, and two stages in one second used to share it — the second overwrote the first's
-  `input.md`, which the first then committed.
+  `input.md`, which the first then committed. Since step 1.6 the random suffix makes that refusal a
+  backstop (two stages in one second each get a run), reachable in tests by pinning the suffix.
+  A run is only ever RENAMED to its next status (`_retitle`), and refused when that name is taken:
+  `shutil.move` moved it INSIDE the existing directory, where `--id` could not find it.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.

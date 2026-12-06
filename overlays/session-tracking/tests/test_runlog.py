@@ -8,6 +8,7 @@
 # Flat imports — run from inside the handoff dir or pass absolute file paths.
 
 import datetime
+import re
 
 import pytest
 
@@ -22,22 +23,92 @@ from sessiontracking.handoff.runlog import (
     find_pending_run,
     promote_run_dir,
     mark_run_failed,
+    mark_run_aborted,
     count_runs_by_status,
+    RunCollisionError,
     RunNotFoundError,
 )
 
 FIXED = datetime.datetime(2026, 6, 5, 14, 30, 0)
 CLOCK = lambda: FIXED
+SUFFIX = lambda: "a1b2c3"
 
 
 # ---- create_run_dir ---------------------------------------------------------
 
 def test_create_run_dir_path_shape(tmp_path):
-    """Run dir lives under .claude/local/handoff-runs/ named session-<N>-<ts>-<status> and exists."""
-    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
+    """Run dir lives under .claude/local/handoff-runs/ named session-<N>-<ts>-<suffix>-<status>."""
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK, suffix=SUFFIX)
     assert d.parent == tmp_path / ".claude" / "local" / "handoff-runs"
-    assert d.name == "session-85-20260605-143000-pending"
+    assert d.name == "session-85-20260605-143000-a1b2c3-pending"
     assert d.is_dir()
+
+
+# ---- a run's name is its own (session-arcs step 1.6, AB-D19 (7)) --------------------------------
+
+def test_the_default_suffix_is_six_hex_digits(tmp_path):
+    d = create_run_dir(Roots.in_repo_default(tmp_path), 85, status="pending", clock=CLOCK)
+    assert re.fullmatch(r"session-85-20260605-143000-[0-9a-f]{6}-pending", d.name)
+
+
+def test_two_runs_in_the_same_second_get_directories_of_their_own(tmp_path):
+    """Step 1.5 REFUSED the second; now the name is unique by construction."""
+    roots = Roots.in_repo_default(tmp_path)
+    first = create_run_dir(roots, 85, status="pending", clock=CLOCK)
+    second = create_run_dir(roots, 85, status="pending", clock=CLOCK)
+    assert first != second
+    assert first.is_dir() and second.is_dir()
+
+
+def test_the_same_second_and_the_same_suffix_are_still_refused(tmp_path):
+    """The backstop under the random suffix: a name is never handed out twice."""
+    roots = Roots.in_repo_default(tmp_path)
+    first = create_run_dir(roots, 85, status="pending", clock=CLOCK, suffix=SUFFIX)
+    write_input(first, "the first session's payload")
+    with pytest.raises(RunCollisionError, match="stage again"):
+        create_run_dir(roots, 85, status="pending", clock=CLOCK, suffix=SUFFIX)
+    assert (first / "input.md").read_text() == "the first session's payload"
+
+
+def test_a_run_with_no_session_number_is_named_without_one(tmp_path):
+    """Register schema 2 mints the number at promote, so a staged run cannot carry one."""
+    d = create_run_dir(Roots.in_repo_default(tmp_path), None, status="pending", clock=CLOCK, suffix=SUFFIX)
+    assert d.name == "handoff-20260605-143000-a1b2c3-pending"
+
+
+RETITLE = [(promote_run_dir, "success"), (mark_run_failed, "failed"), (mark_run_aborted, "aborted")]
+RETITLE_IDS = [status for _, status in RETITLE]
+
+
+@pytest.mark.parametrize("retitle, status", RETITLE, ids=RETITLE_IDS)
+def test_a_run_is_never_moved_into_a_directory_that_already_exists(tmp_path, retitle, status):
+    """`shutil.move` NESTED the run inside an existing destination — measured at step 1.5: two
+    failed stages in one second left `...-failed/...-pending`."""
+    handle = "session-85-20260605-143000"
+    pending, taken = tmp_path / f"{handle}-pending", tmp_path / f"{handle}-{status}"
+    pending.mkdir()
+    (pending / "input.md").write_text("this run's")
+    taken.mkdir()
+    (taken / "input.md").write_text("an earlier run's")
+
+    with pytest.raises(RunCollisionError, match=re.escape(taken.name)):
+        retitle(pending)
+
+    assert (pending / "input.md").read_text() == "this run's"           # still findable by --id
+    assert sorted(p.name for p in taken.iterdir()) == ["input.md"]      # nothing nested
+    assert (taken / "input.md").read_text() == "an earlier run's"
+
+
+@pytest.mark.parametrize("retitle, status", RETITLE, ids=RETITLE_IDS)
+def test_a_run_is_renamed_when_the_name_is_free(tmp_path, retitle, status):
+    """The control for the refusal above."""
+    pending = tmp_path / "session-85-20260605-143000-pending"
+    pending.mkdir()
+    (pending / "input.md").write_text("this run's")
+    moved = retitle(pending)
+    assert moved == tmp_path / f"session-85-20260605-143000-{status}"
+    assert (moved / "input.md").read_text() == "this run's"
+    assert not pending.exists()
 
 
 def test_create_run_dir_uses_injected_clock(tmp_path):

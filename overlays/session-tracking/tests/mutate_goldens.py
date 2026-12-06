@@ -112,6 +112,14 @@ BASE_FORMAT = _ids("test_a_base_that_is_not_16_lowercase_hex_is_a_validation_err
                    "uppercase", "15-digits", "17-digits", "not-hex", "prefixed")
 BASE_ON_NON_REPLACE = _ids("test_a_base_on_a_block_that_does_not_replace_is_a_validation_error", "append", "log-entry")
 REAL_GIT_GUARDS = "test_the_guards_trip_on_a_real_detached_worktree_and_a_real_other_branch"
+ENTRY = "src/sessiontracking/entry.py"
+ENTRY_REFUSED = "test_an_entry_this_package_will_not_read_is_refused_and_says_which_file"
+SLUG_SAFE = "test_a_slug_is_safe_in_a_file_name_on_every_platform_and_never_too_long"
+# ---- a run's name is its own (step 1.6, slice A): tests/test_runlog.py, tests/test_handoff_guards.py ----
+RUN_NAME_LINE = '    handle = f"{prefix}-{timestamp}-{suffix()}"\n'
+RUN_NAME_WITHOUT_SUFFIX = '    handle = f"{prefix}-{timestamp}"\n'
+RUN_NEVER_NESTED = _ids("test_a_run_is_never_moved_into_a_directory_that_already_exists",
+                        "success", "failed", "aborted")
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -613,9 +621,10 @@ MUTATIONS = [
     ("G2 a stale base is blamed on the tool", ORCHESTRATOR,
      'def __init__(self, message, *, kind="payload"):', 'def __init__(self, message, *, kind="internal"):',
      {STALE_REFUSED, STALE_AT_PROMOTE, STALE_IN_MEMORY}, "test_handoff_guards.py"),
+    # Since step 1.6 `validate` reads the register's schema before anything else, so the
+    # needs-the-register-itself test no longer depends on this line.
     ("G3 schema 2 demands no base", PAYLOAD, "    if register.version == 2:\n", "    if False:\n",
-     {"test_schema_2_demands_a_base_for_every_block_that_replaces",
-      "test_validate_needs_the_register_itself_to_know_the_schema"}, "test_handoff_guards.py"),
+     {"test_schema_2_demands_a_base_for_every_block_that_replaces"}, "test_handoff_guards.py"),
     ("G4 any string is accepted as a base", PAYLOAD,
      "        elif not _BASE.fullmatch(base):\n", "        elif False:\n",
      BASE_FORMAT, "test_handoff_guards.py"),
@@ -626,9 +635,12 @@ MUTATIONS = [
      "    if _ROLE_HEADER_START.match(line):\n", "    if False:\n",
      _ids("test_a_role_header_with_anything_else_after_the_name_is_refused", "no-space", "no-value",
           "empty-value", "capitalised", "bare-hash", "trailing-word", "equals"), "test_handoff_guards.py"),
-    ("G7 the parsed bases never reach the payload", PAYLOAD, "        bases=bases,\n", "",
-     {"test_a_role_header_may_carry_a_base", STALE_REFUSED, STALE_RETRY, STALE_AT_PROMOTE, STALE_IN_MEMORY,
-      "test_schema_2_is_satisfied_by_a_base_and_asks_none_of_an_append"} | BASE_FORMAT | BASE_ON_NON_REPLACE,
+    # Anchored on schema 1's constructor since step 1.6 (schema 2's is Y11); the schema-2
+    # satisfied-by-a-base test left this row with it.
+    ("G7 the parsed bases never reach the payload (schema 1)", PAYLOAD,
+     "        bases=bases,\n    )\n", "    )\n",
+     {"test_a_role_header_may_carry_a_base", STALE_REFUSED, STALE_RETRY, STALE_AT_PROMOTE, STALE_IN_MEMORY}
+     | BASE_FORMAT | BASE_ON_NON_REPLACE,
      "test_handoff_guards.py"),
     ("G8 the current branch is read with rev-parse --abbrev-ref (detached answers 'HEAD')", GITIO,
      '["git", "symbolic-ref", "--quiet", "--short", "HEAD"]', '["git", "rev-parse", "--abbrev-ref", "HEAD"]',
@@ -649,7 +661,123 @@ MUTATIONS = [
      "test_handoff_guards.py"),
     ("G12 a second stage reuses the first's run directory (v11)", RUNLOG,
      "        run_dir.mkdir()\n", "        run_dir.mkdir(exist_ok=True)\n",
-     {"test_two_sessions_staging_in_the_same_second_do_not_share_a_run"}, "test_handoff_guards.py"),
+     {"test_one_name_handed_out_twice_still_refuses_the_second_stage"}, "test_handoff_guards.py"),
+    # ---- a run's name is its own (step 1.6, slice A; AB-D19 (7)) ----
+    # N1/N2 are step 1.5's name: unique only to the second.
+    ("N1 a run's name has no random suffix (1.5's name)", RUNLOG, RUN_NAME_LINE, RUN_NAME_WITHOUT_SUFFIX,
+     {"test_create_run_dir_path_shape", "test_the_default_suffix_is_six_hex_digits",
+      "test_two_runs_in_the_same_second_get_directories_of_their_own",
+      "test_a_run_with_no_session_number_is_named_without_one"}, "test_runlog.py"),
+    ("N2 a run's name has no random suffix — seen from two sessions", RUNLOG,
+     RUN_NAME_LINE, RUN_NAME_WITHOUT_SUFFIX,
+     {"test_two_sessions_staging_in_the_same_second_each_get_a_run_of_their_own",
+      "test_two_failed_stages_in_one_second_leave_two_run_directories"}, "test_handoff_guards.py"),
+    # N3 is v11's rename: shutil.move, which moves INTO an existing directory.
+    ("N3 a run is moved into a directory that already exists (v11's shutil.move)", RUNLOG,
+     "    if new_path.exists():\n        raise RunCollisionError(\n"
+     '            f"{new_path.name} already exists — {run_dir.name} was left where it is")\n'
+     "    run_dir.rename(new_path)\n",
+     "    import shutil\n    shutil.move(str(run_dir), str(new_path))\n",
+     RUN_NEVER_NESTED, "test_runlog.py"),
+    # ---- the payload under register schema 2 (step 1.6, slice C; AB-D19 (3)) ----
+    # Y1 is schema 1's rule: a frontmatter key nothing reads is skipped.
+    ("Y1 schema 2 skips a frontmatter key it does not consume (schema 1's rule)", PAYLOAD,
+     "        if key not in _V2_FRONTMATTER:\n", "        if False:\n",
+     _ids("test_a_frontmatter_line_schema_2_does_not_consume_is_refused", "typo"), "test_payload_v2.py"),
+    ("Y2 the summary is not required", PAYLOAD, "    if not entry.summary:\n", "    if False:\n",
+     _ids("test_a_required_slot_that_is_missing_is_named", "no-summary", "blank-summary"), "test_payload_v2.py"),
+    ("Y3 an arc's entry may carry a next", PAYLOAD,
+     "    if arc is not None and entry.next:\n", "    if False:\n",
+     {"test_an_arcs_entry_may_not_carry_a_next"}, "test_payload_v2.py"),
+    ("Y4 a no-arc entry needs no next", PAYLOAD,
+     "    if arc is None and not entry.next:\n", "    if False:\n",
+     {"test_a_no_arc_entry_must_carry_its_next"}, "test_payload_v2.py"),
+    ("Y5 an arc-scoped role is accepted with no arc", PAYLOAD,
+     'for role in payload.blocks if register.get(role, {}).get("scope") == "arc")',
+     "for role in payload.blocks if False)",
+     {"test_an_arc_scoped_role_needs_an_arc"}, "test_payload_v2.py"),
+    ("Y6 a phase is accepted outside an arc", PAYLOAD,
+     "    if payload.phase is not None and arc is None:\n", "    if False:\n",
+     {"test_a_phase_updates_an_arc_and_is_refused_outside_one"}, "test_payload_v2.py"),
+    ("Y7 an amend runs under schema 2", PAYLOAD,
+     '    if amend:\n        return ["amend is not available', '    if False:\n        return ["amend is not available',
+     {"test_amend_is_not_available_under_schema_2_yet"}, "test_payload_v2.py"),
+    ("Y8 a payload is validated whatever schema it was parsed for", PAYLOAD,
+     "    if payload.schema != register.version:\n", "    if False:\n",
+     {"test_validation_follows_the_registers_schema_not_the_payloads"}, "test_payload_v2.py"),
+    ("Y9 a base on the entry is ignored", PAYLOAD,
+     '    if "log-entry" in payload.bases:\n', "    if False:\n",
+     {"test_a_base_on_the_entry_is_refused"}, "test_payload_v2.py"),
+    ("Y10 a schema-2 handoff may carry no entry", PAYLOAD,
+     "    if entry is None:\n        return [", "    if False:\n        return [",
+     {"test_every_schema_2_handoff_writes_an_entry"}, "test_payload_v2.py"),
+    ("Y11 the parsed bases never reach the payload (schema 2)", PAYLOAD,
+     "        bases=bases,\n        schema=2,\n", "        schema=2,\n",
+     {"test_a_schema_2_payload_is_parsed_into_its_title_phase_slots_and_blocks",
+      "test_an_arc_scoped_role_needs_an_arc", "test_a_shared_role_is_fine_with_or_without_an_arc",
+      "test_a_base_on_the_entry_is_refused",
+      # Missed by the first prediction: its payload carries a based block to be otherwise valid.
+      "test_every_schema_2_handoff_writes_an_entry"}, "test_payload_v2.py"),
+    # ---- session entries (step 1.6, slice B; AB-D15, AB-D19 (6), AB-D20) ----
+    # E1 is v11's archive slug: cut AFTER the strip, so a dash that lands on the cut survives.
+    ("E1 the slug keeps a dash that lands on the cut (v11's archive name)", ENTRY,
+     "    return dashed[:SLUG_MAX].rstrip(\"-\")\n", "    return dashed[:SLUG_MAX]\n",
+     # "2" missed by the first prediction: sixty five-character words put a dash on the cut too.
+     _ids(SLUG_SAFE, "2", "3") | {"test_the_cut_is_at_slug_max_exactly_and_leaves_no_dash"}, "test_entry.py"),
+    ("E2 the slug is never cut", ENTRY,
+     "    return dashed[:SLUG_MAX].rstrip(\"-\")\n", "    return dashed\n",
+     # "3" missed by the first prediction: uncut, that title is 44 characters.
+     _ids(SLUG_SAFE, "1", "2", "3") | {"test_the_cut_is_at_slug_max_exactly_and_leaves_no_dash"}, "test_entry.py"),
+    ("E3 accents are separators, not folded (v11)", ENTRY,
+     "    unaccented = \"\".join(char for char in decomposed if not unicodedata.combining(char))\n",
+     "    unaccented = title.lower()\n",
+     _ids("test_letters_outside_ascii_are_unaccented_or_become_a_separator",
+          "accents", "dotted-i", "compatibility"), "test_entry.py"),
+    # E4 is the miss that mints a number twice: a hand-renamed entry not counted.
+    ("E4 only a well-formed entry name has a number", ENTRY,
+     '_LEADING_NUMBER = re.compile(r"([0-9]+)(?=[-.]|$)")', '_LEADING_NUMBER = re.compile(r"([0-9]+)(?=-[a-z0-9-]+\\.md$|\\.md$)")',
+     _ids("test_a_name_that_merely_starts_like_an_entrys_still_counts",
+          "003-Fix.MD", "003-fix.md.st-tmp", "003-fix.txt", "003.bak")
+     | _ids("test_the_number_is_read_back_from_a_file_name_or_a_stem", "003-fix-the-parser-3", "144-144")
+     | {"test_a_hand_renamed_entry_still_holds_its_number"}, "test_entry.py"),
+    ("E5 entry numbers are compared as text", ENTRY,
+     "    return max((number_of(path.name) or 0 for path in sessions.iterdir() if path.is_file()), default=0)\n",
+     "    return number_of(max((p.name for p in sessions.iterdir() if p.is_file() and number_of(p.name)), default=\"\")) or 0\n",
+     {"test_the_highest_number_is_compared_as_a_number"}, "test_entry.py"),
+    ("E6 a directory counts as an entry", ENTRY,
+     "for path in sessions.iterdir() if path.is_file()), default=0)", "for path in sessions.iterdir()), default=0)",
+     {"test_the_highest_number_is_compared_as_a_number"}, "test_entry.py"),
+    # E7 is what LATEST exists to stop: minting from the text of an unresolved merge.
+    ("E7 LATEST is read by its first number, whatever else it holds", ENTRY,
+     "    match = _LATEST_LINE.fullmatch(line)\n", "    match = re.search(r\"([0-9]+)\", line)\n",
+     _ids("test_a_latest_that_is_not_one_entry_stem_is_refused_and_named", "two-lines", "words", "unresolved-merge"),
+     "test_entry.py"),
+    ("E8 a timestamp with no offset is accepted", ENTRY,
+     "        if self.written.utcoffset() is None:\n", "        if False:\n",
+     _ids(ENTRY_REFUSED, "written-no-offset", "written-quoted-no-offset") | {"test_an_entry_that_exists_is_valid"},
+     "test_entry.py"),
+    ("E9 an unknown frontmatter field is ignored", ENTRY,
+     "    if unknown:\n", "    if False:\n",
+     _ids(ENTRY_REFUSED, "unknown-field", "unknown-key-yaml-retypes"), "test_entry.py"),
+    ("E10 a handle is any text", ENTRY,
+     "        if not (ARC_HANDLE.fullmatch(self.handle) or NO_ARC_HANDLE.fullmatch(self.handle)):\n", "        if False:\n",
+     _ids(ENTRY_REFUSED, "handle-a-comment-ate", "handle-lowercase-key", "handle-number-zero",
+          "handle-padded-number", "handle-bare-s") | {"test_an_entry_that_exists_is_valid"}, "test_entry.py"),
+    ("E11 an indented --- closes the frontmatter (the payload parser's rule)", ENTRY,
+     "        if lines[index].rstrip() == _FENCE:\n", "        if lines[index].strip() == _FENCE:\n",
+     _ids(ENTRY_REFUSED, "indented-fence-does-not-close")
+     | _ids("test_what_is_written_reads_back_equal", "dashes-in-summary")
+     | {"test_a_hand_written_entry_is_read"}, "test_entry.py"),
+    ("E12 a several-line summary is written quoted, not as a block", ENTRY,
+     'style="|" if "\\n" in value else None)', "style=None)",
+     {"test_a_summary_of_several_lines_is_written_as_a_block_a_person_can_edit"}, "test_entry.py"),
+    ("E13 the timestamp is written in PyYAML's spelling", ENTRY,
+     "_Dumper.add_representer(datetime, _represent_timestamp)\n", "",
+     {"test_the_file_is_frontmatter_then_a_blank_line_then_the_body"}, "test_entry.py"),
+    ("N4 a run with no session number is named as if it had one", RUNLOG,
+     '    prefix = "handoff" if session_number is None else f"session-{session_number}"\n',
+     '    prefix = f"session-{session_number}"\n',
+     {"test_a_run_with_no_session_number_is_named_without_one"}, "test_runlog.py"),
 ]
 
 

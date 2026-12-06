@@ -2,14 +2,20 @@
 #
 # Per-run logging module for a deterministic session-handoff pipeline.
 # Pure stdlib implementation using pathlib, dataclasses, and datetime.
+#
+# A run directory's name minus its status is the run's HANDLE — what `--id` finds the staged payload
+# by. It is unique by construction (session-arcs step 1.6, AB-D19 (7)): a random suffix, behind an
+# exclusive mkdir. And a run is only ever RENAMED to its next status, never moved into a directory
+# that already exists.
 
-import shutil
+import datetime
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable, Optional
 
 from sessiontracking import fileio
 from sessiontracking.roots import Roots
-import datetime
 
 
 @dataclass(frozen=True)
@@ -33,7 +39,7 @@ class RunReport:
 
 
 class RunCollisionError(Exception):
-    """Two stages would share one run directory — and so one handle and one input.md."""
+    """Two runs would share one directory — and so one handle and one input.md."""
 
 
 class RunNotFoundError(Exception):
@@ -41,10 +47,28 @@ class RunNotFoundError(Exception):
     pass
 
 
-def create_run_dir(roots: Roots, session_number: int, *, status: str, clock: callable = datetime.datetime.now) -> Path:
-    """Create a per-run directory under the tracking root's handoff-runs/, named session-<N>-<ts>-<status>."""
+def _random_suffix() -> str:
+    return secrets.token_hex(3)
+
+
+def create_run_dir(
+    roots: Roots,
+    session_number: Optional[int],
+    *,
+    status: str,
+    clock: Callable[[], datetime.datetime] = datetime.datetime.now,
+    suffix: Callable[[], str] = _random_suffix,
+) -> Path:
+    """Create a per-run directory under the tracking root's handoff-runs/.
+
+    Named ``session-<N>-<ts>-<suffix>-<status>`` — or ``handoff-<ts>-<suffix>-<status>`` when
+    ``session_number`` is ``None``: register schema 2 mints the number at promote, so a staged run
+    cannot carry one. ``suffix`` is random, so two stages in one second get a directory each.
+    """
     timestamp = clock().strftime("%Y%m%d-%H%M%S")
-    run_dir = roots.handoff_runs / f"session-{session_number}-{timestamp}-{status}"
+    prefix = "handoff" if session_number is None else f"session-{session_number}"
+    handle = f"{prefix}-{timestamp}-{suffix()}"
+    run_dir = roots.handoff_runs / f"{handle}-{status}"
     roots.handoff_runs.mkdir(parents=True, exist_ok=True)
     try:
         # exist_ok=False: the name is the run's handle. Reusing an existing directory let a second
@@ -52,8 +76,8 @@ def create_run_dir(roots: Roots, session_number: int, *, status: str, clock: cal
         run_dir.mkdir()
     except FileExistsError:
         raise RunCollisionError(
-            f"another handoff was staged for session {session_number} in this same second "
-            f"({run_dir.name}) — nothing of it was touched; stage again") from None
+            f"a handoff run named {handle} already exists — nothing of it was touched; "
+            f"stage again") from None
     return run_dir
 
 
@@ -71,31 +95,35 @@ def find_pending_run(roots: Roots, handle: str) -> Path:
     return matches[0]
 
 
-def promote_run_dir(run_dir: Path) -> Path:
-    """Rename <handle>-pending/ to <handle>-success/ using shutil.move. Returns new path."""
+def _retitle(run_dir: Path, status: str) -> Path:
+    """Rename <handle>-pending/ to <handle>-<status>/ and return the new path.
+
+    Refuses when that name is taken. ``shutil.move`` did not: it moved the run INSIDE the existing
+    directory (``...-failed/...-pending``), where neither ``--id`` nor a reader finds it.
+    """
     if not run_dir.name.endswith("-pending"):
         raise ValueError(f"not a pending run dir: {run_dir}")
-    new_path = run_dir.parent / (run_dir.name[:-len("-pending")] + "-success")
-    shutil.move(str(run_dir), str(new_path))
+    new_path = run_dir.parent / (run_dir.name[:-len("-pending")] + f"-{status}")
+    if new_path.exists():
+        raise RunCollisionError(
+            f"{new_path.name} already exists — {run_dir.name} was left where it is")
+    run_dir.rename(new_path)
     return new_path
+
+
+def promote_run_dir(run_dir: Path) -> Path:
+    """Rename <handle>-pending/ to <handle>-success/. Returns new path."""
+    return _retitle(run_dir, "success")
 
 
 def mark_run_failed(run_dir: Path) -> Path:
-    """Rename <handle>-pending/ to <handle>-failed/ using shutil.move. Returns new path."""
-    if not run_dir.name.endswith("-pending"):
-        raise ValueError(f"not a pending run dir: {run_dir}")
-    new_path = run_dir.parent / (run_dir.name[:-len("-pending")] + "-failed")
-    shutil.move(str(run_dir), str(new_path))
-    return new_path
+    """Rename <handle>-pending/ to <handle>-failed/. Returns new path."""
+    return _retitle(run_dir, "failed")
 
 
 def mark_run_aborted(run_dir: Path) -> Path:
-    """Rename <handle>-pending/ to <handle>-aborted/ using shutil.move. Returns new path."""
-    if not run_dir.name.endswith("-pending"):
-        raise ValueError(f"not a pending run dir: {run_dir}")
-    new_path = run_dir.parent / (run_dir.name[:-len("-pending")] + "-aborted")
-    shutil.move(str(run_dir), str(new_path))
-    return new_path
+    """Rename <handle>-pending/ to <handle>-aborted/. Returns new path."""
+    return _retitle(run_dir, "aborted")
 
 
 def count_runs_by_status(roots: Roots) -> dict:
