@@ -228,17 +228,25 @@ def test_the_file_is_frontmatter_then_a_blank_line_then_the_body():
         "handle: P3#3\n"
         "title: Criterion 3 measured\n"
         "written: 2026-12-06T14:03:22-03:00\n"
-        "summary: One paragraph.\n"
+        "summary: |-\n"
+        "  One paragraph.\n"
         "---\n"
         "\n"
         "### What Was Done\n\n- measured it\n"
     )
 
 
-def test_a_summary_of_several_lines_is_written_as_a_block_a_person_can_edit():
-    """A later session corrects a summary in place (ARC-D6 item 1): no quoting to get right."""
+def test_the_summary_is_always_a_block_a_person_can_edit():
+    """A later session corrects a summary in place (ARC-D6 item 1): no quoting to get right. As a
+    plain value the one-line case below would be written in quotes."""
+    one_line = dump_entry(_entry(summary="Fixed: the parser # and the rest"))
+    assert "summary: |-\n  Fixed: the parser # and the rest\n---\n" in one_line
     text = dump_entry(_entry(summary="First line: with a colon.\n# not a comment\n---\nlast"))
     assert ("summary: |-\n  First line: with a colon.\n  # not a comment\n  ---\n  last\n---\n") in text
+
+
+def test_only_the_summary_is_a_block():
+    assert "title: 'T: colon # hash'\n" in dump_entry(_entry(title="T: colon # hash"))
 
 
 ROUND_TRIPS = {

@@ -13,6 +13,7 @@ Self-contained on purpose — the mutation tool copies one test file plus confte
 """
 
 import hashlib
+import io
 import json
 import subprocess
 from datetime import date, datetime, timedelta, timezone
@@ -23,7 +24,7 @@ import pytest
 from sessiontracking.arc import ArcMeta, dump_arc, load_arc
 from sessiontracking.entry import parse_entry
 from sessiontracking.handoff import cli as handoff_cli
-from sessiontracking.handoff import rotation, schema2
+from sessiontracking.handoff import harvest, rotation, schema2
 from sessiontracking.resume import cli as resume_cli
 
 REGISTRY = """\
@@ -213,6 +214,22 @@ def test_an_arcs_number_comes_from_its_highest_entry_not_from_how_many_there_are
     (repo.sessions(ARC) / "007-Renamed By Hand.md").write_text("an older entry\n")
     repo.commit_all("an entry from before")
     assert repo.hand_off(arc=ARC)["entry"] == "P3#8"
+
+
+def test_the_boundary_a_handoff_records_is_the_one_harvest_reads(tmp_path, capsys):
+    """The seam between the two commands: after a real handoff, the next harvest credits the work
+    done since — and neither that handoff's commit nor what came before it."""
+    repo = Repo(tmp_path, capsys)
+    (repo.root / "code.txt").write_text("1\n")
+    repo.commit_all("work the first handoff credits")
+    repo.hand_off("First", arc=ARC)
+    (repo.root / "code.txt").write_text("2\n")
+    repo.commit_all("work since the first handoff")
+
+    out, err = io.StringIO(), io.StringIO()   # main binds its default streams at import
+    assert harvest.main(["--repo-root", str(repo.root), "--arc", ARC], out=out, err=err) == 0
+
+    assert (out.getvalue(), err.getvalue()) == ("work since the first handoff\n", "")
 
 
 # ---- a handoff outside any arc --------------------------------------------------------------------

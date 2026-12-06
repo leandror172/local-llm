@@ -151,8 +151,8 @@ def _refuse_a_forgotten_arc(base: Path, register: Register, branch: str) -> None
                 f"'{branch}'. Fix the file; a handoff outside any arc waits for it.") from exc
         if meta.status == "open" and meta.branch == branch:
             raise ArcRefusal(
-                f"branch '{branch}' is the open arc '{folder.name}''s — a handoff without --arc "
-                f"would write a no-arc session and leave a gap in the arc's entries. Pass "
+                f"branch '{branch}' is bound to the open arc '{folder.name}' — a handoff without "
+                f"--arc would write a no-arc session and leave a gap in the arc's entries. Pass "
                 f"`--arc {folder.name}`; work that is not the arc's is handed off from another branch.")
 
 

@@ -12,8 +12,9 @@ outside one (AB-D15). An arc has one writer, so a file per entry never conflicts
 - ``written`` — when the handoff ran, WITH its UTC offset: the cross-arc view sorts by it (ARC-D5),
   and a date alone would leave same-day entries of different arcs unordered (AB-D20);
 - ``summary`` — one paragraph, authored once at handoff. A later session may correct it in place,
-  with a dated note (ARC-D6 item 1) — so a summary of several lines is written as a block, which a
-  person edits without getting any quoting right.
+  with a dated note (ARC-D6 item 1) — so it is ALWAYS written as a block, which a person edits
+  without getting any quoting right: as a plain value, a summary holding ``: `` or `` #`` would be
+  quoted, and the correction would have to be too.
 
 **Numbers.** An arc's next number is its highest entry file's plus one (AB-D20) — one source, and
 nothing stored that the folder tells. Outside an arc it comes from ``sessions/LATEST``, which holds
@@ -221,10 +222,14 @@ class _Dumper(yaml.SafeDumper):
     """``safe_dump``'s quoting, with two spellings chosen for a file people read and correct."""
 
 
-def _represent_text(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
-    # Several lines -> a literal block. Where YAML cannot write one (a line ending in a space, a
-    # tab) the emitter falls back to a quoted scalar by itself — measured; it still reads back equal.
-    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|" if "\n" in value else None)
+class _Block(str):
+    """Text to write as a literal block, whatever it holds."""
+
+
+def _represent_block(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    # Where YAML cannot write a block (a line ending in a space, a tab) the emitter falls back to a
+    # quoted scalar by itself — measured; it still reads back equal.
+    return dumper.represent_scalar("tag:yaml.org,2002:str", str(value), style="|")
 
 
 def _represent_timestamp(dumper: yaml.SafeDumper, value: datetime) -> yaml.ScalarNode:
@@ -232,14 +237,15 @@ def _represent_timestamp(dumper: yaml.SafeDumper, value: datetime) -> yaml.Scala
     return dumper.represent_scalar("tag:yaml.org,2002:timestamp", value.isoformat())
 
 
-_Dumper.add_representer(str, _represent_text)
+_Dumper.add_representer(_Block, _represent_block)
 _Dumper.add_representer(datetime, _represent_timestamp)
 
 
 def dump_entry(entry: Entry) -> str:
     """The entry file's text: the frontmatter in ``FIELDS`` order, one blank line, the body. The same
     entry always yields the same text."""
-    front = yaml.dump({name: getattr(entry, name) for name in FIELDS}, Dumper=_Dumper, sort_keys=False,
+    fields = {name: getattr(entry, name) for name in FIELDS} | {"summary": _Block(entry.summary)}
+    front = yaml.dump(fields, Dumper=_Dumper, sort_keys=False,
                       allow_unicode=True, default_flow_style=False, width=float("inf"))
     return f"{_FENCE}\n{front}{_FENCE}\n" + (f"\n{entry.body}" if entry.body else "")
 

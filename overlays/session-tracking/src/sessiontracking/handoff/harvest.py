@@ -19,6 +19,16 @@ Behaviour is pinned by ``tests/test_harvest_golden.py``, which runs the SAME gol
 and this port; where AB-D1/AB-D8/AB-D9 changed the answer, the golden expects the port's output and
 the bash variant is a strict xfail.
 
+**With ``--arc NAME``** (step 1.6; ARC-D2, AB-D19 (5)) the boundary is the arc's own record:
+``last_handoff_head`` in its ``arc.yaml``, the commit its last handoff was made ON TOP OF. The range
+``<sha>..HEAD`` therefore holds that handoff's commit, which is dropped for touching ONLY the
+tracking root — never for its subject, so commit wording is free to change. It also fixes what
+AB-D1 left alone: a newer FOREIGN handoff arriving through a merge is no longer the boundary. The
+record is used only when it is an ancestor of HEAD — ``git log <sha>..HEAD`` does not fail on a
+commit a rebase left behind, it credits the whole branch again — and otherwise harvest says so and
+falls back to the legacy boundary above. This path reads the register: the arc's folder is where
+its ``layout:`` puts it.
+
 Windows-safe by construction (ARC-D17): git runs as an argument list (no shell), its output is
 decoded as UTF-8 explicitly, and the command WRITES UTF-8 (``sessiontracking.console``) — a piped
 stdout on native Windows would otherwise use the ANSI code page, which has no ``→``.
@@ -32,7 +42,10 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Sequence, TextIO
 
+from sessiontracking.arc import ArcError, load_arc
 from sessiontracking.console import use_utf8_output
+from sessiontracking.register import RegistryError, arc_metadata_file, load_register
+from sessiontracking.roots import RootError, check_v1_register_fits, resolve_roots
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
 FALLBACK_COUNT = 20
@@ -103,13 +116,82 @@ def list_subjects(repo_root: Path, boundary: Optional[str]) -> List[str]:
     return run_git(repo_root, "log", *args).splitlines()
 
 
+# ---- an arc's own boundary (step 1.6) ------------------------------------------------------------
+
+def recorded_boundary(repo_root: Path, arc: str) -> Optional[str]:
+    """``last_handoff_head`` of the arc in folder ``arc``, or ``None`` when it records none. Raises
+    ``RegistryError`` / ``RootError`` / ``ArcError`` when the arc cannot be found."""
+    roots = resolve_roots(repo_root)
+    register = load_register(roots.registry, schemas=(1, 2))
+    check_v1_register_fits(roots, register)
+    return load_arc(roots.tracking / arc_metadata_file(register, arc)).last_handoff_head
+
+
+def is_ancestor(repo_root: Path, sha: str) -> bool:
+    """Whether ``sha`` is an ancestor of HEAD. A commit this clone does not have is not."""
+    done = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
+                          cwd=repo_root, capture_output=True, encoding="utf-8")
+    return done.returncode == 0
+
+
+def tracking_prefix(repo_root: Path) -> Optional[str]:
+    """The tracking root as git names paths — relative to the work tree's top, ``/``-terminated —
+    or ``None`` when it lies outside the repository (then no commit of this history can touch it)."""
+    top = Path(run_git(repo_root, "rev-parse", "--show-toplevel").strip()).resolve()
+    try:
+        return resolve_roots(repo_root).tracking.resolve().relative_to(top).as_posix() + "/"
+    except ValueError:
+        return None
+
+
+def list_since(repo_root: Path, sha: str, prefix: Optional[str]) -> List[str]:
+    """The subjects of ``<sha>..HEAD`` — first parents, no merges, newest first — without the
+    commits whose every changed file is under ``prefix``. A commit that changes no file is kept: it
+    does not touch ONLY the tracking root."""
+    output = run_git(repo_root, "-c", "core.quotePath=false", "log", *LIST_FLAGS,
+                     "--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD")
+    subjects = []
+    for record in output.split("\x1e")[1:]:
+        subject, _, names = record.partition("\x1f")
+        files = [name for name in names.splitlines() if name]
+        if prefix and files and all(name.startswith(prefix) for name in files):
+            continue
+        subjects.append(subject)
+    return subjects
+
+
+def _harvest_arc(repo_root: Path, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
+    """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
+    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be."""
+    try:
+        sha = recorded_boundary(repo_root, arc)
+    except (RegistryError, RootError, ArcError) as exc:
+        print(f"st-harvest: {exc}", file=err)
+        return 2
+    if sha is None:
+        print(f"st-harvest: arc '{arc}' records no handoff yet (no last_handoff_head); using the "
+              f"newest handoff commit by subject instead", file=err)
+        return None
+    if not is_ancestor(repo_root, sha):
+        print(f"st-harvest: arc '{arc}' records its last handoff on top of {sha}, which is not an "
+              f"ancestor of HEAD (a rebase or a squash, or another clone's commit); using the newest "
+              f"handoff commit by subject instead", file=err)
+        return None
+    for subject in list_since(repo_root, sha, tracking_prefix(repo_root)):
+        print(subject, file=out)
+    return 0
+
+
 def main(
     argv: Optional[Sequence[str]] = None,
     *,
     out: TextIO = sys.stdout,
     err: TextIO = sys.stderr,
 ) -> int:
-    """``st-harvest [--repo-root PATH]`` — returns the exit code.
+    """``st-harvest [--repo-root PATH] [--arc NAME]`` — returns the exit code.
+
+    ``--arc`` (the arc's folder name) harvests from the arc's recorded boundary — see the module
+    doc — and falls through to the steps below, with a note, when that record cannot be used.
 
     ``--repo-root`` defaults to the current directory (git finds the repository from any folder
     inside it). ``argv`` of ``None`` means ``sys.argv[1:]``. Then:
@@ -122,9 +204,15 @@ def main(
     use_utf8_output()
     parser = argparse.ArgumentParser(description="Harvest commits for session handoff")
     parser.add_argument("--repo-root", type=Path, default=".")
+    parser.add_argument("--arc", default=None, metavar="NAME")
     args = parser.parse_args(argv)
 
     repo_root = args.repo_root.resolve()
+
+    if args.arc is not None:
+        done = _harvest_arc(repo_root, args.arc, out, err)
+        if done is not None:
+            return done
 
     boundary = find_boundary(repo_root)
     if boundary is None:

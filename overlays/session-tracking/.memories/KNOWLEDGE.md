@@ -102,6 +102,13 @@ Around it:
   read with git's trailer parser, `--grep` only pre-filters. `st-rotate` refuses a schema-2
   repository; `--amend` is refused until 1.7; a tracking root outside the project waits for
   Phase 3.
+- `handoff/harvest.py` `--arc NAME` (step 1.6) — the boundary is the arc's `last_handoff_head`,
+  the commit its last handoff was made ON TOP OF; so the range holds the handoff's own commit,
+  dropped for touching ONLY the tracking root, never for its subject. `is_ancestor` first:
+  `git log <sha>..HEAD` does not fail after a rebase, it credits the whole branch again. This path
+  loads the register (the layout says where `arc.yaml` is); without `--arc` harvest reads none.
+  `main` binds `sys.stdout`/`sys.stderr` as DEFAULT ARGUMENTS — a test must pass its own streams,
+  `capsys` captures nothing.
 - `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<suffix>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit). The name minus
   its status is the run's HANDLE; `<suffix>` is six random hex digits (step 1.6), and a run with no
