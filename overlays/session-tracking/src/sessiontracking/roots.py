@@ -16,7 +16,8 @@ global config would silently point every repository at one folder.
 **Register v1 is coherent only with the default root.** Its ``file:`` paths spell ``.claude/`` and are
 joined to the PROJECT root, while code-owned paths (rotation, run logs) follow the TRACKING root — so
 any other root would send one handoff's writes to two places. ``check_v1_register_fits`` refuses that
-(AB-D10); register v2 (build Phase 1) resolves its paths against the tracking root instead.
+(AB-D10). Register schema 2 joins its ``file:`` paths to the tracking root instead, so it fits any
+root: ``register_root`` is the one place that says which root a register's paths hang off.
 """
 
 from __future__ import annotations
@@ -138,13 +139,31 @@ def resolve_roots(
     return Roots.in_repo_default(project)
 
 
-def check_v1_register_fits(roots: Roots) -> None:
-    """Refuse a non-default tracking root while the register is v1 (AB-D10) — see the module doc."""
+def register_root(roots: Roots, register) -> Path:
+    """The root ``register``'s ``file:`` paths are joined to: the PROJECT root for schema 1, the
+    TRACKING root for schema 2 — see the module doc. ``register`` is the loaded ``Register``."""
+    return roots.project if register.version == 1 else roots.tracking
+
+
+def check_v1_register_fits(roots: Roots, register) -> None:
+    """Refuse a non-default tracking root while ``register`` is schema 1 (AB-D10) — see the module
+    doc. A schema-2 register fits any root. ``register`` must be the loaded ``Register``: a plain
+    copy of its roles has no ``.version``, and that fails here instead of being guessed."""
+    if register.version == 1:
+        _refuse_unless_default(roots, "this repository's register is schema 1")
+
+
+def check_default_root(roots: Roots, command: str = "this command") -> None:
+    """The same refusal for a command that loads NO register and runs schema 1 only — ``st-rotate``,
+    until the handoff learns schema 2 (session-arcs step 1.6)."""
+    _refuse_unless_default(roots, f"{command} runs register schema 1 only")
+
+
+def _refuse_unless_default(roots: Roots, why: str) -> None:
     if not roots.is_default:
         raise RootError(
-            f"the tracking root resolves to {roots.tracking}, but this repository's register is "
-            f"schema 1, whose file: paths are fixed at {roots.project / DEFAULT_DIRNAME} — the "
-            f"handoff would write to both places. Unset ${ENV_VAR} and "
-            f"`git config --local --unset {GIT_CONFIG_KEY}`, or wait for register v2 (session-arcs "
-            f"build Phase 1)."
+            f"the tracking root resolves to {roots.tracking}, but {why}, whose file: paths are "
+            f"fixed at {roots.project / DEFAULT_DIRNAME} — the handoff would write to both places. "
+            f"Unset ${ENV_VAR} and `git config --local --unset {GIT_CONFIG_KEY}`, or wait for "
+            f"register schema 2 (the handoff runs it from session-arcs build step 1.6)."
         )

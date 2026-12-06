@@ -16,7 +16,9 @@
   until 5.4 (AB-D13), so `--verify` shows exactly three DIFFs everywhere. **The PACKAGE is not
   held back by AB-D13** — it is live in all five repos whenever llm has this branch checked out:
   since step 1.3 the verifier counts `arc:` block markers as well as `ref:`, so a handoff payload
-  that spells either marker literally (comment syntax and all) in its prose is refused. Shim order: `st-handoff` → source tree → legacy
+  that spells either marker literally (comment syntax and all) in its prose is refused; and since
+  step 1.4 `st-resume --region <role>` prints one region under a `base:` hash (not yet used by the
+  skill — 4.2 — nor checked by the handoff — 1.5). Shim order: `st-handoff` → source tree → legacy
   `~/.claude/tools/handoff/` (dormant fallback). **PR #71 is MERGED and `src/` is on
   master** (verified 2026-07-21), so the editable install is safe on any branch — the
   old "checking out master breaks `st-resume` in four repos" hazard is resolved.

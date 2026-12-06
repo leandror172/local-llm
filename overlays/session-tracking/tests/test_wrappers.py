@@ -12,7 +12,7 @@ wrappers. This file pins what only a wrapper can get wrong, plus the divergences
 - ``--keep`` input the bash crashed on, or acted on meaninglessly (a negative or empty ``N``), is
   refused before anything is touched — the contract ``rotation.main`` has had since 0.2, reachable
   from a command line for the first time; the done-line prints the integer it parsed (``01`` -> 1);
-- ``st-rotate`` refuses a non-default tracking root under a v1 register, like every ``st-*``
+- ``st-rotate`` refuses a non-default tracking root (it runs schema 1 only), like every ``st-*``
   command (AB-D10).
 
 The engine is the ``st_engine`` fixture (``conftest.py``): launchers over THIS tree's src/, first
@@ -120,7 +120,7 @@ def test_the_done_line_prints_the_integer_it_parsed(tmp_path, st_engine):
     assert result.stdout.splitlines()[-1] == "Done. Archived 1 entries. session-log.md now has 1 entries."
 
 
-def test_st_rotate_refuses_a_non_default_root_under_a_v1_register(tmp_path, st_engine):
+def test_st_rotate_refuses_a_non_default_root(tmp_path, st_engine):
     root = _log_repo(tmp_path / "repo")
     before = _tree(root / ".claude")
     env = dict(os.environ, SESSION_TRACKING_ROOT=str(tmp_path / "OneDrive - Corp" / "tracking"))

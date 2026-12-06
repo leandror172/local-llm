@@ -26,7 +26,7 @@ from typing import List, Optional, Sequence, TextIO
 
 from sessiontracking import fileio
 from sessiontracking.console import use_utf8_output
-from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
+from sessiontracking.roots import RootError, Roots, check_default_root, resolve_roots
 
 SLUG_MAX = 40
 
@@ -208,7 +208,8 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
     defaults to the current directory; everything after it goes to ``main`` VERBATIM, so its
     messages — ``Unknown argument: …`` on stdout, ``--keep needs an integer`` on stderr — are exactly
     what the goldens pin. The tracking root is resolved as every ``st-*`` command resolves it, and a
-    non-default root under a v1 register is refused before anything is touched (AB-D10). ``argv``
+    non-default root is refused before anything is touched (AB-D10) — rotation loads no register and
+    runs schema 1 only until step 1.6. ``argv``
     of ``None`` means ``sys.argv[1:]``.
     """
     use_utf8_output()
@@ -221,7 +222,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         project, args = Path(args[1]), args[2:]
     try:
         roots = resolve_roots(project.absolute())
-        check_v1_register_fits(roots)
+        check_default_root(roots, "st-rotate")
     except RootError as exc:
         print(f"st-rotate: {exc}", file=sys.stderr)
         return 2

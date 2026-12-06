@@ -44,6 +44,7 @@ ARC_RETYPED_KEY_NAMES = {f"test_an_unknown_field_yaml_retypes_is_refused_not_cra
 REGISTRY_IO = "src/sessiontracking/register/registry_io.py"
 SCHEMA = "src/sessiontracking/register/schema.py"
 LOCATOR = "src/sessiontracking/register/locator.py"
+REGION = "src/sessiontracking/resume/region.py"
 VERIFIER = "src/sessiontracking/handoff/verifier.py"
 
 
@@ -79,6 +80,27 @@ ARC_MARKER_REFUSALS = (
     | _ids("test_a_payload_that_adds_an_arc_marker_to_a_shared_block_is_rejected", "open", "close")
     | _ids(EVERY_PREFIX_COUNTED, "open-arc", "close-arc")
 )
+# ---- fetch with hash (step 1.4): tests/test_region_fetch.py, by what each one needs to succeed ----
+FETCH_ARC_NAMES = _ids("test_an_arc_name_that_is_not_one_folder_is_refused",
+                       "dotdot", "nested", "empty", "dot", "template", "leading-space")
+FETCH_ARC_ROLE = _ids("test_an_arc_role_is_fetched_from_the_named_arc", "P3", "handoff")
+#: Every test that fetches from a schema-2 register and expects the region back.
+FETCH_V2_OK = FETCH_ARC_ROLE | {
+    "test_a_schema_2_file_is_joined_to_the_tracking_root_at_the_default_root",
+    "test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
+    "test_a_schema_2_register_is_read_from_a_root_named_by_git_config",
+    "test_rendering_still_refuses_a_schema_2_register",
+    "test_a_shared_role_may_be_fetched_with_an_arc_named",
+}
+#: Every test that fetches from a schema-1 register and expects the region back.
+FETCH_V1_OK = {
+    "test_a_region_is_printed_as_a_base_line_then_its_interior_byte_for_byte",
+    "test_a_field_role_prints_its_value", "test_an_empty_block_has_a_base_of_its_own",
+    "test_the_fetch_needs_no_resume_config", "test_the_base_follows_the_region_and_nothing_else",
+    "test_crlf_on_disk_gives_the_base_of_the_lf_text",
+    "test_a_schema_1_file_is_joined_to_the_project_root",
+    "test_the_same_folder_is_fetched_from_when_it_is_the_default_root",
+}
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -183,10 +205,11 @@ MUTATIONS = [
      {"test_without_an_engine_the_wrapper_says_how_to_install_it[harvest]"}, "test_wrappers.py"),
     # ---- the tracking-root resolver and its guards (step 0.4; permanent, not Phase-0-only) ----
     ("T1 guard removed from st-handoff", HANDOFF_CLI,
-     "        check_v1_register_fits(roots)\n", "",
-     {"test_st_handoff_refuses_a_non_default_root_before_doing_anything"}, "test_roots.py"),
+     "        check_v1_register_fits(roots, register)\n", "",
+     {"test_st_handoff_refuses_a_non_default_root_before_doing_anything",
+      "test_st_handoff_refuses_a_schema_1_register_found_at_a_non_default_root"}, "test_roots.py"),
     ("T2 guard removed from st-resume", RESUME_CLI,
-     "        check_v1_register_fits(roots)\n", "",
+     "    check_v1_register_fits(roots, register)\n", "",
      {"test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
     ("T3 git config read without --local", ROOTS,
      '"config", "--local", "--get"', '"config", "--get"',
@@ -199,6 +222,7 @@ MUTATIONS = [
       "test_a_relative_value_is_refused_and_named[.tracking]", "test_a_relative_value_is_refused_and_named[../shared]",
       "test_an_unexpandable_tilde_is_refused_not_a_crash",
       "test_st_handoff_refuses_a_non_default_root_before_doing_anything",
+      "test_st_handoff_refuses_a_schema_1_register_found_at_a_non_default_root",
       "test_st_handoff_reports_a_relative_value_without_a_traceback",
       "test_st_resume_refuses_a_non_default_root_and_prints_nothing"}, "test_roots.py"),
     ("T5 empty value treated as a path", ROOTS,
@@ -228,8 +252,8 @@ MUTATIONS = [
      "    use_utf8_output()\n", "",
      {"test_st_harvest_prints_a_subject_the_ansi_code_page_lacks"}, "test_console.py"),
     ("T11 guard removed from st-rotate", ROTATE_PY,
-     "        check_v1_register_fits(roots)\n", "        pass\n",
-     {"test_st_rotate_refuses_a_non_default_root_under_a_v1_register"}, "test_wrappers.py"),
+     '        check_default_root(roots, "st-rotate")\n', "        pass\n",
+     {"test_st_rotate_refuses_a_non_default_root"}, "test_wrappers.py"),
     # ---- the one read path and one write path (step 0.5; permanent) ------------------------------
     ("F1 read_text in the platform encoding", FILEIO,
      "    return path.read_text(encoding=ENCODING)\n", "    return path.read_text()\n",
@@ -518,6 +542,59 @@ MUTATIONS = [
      '    r"<!-- [^>]+ -->")',
      _ids("test_a_comment_that_is_not_a_block_marker_is_not_counted", "plain", "overlay-version",
           "longer-prefix", "prefix-inside-a-word", "no-colon"), "test_verifier.py"),
+    # ---- fetch with hash (step 1.4; ARC-D12, ARC-D17) — B: the base, the root, the refusals ----
+    ("B1 the base is of the STRIPPED interior (a trailing-newline change goes unseen)", LOCATOR,
+     "hashlib.sha256(region.interior.encode(", "hashlib.sha256(region.interior.strip().encode(",
+     FETCH_ARC_ROLE | {"test_a_region_is_printed_as_a_base_line_then_its_interior_byte_for_byte",
+                       "test_the_base_is_the_sha256_of_the_interior_cut_to_16_hex",
+                       "test_a_schema_2_file_is_joined_to_the_tracking_root_at_the_default_root"},
+     "test_region_fetch.py"),
+    # B2 is what step 1.2's gate exists to prevent: a schema-2 path read against the project root.
+    ("B2 a schema-2 file: is joined to the PROJECT root", ROOTS,
+     "    return roots.project if register.version == 1 else roots.tracking\n", "    return roots.project\n",
+     FETCH_V2_OK | {"test_an_arc_whose_file_is_missing_names_the_file"}, "test_region_fetch.py"),
+    ("B3 a schema-1 file: is joined to the TRACKING root", ROOTS,
+     "    return roots.project if register.version == 1 else roots.tracking\n", "    return roots.tracking\n",
+     FETCH_V1_OK | {"test_an_absent_block_is_an_error_here", "test_a_missing_file_is_refused_and_named"},
+     "test_region_fetch.py"),
+    ("B4 an arc role without --arc is not caught before its path is joined", REGION,
+     '    if arc is None and role.get("scope") == "arc":\n', "    if False:\n",
+     {"test_an_arc_role_without_an_arc_says_to_pass_one"}, "test_region_fetch.py"),
+    ("B5 any locator type may be fetched", REGION, "    if kind not in FETCHABLE:\n", "    if False:\n",
+     _ids("test_a_role_with_no_region_to_replace_is_refused_by_its_locator_type",
+          "log-entry-structural", "tasks-checkoff-checklist"), "test_region_fetch.py"),
+    ("B6 the fetch runs schema 1 only", REGION, "FETCH_SCHEMAS = (1, 2)\n", "FETCH_SCHEMAS = (1,)\n",
+     FETCH_V2_OK | FETCH_ARC_NAMES | {"test_an_arc_role_without_an_arc_says_to_pass_one",
+                                      "test_an_arc_whose_file_is_missing_names_the_file"},
+     "test_region_fetch.py"),
+    ("B7 the fetch skips the root guard", REGION, "    check_v1_register_fits(roots, register)\n", "",
+     {"test_a_schema_1_register_at_a_non_default_root_is_refused"}, "test_region_fetch.py"),
+    ("B8 the root guard refuses schema 2 as well (v11's guard)", ROOTS,
+     "    if register.version == 1:\n        _refuse_unless_default", "    if True:\n        _refuse_unless_default",
+     _ids("test_v1_guard_lets_a_schema_2_register_live_at_any_root", ".tracking", "../elsewhere")
+     | {"test_v1_guard_needs_the_register_itself_not_a_copy_of_its_roles"},  # .version is never read
+     "test_roots.py"),
+    ("B9 the root guard refuses schema 2 as well — seen from the fetch", ROOTS,
+     "    if register.version == 1:\n        _refuse_unless_default", "    if True:\n        _refuse_unless_default",
+     {"test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
+      "test_a_schema_2_register_is_read_from_a_root_named_by_git_config"}, "test_region_fetch.py"),
+    ("B10 --arc is accepted without --region", RESUME_CLI,
+     "        if args.arc is not None and args.region is None:\n", "        if False:\n",
+     {"test_an_arc_without_a_region_is_refused"}, "test_region_fetch.py"),
+    ("B11 a missing file reaches the read", REGION, "    if not target.exists():\n", "    if False:\n",
+     {"test_a_missing_file_is_refused_and_named", "test_an_arc_whose_file_is_missing_names_the_file"},
+     "test_region_fetch.py"),
+    ("B12 the fetch honours resume.yaml (and so its `registry:`)", RESUME_CLI,
+     "    registry_path = Path(args.registry) if args.registry else roots.registry\n    return fetch_region(",
+     "    registry_path = _resolve_registry(args, roots, load_resume_config(roots.resume_config))\n    return fetch_region(",
+     FETCH_V1_OK | FETCH_V2_OK - {"test_rendering_still_refuses_a_schema_2_register"}
+     | {"test_an_arc_role_without_an_arc_says_to_pass_one", "test_an_arc_whose_file_is_missing_names_the_file",
+        "test_a_schema_1_register_at_a_non_default_root_is_refused", "test_naming_an_arc_under_a_schema_1_register_is_refused",
+        "test_an_unknown_role_is_refused_and_the_roles_are_listed", "test_an_absent_block_is_an_error_here",
+        "test_a_missing_file_is_refused_and_named", "test_a_missing_register_is_refused"}
+     | FETCH_ARC_NAMES
+     | _ids("test_a_role_with_no_region_to_replace_is_refused_by_its_locator_type",
+            "log-entry-structural", "tasks-checkoff-checklist"), "test_region_fetch.py"),
 ]
 
 

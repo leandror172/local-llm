@@ -86,7 +86,16 @@ Around it:
   log). Not propagated to the repos until 5.4 (AB-D13).
 - `roots.py` — the ONE tracking-root resolver (step 0.4): `Roots(project, tracking)` owns every
   tracking path; lookup `$SESSION_TRACKING_ROOT` → `git config --local sessiontracking.root` →
-  `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10).
+  `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10):
+  `check_v1_register_fits(roots, register)` — schema 2 fits any root (step 1.4); `st-rotate`
+  loads no register and refuses via `check_default_root` until 1.6. `register_root(roots,
+  register)` is the ONE rule for which root a `file:` joins: schema 1 → project, 2 → tracking.
+- `resume/region.py` — **fetch with hash** (step 1.4; ARC-D12, ARC-D17): `st-resume --region
+  <role> [--arc NAME]` prints `base: <hash>` on line 1, then the region's interior byte for
+  byte. Base = `locator.region_base` (SHA-256 of the interior, 16 hex) — the value the handoff's
+  stale-base check compares (1.5). Reads the HANDOFF's register, never `resume.yaml`. The first
+  consumer that RUNS schema 2; the render path still runs schema 1 only (2.1). Fetchable:
+  `ref_block` and `field`; an absent block is an error here, unlike the render path's fallback.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.

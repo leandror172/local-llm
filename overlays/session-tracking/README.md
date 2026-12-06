@@ -97,6 +97,8 @@ uv tool install --editable <llm-repo>/overlays/session-tracking
 `resume.sh` used to hold six hardcoded bash sections, which is why it needed an
 `overlay-keep:reading-guide` region a repo could tailor. It doesn't any more. It is a thin shim,
 and **what it prints lives in `.claude/resume.yaml`** — a step list rendered by `st-resume`.
+`st-resume --region <role>` prints ONE register role's region instead: a `base: <hash>` line, then
+its content (`--arc <name>` for an arc-scoped role under register schema 2).
 
 Customize by editing that file: reorder, retitle, filter, drop steps, or add your own. Step kinds
 are a fixed vocabulary (`text`, `region`, `log_next`, `git_log`, `git_status`) plus a `run:` escape

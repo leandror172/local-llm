@@ -12,9 +12,10 @@ from pathlib import Path
 
 import pytest
 
+from sessiontracking.register import Register
 from sessiontracking.roots import (
-    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, check_v1_register_fits, read_git_config_root,
-    resolve_roots,
+    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, check_default_root, check_v1_register_fits,
+    read_git_config_root, register_root, resolve_roots,
 )
 
 REGISTRY = Path(__file__).parent.parent / "files" / "registry.yaml"
@@ -97,16 +98,47 @@ def test_outside_a_repository_there_is_no_value(tmp_path):
 
 # ---- the register-v1 guard (AB-D10) ---------------------------------------------------------
 
+V1 = Register({"a": {"file": ".claude/x.md"}}, version=1)
+V2 = Register({"a": {"scope": "shared", "file": "x.md"}}, version=2)
+
+
 @pytest.mark.parametrize("spelling", [".claude", "./.claude", ".claude/", "sub/../.claude"])
 def test_v1_guard_accepts_the_default_however_it_is_spelled(tmp_path, spelling):
-    check_v1_register_fits(Roots(tmp_path, tmp_path / spelling))
+    check_v1_register_fits(Roots(tmp_path, tmp_path / spelling), V1)
 
 
 def test_v1_guard_refuses_any_other_root_and_names_both_paths(tmp_path):
     with pytest.raises(RootError) as caught:
-        check_v1_register_fits(Roots(tmp_path, tmp_path / ".tracking"))
+        check_v1_register_fits(Roots(tmp_path, tmp_path / ".tracking"), V1)
     assert str(tmp_path / ".tracking") in str(caught.value)
     assert str(tmp_path / ".claude") in str(caught.value)
+
+
+@pytest.mark.parametrize("tracking", [".claude", ".tracking", "../elsewhere"])
+def test_v1_guard_lets_a_schema_2_register_live_at_any_root(tmp_path, tracking):
+    """Schema 2 joins every path to the tracking root, so no root can split a handoff's writes."""
+    check_v1_register_fits(Roots(tmp_path, tmp_path / tracking), V2)
+
+
+def test_v1_guard_needs_the_register_itself_not_a_copy_of_its_roles(tmp_path):
+    """`dict(register)` loses `.version`. Guessing schema 1 would refuse a v2 repo; guessing schema 2
+    would wave a v1 repo through — so a plain dict fails loudly instead."""
+    with pytest.raises(AttributeError):
+        check_v1_register_fits(Roots(tmp_path, tmp_path / ".tracking"), dict(V2))
+
+
+@pytest.mark.parametrize("register, base", [(V1, "project"), (V2, "tracking")], ids=["schema-1", "schema-2"])
+def test_a_registers_files_are_joined_to_the_root_its_schema_names(tmp_path, register, base):
+    roots = Roots(tmp_path / "project", tmp_path / "tracking")
+    assert register_root(roots, register) == getattr(roots, base)
+
+
+def test_a_command_with_no_register_refuses_any_other_root(tmp_path):
+    """`st-rotate` loads no register and runs schema 1 only (its schema-2 form is step 1.6)."""
+    check_default_root(Roots(tmp_path, tmp_path / ".claude"))
+    with pytest.raises(RootError) as caught:
+        check_default_root(Roots(tmp_path, tmp_path / ".tracking"))
+    assert str(tmp_path / ".tracking") in str(caught.value)
 
 
 def test_st_handoff_refuses_a_non_default_root_before_doing_anything(tmp_path, monkeypatch, capsys):
@@ -124,6 +156,28 @@ def test_st_handoff_refuses_a_non_default_root_before_doing_anything(tmp_path, m
     assert cli.main(argv) == 2
     assert "schema 1" in json.loads(capsys.readouterr().out)["reason"]
     assert not (tmp_path / "elsewhere").exists()
+
+
+def test_st_handoff_refuses_a_schema_1_register_found_at_a_non_default_root(tmp_path, monkeypatch, capsys):
+    """No --registry: the handoff finds its register AT the configured root — a tracking folder
+    moved and pointed at, the case AB-D10 is about. (With no register there it stops earlier, at
+    'File not found'.) The control is the same folder as the default root."""
+    from sessiontracking.handoff import cli
+
+    repo = _repo(tmp_path / "repo")
+    (repo / ".claude" / "handoff").mkdir(parents=True)
+    (repo / ".claude" / "handoff" / "registry.yaml").write_bytes(REGISTRY.read_bytes())
+    argv = ["--repo-root", str(repo), "--abort", "no-such-handle"]
+
+    assert cli.main(argv) == 1
+    assert "no pending run" in json.loads(capsys.readouterr().out)["reason"]
+
+    moved = tmp_path / "moved"
+    (repo / ".claude").rename(moved)
+    monkeypatch.setenv(ENV_VAR, str(moved))
+    assert cli.main(argv) == 2
+    reason = json.loads(capsys.readouterr().out)["reason"]
+    assert "schema 1" in reason and str(moved) in reason
 
 
 # ---- the layout every caller shares ---------------------------------------------------------

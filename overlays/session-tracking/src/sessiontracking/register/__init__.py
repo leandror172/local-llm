@@ -12,7 +12,7 @@ Layering rule: PyYAML is confined to `registry_io`. `locator` stays stdlib-only,
 the handoff's safety core.
 """
 
-from .locator import Region, LocatorError, locate
+from .locator import Region, LocatorError, locate, region_base
 from .registry_io import (
     DEFAULT_SCHEMAS,
     RegistryError,
@@ -24,6 +24,7 @@ __all__ = [
     "Region",
     "LocatorError",
     "locate",
+    "region_base",
     "RegistryError",
     "DEFAULT_SCHEMAS",
     "SUPPORTED_REGISTER_SCHEMAS",

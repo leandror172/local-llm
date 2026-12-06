@@ -236,7 +236,7 @@ def main(argv=None) -> int:
     try:
         roots = resolve_roots(repo_root)
         register = load_register(_resolve_registry(args, roots))
-        check_v1_register_fits(roots)
+        check_v1_register_fits(roots, register)
     except (RegistryError, RootError) as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 2

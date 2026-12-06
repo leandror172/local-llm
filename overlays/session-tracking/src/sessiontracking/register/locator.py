@@ -1,5 +1,6 @@
 # locator.py
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
@@ -45,6 +46,19 @@ def locate(role: Dict[str, Any], text: str, *, task_id: Optional[str] = None) ->
         return _locate_checklist(role, text, task_id=task_id)
     else:
         raise ValueError(f"Unknown locator type: {locator_type}")
+
+#: Hex digits of a region's base. 64 bits: this detects a region that CHANGED between a fetch and a
+#: handoff, not a forgery, and the base is copied by hand (by a model) into the handoff payload.
+BASE_HEX_DIGITS = 16
+
+
+def region_base(region: Region) -> str:
+    """The hash a fetch hands out and the stale-base check compares (ARC-D12): SHA-256 of the
+    region's interior as UTF-8, cut to ``BASE_HEX_DIGITS``. It covers the interior and nothing else —
+    an edit elsewhere in the file leaves it alone. The interior must come from text read through
+    ``fileio`` (LF line ends), or two readers of one file would disagree."""
+    return hashlib.sha256(region.interior.encode("utf-8")).hexdigest()[:BASE_HEX_DIGITS]
+
 
 def marker_prefix(role: Dict[str, Any]) -> str:
     """The prefix of the markers around ``role``'s ``ref_block`` (AB-D16): it follows the role's

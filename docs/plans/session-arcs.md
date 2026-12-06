@@ -698,6 +698,8 @@ Windows runs them in PowerShell**, where none of this works (neither tested here
 4. **Regions are fetched through the package, not `ref-lookup.sh`** — e.g. `st-resume --region
    <role>`. **This also serves ARC-D12:** the stale-base check needs a fetch that returns each
    region's hash, so one new command covers both Windows and concurrency.
+   *(Built at step 1.4, 2026-12-05: `st-resume --region <role> [--arc NAME]` — line 1 `base: <hash>`,
+   then the region's interior; the wire choices are AB-D17 in the build plan.)*
 5. **The `.sh` files survive only as thin POSIX wrappers** over the `st-*` commands, so the four repos
    on v11 keep working while their instructions move to the commands (§ Migration).
 
