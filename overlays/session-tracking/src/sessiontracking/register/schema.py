@@ -10,6 +10,10 @@ role a ``scope``:
   (``arcs/{arc}/context.md``), which ``instantiate`` replaces with the arc's folder name. A path
   that STARTS with it must be quoted in the YAML — unquoted, ``{arc}/x.md`` opens a flow mapping.
 
+The scope also names a ``ref_block``'s markers (``locator.marker_prefix``; step 1.3, AB-D16): an
+arc-scoped role's block sits between ``<!-- arc:KEY -->`` markers, a shared role's between
+``<!-- ref:KEY -->`` — so ``instantiate`` must hand each role on WITH its scope.
+
 **Parsing is not running.** The package PARSES both schemas; each caller names the schemas it can
 RUN (``load_register(path, schemas=...)``, default ``(1,)``), and a register outside that set is
 refused at load — before its caller joins a path. So a consumer not yet taught schema 2 fails closed

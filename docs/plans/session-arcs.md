@@ -324,6 +324,9 @@ verifier too, which is the trap:
 
 - **Requirement:** the verifier's marker-set invariant must count `arc:` markers as well. Without
   it, a payload that duplicates or drops an arc marker passes verification silently.
+  *(Built at step 1.3, 2026-12-05: `_collect_markers` is gone — the verifier's regex is built from
+  the locator's `MARKER_PREFIXES`, and the prefix follows the role's scope, AB-D16. The line
+  numbers above are the 2026-10-28 measurement.)*
 - **Rejected:** (a) per-arc `ref:` keys (the namespace grows with arcs; every arc's blocks are
   orphan warnings); (c) scan exclusions (three tools, two overlays, plus the LTG engine's repo, in
   every consuming repo); (d) one file per region (more files per arc, for no gain over (b′)).

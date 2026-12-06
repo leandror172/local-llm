@@ -29,7 +29,7 @@ Per-mode segment F4 expects in each region's span after edit:
 import pytest
 
 from sessiontracking.handoff.verifier import verify, VerifyError
-from sessiontracking.register.locator import Region, locate
+from sessiontracking.register.locator import MARKER_PREFIXES, Region, locate
 from sessiontracking.handoff.applier import apply
 
 
@@ -121,6 +121,100 @@ def test_verify_raises_when_a_ref_marker_is_dropped():
     modified = _apply_all(original, edits).replace("<!-- /ref:current-status -->", "")
     with pytest.raises(VerifyError):
         verify(original, modified, edits)
+
+
+# --- the marker invariant counts arc: markers too (step 1.3; ARC-D7) -------- #
+#
+# `test_verify_raises_when_a_ref_marker_is_dropped` above deletes the marker from `modified`, so
+# the BYTE comparison fires and the marker check is never reached — it stays green with that
+# check removed. A marker reaches the check only when it travels INSIDE the edit: the applier
+# and the verifier then agree byte for byte, and the multiset is the one thing left to object.
+
+ROLE_ARC = {"scope": "arc", "file": "arcs/P3/context.md",
+            "locator": {"type": "ref_block", "key": "status"}, "write_mode": "replace"}
+ROLE_ARC_OUTER = {"scope": "arc", "file": "arcs/P3/context.md",
+                  "locator": {"type": "ref_block", "key": "context"}, "write_mode": "replace"}
+ROLE_SHARED = {"scope": "shared", "file": "context.md",
+               "locator": {"type": "ref_block", "key": "status"}, "write_mode": "replace"}
+
+
+def _arc_doc(interior, key="status"):
+    return f"PRE\n<!-- arc:{key} -->\n{interior}<!-- /arc:{key} -->\nPOST\n"
+
+
+def _marker_refusal(original, role, content):
+    """Apply `content` to `role`'s block — the modified text is exactly what the applier makes —
+    and return the VerifyError the marker invariant raises."""
+    region = locate(role, original)
+    edits = [(region, content)]
+    modified = _apply_all(original, edits)
+    with pytest.raises(VerifyError) as exc:
+        verify(original, modified, edits)
+    assert "marker set changed" in str(exc.value)   # the CAUSE: not the byte check, not overlap
+    return str(exc.value)
+
+
+def test_verify_passes_for_an_arc_block_replace():
+    """The control for the controls below: an ordinary arc edit is not refused."""
+    original = _arc_doc("OLD\n")
+    region = locate(ROLE_ARC, original)
+    edits = [(region, "NEW\n")]
+    verify(original, _apply_all(original, edits), edits)  # no raise
+
+
+@pytest.mark.parametrize("marker", ["<!-- arc:status -->", "<!-- /arc:status -->"],
+                         ids=["open", "close"])
+def test_a_payload_that_duplicates_an_arc_marker_is_rejected(marker):
+    message = _marker_refusal(_arc_doc("OLD\n"), ROLE_ARC, f"NEW\n{marker}\n")
+    assert f"gained=['{marker}']" in message   # a duplicate is a gain: say which marker
+    assert "lost=[]" in message
+
+
+def test_a_payload_that_drops_an_arc_marker_is_rejected():
+    """Replacing an outer block whose interior holds a whole arc block erases both of the inner
+    block's markers."""
+    original = _arc_doc(_arc_doc("INNER\n", key="status"), key="context")
+    message = _marker_refusal(original, ROLE_ARC_OUTER, "flattened\n")
+    assert "lost=['<!-- /arc:status -->', '<!-- arc:status -->']" in message
+    assert "gained=[]" in message
+
+
+@pytest.mark.parametrize("marker", ["<!-- arc:next -->", "<!-- /arc:next -->"],
+                         ids=["open", "close"])
+def test_a_payload_that_adds_an_arc_marker_to_a_shared_block_is_rejected(marker):
+    """Every file is counted for every prefix — the verifier is not told a role's scope."""
+    original = _ref_doc("status", "OLD\n")
+    assert f"gained=['{marker}']" in _marker_refusal(original, ROLE_SHARED, f"NEW\n{marker}\n")
+
+
+@pytest.mark.parametrize("prefix", MARKER_PREFIXES)
+@pytest.mark.parametrize("slash", ["", "/"], ids=["open", "close"])
+def test_every_prefix_the_locator_can_find_is_counted(prefix, slash):
+    """Over the locator's OWN tuple: a prefix added there is counted here, or this goes red."""
+    marker = f"<!-- {slash}{prefix}:anything -->"
+    message = _marker_refusal(_arc_doc("OLD\n"), ROLE_ARC, f"NEW\n{marker}\n")
+    assert f"gained=['{marker}']" in message
+
+
+def test_a_payload_that_duplicates_a_ref_marker_names_it():
+    """`lost` / `gained` were SET differences, so a duplicated marker was refused with
+    `lost=[] gained=[]` — a refusal that named nothing."""
+    message = _marker_refusal(_ref_doc("status", "OLD\n"), ROLE_SHARED,
+                              "NEW\n<!-- ref:status -->\n")
+    assert "gained=['<!-- ref:status -->']" in message
+
+
+@pytest.mark.parametrize("comment", [
+    "<!-- note: not a marker -->", "<!-- overlay:session-tracking v12 -->",
+    "<!-- arcade:status -->", "<!-- xref:status -->", "<!-- arc -->", "<!--arc:status-->",
+], ids=["plain", "overlay-version", "longer-prefix", "prefix-inside-a-word", "no-colon", "unspaced"])
+def test_a_comment_that_is_not_a_block_marker_is_not_counted(comment):
+    """The invariant is about OUR block markers, in the one spelling the locator finds. A payload
+    may add any other HTML comment."""
+    original = _arc_doc("OLD\n")
+    region = locate(ROLE_ARC, original)
+    edits = [(region, f"NEW\n{comment}\n")]
+    verify(original, _apply_all(original, edits), edits)  # no raise
 
 
 def test_verify_raises_on_overlapping_regions():

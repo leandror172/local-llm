@@ -1,7 +1,18 @@
 # verifier.py
 
 import re
+from collections import Counter
 from typing import List, Tuple
+
+from sessiontracking.register.locator import MARKER_PREFIXES
+
+#: Every block marker, open or close, under ANY prefix the locator can find — built from the
+#: locator's own tuple, never a second literal. With `ref:` spelled here, an `arc:` marker a payload
+#: dropped or duplicated passed verification silently (ARC-D7). Every file is counted for every
+#: prefix: the verifier is not told a role's scope.
+_MARKER_RE = re.compile(
+    r"<!-- /?(?:%s):[^>]+ -->" % "|".join(re.escape(prefix) for prefix in MARKER_PREFIXES))
+
 
 class VerifyError(Exception):
     """Exception raised for verification errors."""
@@ -115,18 +126,15 @@ def verify(original: str, modified: str, edits: List[Tuple[object, str]]) -> Non
             kind="internal",
         )
 
-    # Marker check
-    def _collect_markers(text: str) -> List[str]:
-        return re.findall(r"<!-- ref:[^>]+ -->|<!-- /ref:[^>]+ -->", text)
+    # Marker check — a MULTISET, so a duplicated marker is a gain and is named.
+    original_markers = Counter(_MARKER_RE.findall(original))
+    modified_markers = Counter(_MARKER_RE.findall(modified))
 
-    original_markers = _collect_markers(original)
-    modified_markers = _collect_markers(modified)
-
-    if sorted(original_markers) != sorted(modified_markers):
-        lost = sorted(set(original_markers) - set(modified_markers))
-        gained = sorted(set(modified_markers) - set(original_markers))
+    if original_markers != modified_markers:
+        lost = sorted((original_markers - modified_markers).elements())
+        gained = sorted((modified_markers - original_markers).elements())
         raise VerifyError(
-            "internal verification mismatch (ref-marker set changed) — likely a TOOL BUG; "
+            "internal verification mismatch (block-marker set changed) — likely a TOOL BUG; "
             f"report with input.md. on {_edits_label(original, edits)}; "
             f"lost={lost} gained={gained}",
             kind="internal",

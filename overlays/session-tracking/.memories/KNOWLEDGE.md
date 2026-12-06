@@ -38,11 +38,25 @@ primitive; never each other.
 Safety core (pure functions over `(role/Region, text)`, stdlib-only):
 - `register/locator.py` — finds the byte range a role owns. Four locator kinds: `ref_block` /
   `structural` / `field` / `checklist`. Returns `Region(start, end, interior)` — the
-  single boundary source of truth.
+  single boundary source of truth. **A `ref_block`'s marker prefix follows the role's scope**
+  (session-arcs step 1.3; ARC-D7, AB-D16): an arc-scoped role is found by `<!-- arc:KEY -->`,
+  every other role — shared, or schema 1, which has no scope — by `<!-- ref:KEY -->`. The
+  register has no prefix field, so it cannot spell an arc file with `ref:` blocks (repo-wide
+  duplicate keys, a `check-ref-integrity.py` ERROR). `arc:` blocks are invisible to
+  `ref-lookup.sh`, `check-ref-integrity.py` and LTG, which match the literal `ref:`.
+  `MARKER_PREFIXES` is THE ONE definition of the prefixes — the verifier imports it.
 - `handoff/applier.py` — mutates text. Write modes: `replace` / `prepend` / `append` /
   `checkoff` / `nomodel`.
 - `handoff/verifier.py` — recompute-and-compare: re-derives the expected text byte-exact,
-  independently of the applier, then diffs. Plus the ref-marker multiset invariant.
+  independently of the applier, then diffs. Plus the block-marker multiset invariant: every
+  `ref:` AND `arc:` marker (its regex is built from the locator's `MARKER_PREFIXES`), counted
+  in every file whatever the role's scope. **Only a marker that travels INSIDE an edit reaches
+  this check** — content that carries one, or a replaced block that enclosed one; a marker
+  removed from the modified text any other way trips the byte comparison first. So a log entry
+  or status text that spells a block marker literally — the HTML-comment syntax around a
+  lowercase `arc:` or `ref:` key — is refused: name the marker in prose without the comment
+  syntax. (The same spelling in ANY tracked `*.md` is an "unclosed block" ERROR in
+  `check-ref-integrity.py` for the `ref:` form — this paragraph's first draft tripped it.)
 
 Around it:
 - `handoff/mechanics.py` — header-field bumps, `next-session-N` (bootstraps to 1 on a fresh
@@ -133,7 +147,7 @@ Break any of these and the failure is silent or near-silent. Each was paid for o
 - **Newline-termination contract.** Applier and verifier share an implicit "content is
   newline-terminated" contract and must stay byte-identical. Normalize **once, upstream,
   at the seam** (`_normalize_block` in `_collect_edits`) — never inside the safety core.
-  F4's invariants (out-of-region bytes + ref-marker multiset) cannot see a missing
+  F4's invariants (out-of-region bytes + block-marker multiset) cannot see a missing
   newline before a present marker, so nothing downstream will catch it.
 - **Append and prepend are ZERO-WIDTH insertions — in the verifier too.** The applier
   inserts at `region.end`. A verifier that reconstructs via

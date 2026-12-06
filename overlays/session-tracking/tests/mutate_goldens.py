@@ -43,6 +43,8 @@ ARC_RETYPED_KEY_NAMES = {f"test_an_unknown_field_yaml_retypes_is_refused_not_cra
                          for case in ("bool-key", "bool-and-str-keys", "int-key")}
 REGISTRY_IO = "src/sessiontracking/register/registry_io.py"
 SCHEMA = "src/sessiontracking/register/schema.py"
+LOCATOR = "src/sessiontracking/register/locator.py"
+VERIFIER = "src/sessiontracking/handoff/verifier.py"
 
 
 def _ids(test: str, *cases: str) -> set:
@@ -66,6 +68,16 @@ V2_RULE_TESTS = (
            "part-of-a-segment", "format-conversion", "format-attribute", "empty-braces",
            "doubled-braces", "wrong-case", "other-placeholder")
     | {"test_a_missing_scope_is_refused", "test_every_v2_refusal_names_the_file"}
+)
+ARC_DUPLICATED = "test_a_duplicated_arc_marker_is_refused"
+ARC_NAMES_MARKER = "test_an_arc_refusal_names_the_marker_it_looked_for"
+EVERY_PREFIX_COUNTED = "test_every_prefix_the_locator_can_find_is_counted"
+#: What v11's verifier — a marker invariant that sees `ref:` only — lets through (step 1.3).
+ARC_MARKER_REFUSALS = (
+    _ids("test_a_payload_that_duplicates_an_arc_marker_is_rejected", "open", "close")
+    | {"test_a_payload_that_drops_an_arc_marker_is_rejected"}
+    | _ids("test_a_payload_that_adds_an_arc_marker_to_a_shared_block_is_rejected", "open", "close")
+    | _ids(EVERY_PREFIX_COUNTED, "open-arc", "close-arc")
 )
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
@@ -453,6 +465,59 @@ MUTATIONS = [
      "        if scope is not None and (type(scope) is not str or scope not in SCOPES):",
      {"test_a_missing_scope_is_refused"} | _ids("test_a_bad_scope_is_refused", "null"),
      "test_register_schema.py"),
+    # ---- arc: markers (step 1.3; ARC-D7, AB-D16) — K: the locator's prefix, M: the marker invariant ----
+    ("K1 the locator ignores the role's scope (every block is ref:, as in v11)", LOCATOR,
+     '    return ARC_PREFIX if role.get("scope") == "arc" else REF_PREFIX\n', "    return REF_PREFIX\n",
+     {"test_an_arc_scoped_role_is_found_by_arc_markers", "test_an_arc_scoped_role_does_not_see_a_ref_block",
+      "test_one_key_under_both_prefixes_is_two_blocks",
+      "test_a_role_from_a_written_v2_register_is_located_by_its_scope"}
+     | _ids(ARC_DUPLICATED, "open", "close") | _ids(ARC_NAMES_MARKER, "not-found", "duplicated"),
+     "test_locator.py"),
+    ("K2 any scoped role gets arc: markers (a shared file's ref: blocks go unfound)", LOCATOR,
+     'role.get("scope") == "arc" else', 'role.get("scope") else',
+     _ids("test_a_role_that_is_not_arc_scoped_keeps_ref_markers", "shared")
+     | {"test_one_key_under_both_prefixes_is_two_blocks",
+        "test_a_role_from_a_written_v2_register_is_located_by_its_scope"}, "test_locator.py"),
+    # The seam with step 1.2: a role that reaches the locator without its scope is a ref: role.
+    ("K7 instantiate hands on an arc role without its scope", SCHEMA,
+     "        roles[name] = role\n",
+     '        roles[name] = {k: v for k, v in role.items() if k != "scope"}\n',
+     {"test_a_role_from_a_written_v2_register_is_located_by_its_scope"}, "test_locator.py"),
+    ("K3 a duplicated block marker is not refused", LOCATOR,
+     "    if text.count(open_marker) > 1 or text.count(close_marker) > 1:", "    if False:",
+     {"test_ref_block_duplicate_open_marker_raises", "test_a_ref_refusal_reads_as_it_did_in_v11"}
+     | _ids(ARC_DUPLICATED, "open", "close") | _ids(ARC_NAMES_MARKER, "duplicated"), "test_locator.py"),
+    ("K4 a duplicated CLOSE marker is not refused", LOCATOR,
+     "    if text.count(open_marker) > 1 or text.count(close_marker) > 1:",
+     "    if text.count(open_marker) > 1:",
+     _ids(ARC_DUPLICATED, "close"), "test_locator.py"),
+    ("K5 the not-found refusal prints a ref: marker whatever it searched for", LOCATOR,
+     'f"{prefix} block {open_marker} not found in {file_path} "',
+     'f"ref block <!-- ref:{key} --> not found in {file_path} "',
+     _ids(ARC_NAMES_MARKER, "not-found"), "test_locator.py"),
+    ("K6 the duplicated refusal prints a ref: marker whatever it searched for", LOCATOR,
+     'f"{prefix} block {open_marker} duplicated in {file_path}: "',
+     'f"ref block <!-- ref:{key} --> duplicated in {file_path}: "',
+     _ids(ARC_NAMES_MARKER, "duplicated"), "test_locator.py"),
+    # M1 is v11's REGEX: an arc: marker a payload drops or duplicates passes silently (ARC-D7).
+    ("M1 the marker invariant counts ref: markers only (v11's regex)", VERIFIER,
+     '    r"<!-- /?(?:%s):[^>]+ -->" % "|".join(re.escape(prefix) for prefix in MARKER_PREFIXES))',
+     '    r"<!-- /?ref:[^>]+ -->")',
+     ARC_MARKER_REFUSALS, "test_verifier.py"),
+    ("M2 the marker invariant removed", VERIFIER,
+     "    if original_markers != modified_markers:", "    if False:",
+     ARC_MARKER_REFUSALS | _ids(EVERY_PREFIX_COUNTED, "open-ref", "close-ref")
+     | {"test_a_payload_that_duplicates_a_ref_marker_names_it"}, "test_verifier.py"),
+    ("M3 a duplicated marker is refused without being named (set difference)", VERIFIER,
+     "        gained = sorted((modified_markers - original_markers).elements())",
+     "        gained = sorted(set(modified_markers) - set(original_markers))",
+     _ids("test_a_payload_that_duplicates_an_arc_marker_is_rejected", "open", "close")
+     | {"test_a_payload_that_duplicates_a_ref_marker_names_it"}, "test_verifier.py"),
+    ("M4 every HTML comment counts as a block marker", VERIFIER,
+     '    r"<!-- /?(?:%s):[^>]+ -->" % "|".join(re.escape(prefix) for prefix in MARKER_PREFIXES))',
+     '    r"<!-- [^>]+ -->")',
+     _ids("test_a_comment_that_is_not_a_block_marker_is_not_counted", "plain", "overlay-version",
+          "longer-prefix", "prefix-inside-a-word", "no-colon"), "test_verifier.py"),
 ]
 
 

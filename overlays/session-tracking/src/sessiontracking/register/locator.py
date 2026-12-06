@@ -4,6 +4,16 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
+#: The prefixes of the block markers session-tracking finds and guards: ``<!-- ref:KEY -->`` and
+#: ``<!-- arc:KEY -->`` (session-arcs step 1.3; ARC-D7). A ``ref:`` block is in the repository's ref
+#: namespace — ``ref-lookup.sh``, ``check-ref-integrity.py`` and LTG match that literal prefix — so
+#: its key must be unique repo-wide. An ``arc:`` block is invisible to all three: every arc's files
+#: carry the same keys, by design. THE ONE DEFINITION: the handoff verifier builds its marker
+#: invariant from ``MARKER_PREFIXES``, so a prefix the locator can find is a prefix it counts.
+REF_PREFIX = "ref"
+ARC_PREFIX = "arc"
+MARKER_PREFIXES = (REF_PREFIX, ARC_PREFIX)
+
 @dataclass(frozen=True)
 class Region:
     kind: str
@@ -26,7 +36,7 @@ def locate(role: Dict[str, Any], text: str, *, task_id: Optional[str] = None) ->
     mode = role["write_mode"]
 
     if locator_type == "ref_block":
-        return _locate_ref_block(role, text)
+        return _locate_ref_block(role, text, prefix=marker_prefix(role))
     elif locator_type == "field":
         return _locate_field(role, text)
     elif locator_type == "structural":
@@ -36,10 +46,17 @@ def locate(role: Dict[str, Any], text: str, *, task_id: Optional[str] = None) ->
     else:
         raise ValueError(f"Unknown locator type: {locator_type}")
 
-def _locate_ref_block(role: Dict[str, Any], text: str) -> Region:
+def marker_prefix(role: Dict[str, Any]) -> str:
+    """The prefix of the markers around ``role``'s ``ref_block`` (AB-D16): it follows the role's
+    scope, so the register has no field for it and cannot spell an arc file with ``ref:`` blocks.
+    A schema-1 role has no scope and keeps ``ref``."""
+    return ARC_PREFIX if role.get("scope") == "arc" else REF_PREFIX
+
+
+def _locate_ref_block(role: Dict[str, Any], text: str, *, prefix: str) -> Region:
     key = role["locator"]["key"]
-    open_marker = f"<!-- ref:{key} -->"
-    close_marker = f"<!-- /ref:{key} -->"
+    open_marker = f"<!-- {prefix}:{key} -->"
+    close_marker = f"<!-- /{prefix}:{key} -->"
 
     start_index = text.find(open_marker)
     end_index = text.find(close_marker)
@@ -47,7 +64,7 @@ def _locate_ref_block(role: Dict[str, Any], text: str) -> Region:
     if start_index == -1 or end_index == -1:
         file_path = role.get('file', '<file>')
         raise LocatorError(
-            f"ref block <!-- ref:{key} --> not found in {file_path} "
+            f"{prefix} block {open_marker} not found in {file_path} "
             f"(open found={start_index != -1}, close found={end_index != -1}). "
             f"Check the marker exists and is spelled exactly.",
             kind="payload")
@@ -55,7 +72,7 @@ def _locate_ref_block(role: Dict[str, Any], text: str) -> Region:
     if text.count(open_marker) > 1 or text.count(close_marker) > 1:
         file_path = role.get('file', '<file>')
         raise LocatorError(
-            f"ref block <!-- ref:{key} --> duplicated in {file_path}: "
+            f"{prefix} block {open_marker} duplicated in {file_path}: "
             f"found {text.count(open_marker)} open markers and {text.count(close_marker)} close markers. "
             f"Each key should appear exactly once.",
             kind="payload")

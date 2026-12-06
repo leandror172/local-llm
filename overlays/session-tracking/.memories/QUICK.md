@@ -13,7 +13,10 @@
   only on `feat/session-arcs` until it merges (5.1)** — on master their launchers fail to import.
   `st-rotate` has no launcher until `uv tool install --editable` is re-run. Since step 0.7 the
   source `SKILL.md` calls `st-harvest` and the two `.sh` are thin wrappers — none of it propagated
-  until 5.4 (AB-D13), so `--verify` shows exactly three DIFFs everywhere. Shim order: `st-handoff` → source tree → legacy
+  until 5.4 (AB-D13), so `--verify` shows exactly three DIFFs everywhere. **The PACKAGE is not
+  held back by AB-D13** — it is live in all five repos whenever llm has this branch checked out:
+  since step 1.3 the verifier counts `arc:` block markers as well as `ref:`, so a handoff payload
+  that spells either marker literally (comment syntax and all) in its prose is refused. Shim order: `st-handoff` → source tree → legacy
   `~/.claude/tools/handoff/` (dormant fallback). **PR #71 is MERGED and `src/` is on
   master** (verified 2026-07-21), so the editable install is safe on any branch — the
   old "checking out master breaks `st-resume` in four repos" hazard is resolved.
