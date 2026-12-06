@@ -134,7 +134,7 @@ def test_a_registers_files_are_joined_to_the_root_its_schema_names(tmp_path, reg
 
 
 def test_a_command_with_no_register_refuses_any_other_root(tmp_path):
-    """`st-rotate` loads no register and runs schema 1 only (its schema-2 form is step 1.6)."""
+    """`st-rotate` runs schema 1 only: rotation has no schema-2 form (step 1.6 refuses it there)."""
     check_default_root(Roots(tmp_path, tmp_path / ".claude"))
     with pytest.raises(RootError) as caught:
         check_default_root(Roots(tmp_path, tmp_path / ".tracking"))

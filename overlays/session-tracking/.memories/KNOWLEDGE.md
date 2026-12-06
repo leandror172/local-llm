@@ -137,8 +137,10 @@ Around it:
   `ref_block` and `field`; an absent block is an error here, unlike the render path's fallback.
 - `handoff/guards.py` — the branch guards (step 1.5): `check_bound_branch` (an arc hands off only
   from its bound branch) and `check_on_a_branch` (no handoff on a detached HEAD), over
-  `SubprocessGit(<project>).current_branch()` — `None` when detached. **Built, not yet called:**
-  `st-handoff` calls them from step 1.6, for schema-2 handoffs only.
+  `SubprocessGit(<project>).current_branch()` — `None` when detached. Called since step 1.6 by
+  `schema2.resolve`, at stage AND at promote, for schema-2 handoffs only — a schema-1 handoff on a
+  detached HEAD still commits (pinned). `check_arc_on_a_branch` is the detached check alone, run
+  BEFORE the arc's `arc.yaml` is read.
 - `handoff/runlog.py` `create_run_dir` REFUSES an existing directory (step 1.5): the name is the
   run's handle, and two stages in one second used to share it — the second overwrote the first's
   `input.md`, which the first then committed. Since step 1.6 the random suffix makes that refusal a

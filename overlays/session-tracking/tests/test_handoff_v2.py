@@ -302,6 +302,76 @@ def test_the_same_refusal_at_promote_when_the_entry_arrived_after_the_stage(tmp_
     assert repo.entries() == ["144-foo.md", "LATEST"] and repo.head() == before and repo.dirty() == ""
 
 
+def test_an_entry_that_appears_under_the_same_name_mid_transaction_is_not_overwritten(tmp_path, capsys, monkeypatch):
+    """The number check runs first and would catch any file that is already there — so the
+    exclusive CREATE is only ever the last line of defence, against a file that appears after the
+    number was minted (a sync client, a second process). It must still hold."""
+    repo = Repo(tmp_path, capsys)
+    _, staged = repo.stage(arc=ARC)
+    planted = repo.sessions(ARC) / "001-criterion-3-measured.md"
+    write_regions = schema2._write_all
+
+    def write_regions_then_plant(base, modified):
+        write_regions(base, modified)
+        planted.parent.mkdir(parents=True, exist_ok=True)
+        planted.write_text("another writer's entry\n")
+
+    monkeypatch.setattr(schema2, "_write_all", write_regions_then_plant)
+    before = repo.head()
+
+    rc, failed = repo.promote(staged["handle"])
+
+    assert (rc, failed["status"]) == (1, "failed") and "apply/commit failed" in failed["reason"]
+    assert planted.read_text() == "another writer's entry\n"       # not replaced, and not removed
+    assert repo.head() == before
+
+
+# ---- promote reports who is to fix it ---------------------------------------------------------------
+
+def test_two_sessions_on_one_arc_the_second_to_promote_is_refused_as_the_authors(tmp_path, capsys):
+    """ARC-D12's own scenario: both stage against the same text of the arc's status; A promotes; B's
+    promote recomputes from the files as they are."""
+    repo = Repo(tmp_path, capsys)
+    block = _arc_block(repo, "A's status")
+    _, staged_a = repo.stage("Session A", arc=ARC, sections=block)
+    _, staged_b = repo.stage("Session B", arc=ARC, sections=block.replace("A's status", "B's status"))
+    assert repo.promote(staged_a["handle"])[1]["entry"] == "P3#1"
+    after_a = repo.head()
+
+    rc, refused = repo.promote(staged_b["handle"])
+
+    assert (rc, refused["status"]) == (1, "payload_error")
+    assert "arc-status" in refused["reason"] and f"--arc {ARC}" in refused["reason"]
+    assert refused["run_dir"].endswith("-failed")
+    assert repo.head() == after_a and repo.entries(ARC) == ["001-session-a.md"] and repo.dirty() == ""
+
+
+def test_two_sessions_on_one_arc_with_no_region_in_common_both_commit(tmp_path, capsys):
+    """The control: with no region block to go stale, the second simply takes the next number —
+    which is why the number is minted at promote (ARC-D12)."""
+    repo = Repo(tmp_path, capsys)
+    _, staged_a = repo.stage("Session A", arc=ARC)
+    _, staged_b = repo.stage("Session B", arc=ARC)
+    assert repo.promote(staged_a["handle"])[1]["entry"] == "P3#1"
+    assert repo.promote(staged_b["handle"])[1]["entry"] == "P3#2"
+    assert repo.entries(ARC) == ["001-session-a.md", "002-session-b.md"]
+
+
+def test_a_verify_failure_at_promote_is_reported_as_the_tools(tmp_path, capsys, monkeypatch):
+    from sessiontracking.handoff import orchestrator
+    repo = Repo(tmp_path, capsys)
+    _, staged = repo.stage(arc=ARC, sections=_arc_block(repo))
+
+    def broken(*_):
+        raise orchestrator.VerifyError("bytes changed outside the region")
+    monkeypatch.setattr(orchestrator, "verify", broken)
+
+    rc, refused = repo.promote(staged["handle"])
+
+    assert (rc, refused["status"]) == (1, "internal_tool_bug")
+    assert refused["run_dir"].endswith("-failed") and repo.entries(ARC) == [] and repo.dirty() == ""
+
+
 # ---- where a handoff may run ----------------------------------------------------------------------
 
 def test_an_arc_handoff_off_its_bound_branch_is_refused_and_nothing_is_staged(tmp_path, capsys):
@@ -608,6 +678,22 @@ def test_rotation_is_schema_1s_and_refuses_a_schema_2_repository(tmp_path, capsy
     assert ((claude / "session-log.md").read_text() != LOG) == rotated
     assert (claude / "archive").exists() == rotated
     assert ("schema 2" in captured.err) == (not rotated)
+
+
+def test_rotation_refuses_a_register_it_cannot_read(tmp_path, capsys):
+    """A v11 behaviour change, live since step 1.6: with a register it cannot read, `st-rotate`
+    cannot tell which schema the repository runs — and rotating a schema-2 repository's leftover log
+    is what the refusal above exists to prevent. (The handoff rotates in-process and reads no
+    register for it; this is the standalone command only.)"""
+    claude = tmp_path / ".claude"
+    (claude / "handoff").mkdir(parents=True)
+    (claude / "handoff" / "registry.yaml").write_text("version: 2\nroles: [not, a, mapping\n")
+    (claude / "session-log.md").write_text(LOG)
+
+    assert rotation.cli(["--repo-root", str(tmp_path), "--keep", "1"]) == 2
+
+    assert capsys.readouterr().err.startswith("st-rotate: ")
+    assert (claude / "session-log.md").read_text() == LOG and not (claude / "archive").exists()
 
 
 # ---- sessions/LATEST is what makes a duplicate number loud ----------------------------------------

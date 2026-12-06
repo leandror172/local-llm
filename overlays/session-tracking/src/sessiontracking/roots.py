@@ -154,8 +154,9 @@ def check_v1_register_fits(roots: Roots, register) -> None:
 
 
 def check_default_root(roots: Roots, command: str = "this command") -> None:
-    """The same refusal for a command that loads NO register and runs schema 1 only — ``st-rotate``,
-    until the handoff learns schema 2 (session-arcs step 1.6)."""
+    """The same refusal for a command that runs schema 1 only — ``st-rotate``, which refuses a
+    schema-2 repository outright (rotation is schema 1's) and so reaches this with schema 1 or with
+    no register at all."""
     _refuse_unless_default(roots, f"{command} runs register schema 1 only")
 
 
@@ -164,6 +165,6 @@ def _refuse_unless_default(roots: Roots, why: str) -> None:
         raise RootError(
             f"the tracking root resolves to {roots.tracking}, but {why}, whose file: paths are "
             f"fixed at {roots.project / DEFAULT_DIRNAME} — the handoff would write to both places. "
-            f"Unset ${ENV_VAR} and `git config --local --unset {GIT_CONFIG_KEY}`, or wait for "
-            f"register schema 2 (the handoff runs it from session-arcs build step 1.6)."
+            f"Unset ${ENV_VAR} and `git config --local --unset {GIT_CONFIG_KEY}`, or move this "
+            f"repository's register to schema 2, whose paths hang off the tracking root."
         )

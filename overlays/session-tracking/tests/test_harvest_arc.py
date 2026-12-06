@@ -150,6 +150,32 @@ def test_harvest_finds_the_arc_where_the_registers_layout_puts_it(tmp_path):
     assert (rc, subjects, err) == (0, ["after"], "")
 
 
+def test_an_arc_is_found_from_a_subfolder_with_no_repo_root(tmp_path, monkeypatch):
+    """Sessions run their commands from wherever they are. Resolved against the cwd, the register
+    would be looked for under the subfolder and reported missing — a refusal that names the wrong
+    cause."""
+    repo = Repo(tmp_path)
+    repo.hand_off()
+    repo.code("after")
+    (repo.root / "src" / "deep").mkdir(parents=True)
+    monkeypatch.chdir(repo.root / "src" / "deep")
+    out, err = io.StringIO(), io.StringIO()
+
+    assert harvest.main(["--arc", ARC], out=out, err=err) == 0
+
+    assert (out.getvalue(), err.getvalue()) == ("after\n", "")
+
+
+def test_outside_any_repository_an_arc_harvest_says_so(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    out, err = io.StringIO(), io.StringIO()
+    assert harvest.main(["--arc", ARC], out=out, err=err) == 2
+    # git's own words: "st-harvest: " alone is also how a MISSING REGISTER is reported, which is
+    # what this folder would get if it were taken for a project root.
+    assert out.getvalue() == "" and err.getvalue().startswith("st-harvest: ")
+    assert "not a git repository" in err.getvalue()
+
+
 # ---- when the record cannot be used ----------------------------------------------------------------
 
 def test_a_boundary_that_is_no_longer_an_ancestor_falls_back_and_says_so(tmp_path):

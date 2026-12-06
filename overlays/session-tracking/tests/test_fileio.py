@@ -105,6 +105,37 @@ def test_a_missing_parent_directory_raises_and_creates_nothing(tmp_path):
 
 # ---- reads -------------------------------------------------------------------------------------
 
+# ---- create_text: a new file, never an overwrite (step 1.6) ------------------------------------
+
+def test_create_writes_a_new_file_as_utf8_without_newline_translation(tmp_path):
+    target = tmp_path / "001-entry.md"
+    fileio.create_text(target, "sessão\nline two\n")
+    assert target.read_bytes() == "sessão\nline two\n".encode("utf-8")
+    assert [p.name for p in tmp_path.iterdir()] == ["001-entry.md"]      # no temp file left
+
+
+def test_create_refuses_a_name_that_is_taken_and_leaves_the_file_as_it_was(tmp_path):
+    target = tmp_path / "001-entry.md"
+    target.write_text("someone else's entry\n")
+    with pytest.raises(FileExistsError):
+        fileio.create_text(target, "mine\n")
+    assert target.read_text() == "someone else's entry\n"
+
+
+def test_a_create_that_does_not_read_back_removes_the_file_it_made(tmp_path, monkeypatch):
+    target = tmp_path / "001-entry.md"
+    monkeypatch.setattr(fileio, "_read_back", lambda path: b"half")
+    with pytest.raises(fileio.AtomicWriteError):
+        fileio.create_text(target, "the whole entry\n")
+    assert not target.exists()
+
+
+def test_create_in_a_missing_folder_raises_and_creates_nothing(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        fileio.create_text(tmp_path / "missing" / "001-entry.md", "x")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_read_normalizes_crlf_and_cr_to_lf(tmp_path):
     target = tmp_path / "context.md"
     target.write_bytes(b"a\r\nb\rc\n")

@@ -134,12 +134,17 @@ def is_ancestor(repo_root: Path, sha: str) -> bool:
     return done.returncode == 0
 
 
-def tracking_prefix(repo_root: Path) -> Optional[str]:
+def work_tree_top(folder: Path) -> Path:
+    """The top of the git work tree ``folder`` is in. Raises ``GitError`` outside any."""
+    return Path(run_git(folder, "rev-parse", "--show-toplevel").strip())
+
+
+def tracking_prefix(project: Path) -> Optional[str]:
     """The tracking root as git names paths — relative to the work tree's top, ``/``-terminated —
     or ``None`` when it lies outside the repository (then no commit of this history can touch it)."""
-    top = Path(run_git(repo_root, "rev-parse", "--show-toplevel").strip()).resolve()
     try:
-        return resolve_roots(repo_root).tracking.resolve().relative_to(top).as_posix() + "/"
+        return (resolve_roots(project).tracking.resolve()
+                .relative_to(work_tree_top(project).resolve()).as_posix() + "/")
     except ValueError:
         return None
 
@@ -160,11 +165,13 @@ def list_since(repo_root: Path, sha: str, prefix: Optional[str]) -> List[str]:
     return subjects
 
 
-def _harvest_arc(repo_root: Path, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
+def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
     """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
-    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be."""
+    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be.
+    ``project`` is the PROJECT root: the register and the tracking root are looked up from it."""
+    repo_root = project
     try:
-        sha = recorded_boundary(repo_root, arc)
+        sha = recorded_boundary(project, arc)
     except (RegistryError, RootError, ArcError) as exc:
         print(f"st-harvest: {exc}", file=err)
         return 2
@@ -203,14 +210,22 @@ def main(
     """
     use_utf8_output()
     parser = argparse.ArgumentParser(description="Harvest commits for session handoff")
-    parser.add_argument("--repo-root", type=Path, default=".")
+    parser.add_argument("--repo-root", type=Path, default=None)
     parser.add_argument("--arc", default=None, metavar="NAME")
     args = parser.parse_args(argv)
 
-    repo_root = args.repo_root.resolve()
+    repo_root = (args.repo_root or Path(".")).resolve()
 
     if args.arc is not None:
-        done = _harvest_arc(repo_root, args.arc, out, err)
+        # The arc's files hang off the PROJECT root. Given no --repo-root that is the work tree's
+        # top, as for st-handoff — not the folder the command happens to run in, where the register
+        # would be looked for under a subfolder and reported missing.
+        try:
+            project = repo_root if args.repo_root else work_tree_top(repo_root)
+        except GitError as exc:
+            print(f"st-harvest: {exc.stderr.strip() or 'not inside a git repository'}", file=err)
+            return 2
+        done = _harvest_arc(project, args.arc, out, err)
         if done is not None:
             return done
 

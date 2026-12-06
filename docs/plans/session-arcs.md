@@ -150,6 +150,11 @@ failure — conflict copies such as `context-LAPTOP.md`. Hence ARC-D10.
     sessions/<NNN>-<slug>.md    # one entry per handoff
 ```
 
+*(Built at step 1.6 — build plan AB-D20 (5): `arcs` and `sessions` in this tree are the DEFAULTS of
+a `layout:` block in the schema-2 register. An arc role's `file:` must start with `<arcs>/{arc}/`, and
+the code derives `arc.yaml` and the entry folders from the same two names — one spelling. `config/`
+is not built yet: the register is still read from `<root>/handoff/registry.yaml`.)*
+
 The root is a config value, and **its default stays `.claude`** so the other four repos on v11 change
 nothing until they opt in (§ Migration). Tracking files are project memory, not harness config — they
 sat in `.claude/` only because Claude Code was the first harness, so the move is a reclassification,
@@ -215,8 +220,8 @@ register roles:
 
 | Role | Today | Proposed | Reason |
 |---|---|---|---|
-| `log-entry` | `session-log.md` (newest only) | **arc**: `sessions/<NNN>-<slug>.md` | single writer |
-| `header-current-session`, `header-current-layer` | `session-log.md` header | **arc**: `arc.yaml` / arc context | a singleton per arc |
+| `log-entry` | `session-log.md` (newest only) | **arc**: `sessions/<NNN>-<slug>.md` — *built at step 1.6 as a FILE the handoff writes whole, not a register role: `log-entry` stays the payload's section name, and a schema-2 register that declares the role is refused (AB-D20)* | single writer |
+| `header-current-session`, `header-current-layer` | `session-log.md` header | **arc**: `arc.yaml` / arc context — *built at step 1.6: both roles are refused in a schema-2 register; the payload's optional `phase:` updates `arc.yaml`* | a singleton per arc |
 | `current-status` | one block | **split**: arc status + Next / shared environment and cross-repo notes | today's block is mostly one line of work |
 | `reading-guide` | one table | **split by row** — see "Decided" below | measured 2026-10-28: 6 arc-specific, 6 oficina-wide, 11 cross-cutting of 23 (an earlier "mostly P3-specific" was wrong) |
 | `active-decisions`, `user-prefs`, `quick-pointers` | `session-context.md` | **shared** | cross-cutting, low churn |
