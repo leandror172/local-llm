@@ -21,8 +21,11 @@ the bash variant is a strict xfail.
 
 **With ``--arc NAME``** (step 1.6; ARC-D2, AB-D19 (5)) the boundary is the arc's own record:
 ``last_handoff_head`` in its ``arc.yaml``, the commit its last handoff was made ON TOP OF. The range
-``<sha>..HEAD`` therefore holds that handoff's commit, which is dropped for touching ONLY the
-tracking root — never for its subject, so commit wording is free to change. It also fixes what
+``<sha>..HEAD`` therefore holds that handoff's commit, which is dropped for touching ONLY files a
+handoff writes — never for its subject, so commit wording is free to change. Those files are the
+register's: a shared role's file, and anything under the layout's ``arcs/`` or ``sessions/`` folders
+(AB-D20 (6)). Not the whole tracking root, as first built: at the default root that is ``.claude/``,
+which also holds hooks, tools, skills and the index, and a commit that changes only those is work. It also fixes what
 AB-D1 left alone: a newer FOREIGN handoff arriving through a merge is no longer the boundary. The
 record is used only when it is an ancestor of HEAD — ``git log <sha>..HEAD`` does not fail on a
 commit a rebase left behind, it credits the whole branch again — and otherwise harvest says so and
@@ -40,12 +43,14 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional, Sequence, TextIO
+from typing import Callable, List, Optional, Sequence, TextIO
 
 from sessiontracking.arc import ArcError, load_arc
 from sessiontracking.console import use_utf8_output
-from sessiontracking.register import RegistryError, arc_metadata_file, load_register
-from sessiontracking.roots import RootError, check_v1_register_fits, resolve_roots
+from sessiontracking.register import (
+    Register, RegistryError, arc_metadata_file, load_register, shared_sessions_folder,
+)
+from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
 FALLBACK_COUNT = 20
@@ -118,12 +123,9 @@ def list_subjects(repo_root: Path, boundary: Optional[str]) -> List[str]:
 
 # ---- an arc's own boundary (step 1.6) ------------------------------------------------------------
 
-def recorded_boundary(repo_root: Path, arc: str) -> Optional[str]:
+def recorded_boundary(roots: Roots, register: Register, arc: str) -> Optional[str]:
     """``last_handoff_head`` of the arc in folder ``arc``, or ``None`` when it records none. Raises
-    ``RegistryError`` / ``RootError`` / ``ArcError`` when the arc cannot be found."""
-    roots = resolve_roots(repo_root)
-    register = load_register(roots.registry, schemas=(1, 2))
-    check_v1_register_fits(roots, register)
+    ``RegistryError`` / ``ArcError`` when the arc cannot be found."""
     return load_arc(roots.tracking / arc_metadata_file(register, arc)).last_handoff_head
 
 
@@ -139,27 +141,33 @@ def work_tree_top(folder: Path) -> Path:
     return Path(run_git(folder, "rev-parse", "--show-toplevel").strip())
 
 
-def tracking_prefix(project: Path) -> Optional[str]:
-    """The tracking root as git names paths — relative to the work tree's top, ``/``-terminated —
-    or ``None`` when it lies outside the repository (then no commit of this history can touch it)."""
+def written_by_a_handoff(roots: Roots, register: Register) -> Callable[[str], bool]:
+    """Whether a path — as git names it, relative to the work tree's top — is a file a schema-2
+    handoff writes: a shared role's file, or anything under the layout's arcs or sessions folder
+    (an arc's role files, its ``arc.yaml`` and its entries are all under the first; the no-arc
+    entries and ``LATEST`` under the second). Nothing is, when the tracking root lies outside the
+    repository: no commit of this history can touch it."""
     try:
-        return (resolve_roots(project).tracking.resolve()
-                .relative_to(work_tree_top(project).resolve()).as_posix() + "/")
+        root = roots.tracking.resolve().relative_to(work_tree_top(roots.project).resolve()).as_posix()
     except ValueError:
-        return None
+        return lambda name: False
+    base = "" if root == "." else f"{root}/"
+    files = {base + role["file"] for role in register.values() if role["scope"] == "shared"}
+    folders = (f"{base}{register.layout.arcs}/", f"{base}{shared_sessions_folder(register)}/")
+    return lambda name: name in files or name.startswith(folders)
 
 
-def list_since(repo_root: Path, sha: str, prefix: Optional[str]) -> List[str]:
+def list_since(repo_root: Path, sha: str, dropped: Callable[[str], bool]) -> List[str]:
     """The subjects of ``<sha>..HEAD`` — first parents, no merges, newest first — without the
-    commits whose every changed file is under ``prefix``. A commit that changes no file is kept: it
-    does not touch ONLY the tracking root."""
+    commits whose EVERY changed file satisfies ``dropped``. A commit that changes no file is kept:
+    it does not touch only a handoff's files."""
     output = run_git(repo_root, "-c", "core.quotePath=false", "log", *LIST_FLAGS,
                      "--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD")
     subjects = []
     for record in output.split("\x1e")[1:]:
         subject, _, names = record.partition("\x1f")
         files = [name for name in names.splitlines() if name]
-        if prefix and files and all(name.startswith(prefix) for name in files):
+        if files and all(dropped(name) for name in files):
             continue
         subjects.append(subject)
     return subjects
@@ -171,7 +179,10 @@ def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[
     ``project`` is the PROJECT root: the register and the tracking root are looked up from it."""
     repo_root = project
     try:
-        sha = recorded_boundary(project, arc)
+        roots = resolve_roots(project)
+        register = load_register(roots.registry, schemas=(1, 2))
+        check_v1_register_fits(roots, register)
+        sha = recorded_boundary(roots, register, arc)
     except (RegistryError, RootError, ArcError) as exc:
         print(f"st-harvest: {exc}", file=err)
         return 2
@@ -184,7 +195,7 @@ def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[
               f"ancestor of HEAD (a rebase or a squash, or another clone's commit); using the newest "
               f"handoff commit by subject instead", file=err)
         return None
-    for subject in list_since(repo_root, sha, tracking_prefix(repo_root)):
+    for subject in list_since(repo_root, sha, written_by_a_handoff(roots, register)):
         print(subject, file=out)
     return 0
 

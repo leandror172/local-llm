@@ -906,19 +906,32 @@ MUTATIONS = [
      {"test_an_arc_named_under_schema_1_is_refused_before_anything_is_read"}, "test_handoff_guards.py"),
     # ---- harvest from an arc's recorded boundary (step 1.6, slice E; ARC-D2, AB-D19 (5)) ----
     ("X1 the handoff's own commit is credited as work", HARVEST_PY,
-     "        if prefix and files and all(name.startswith(prefix) for name in files):\n            continue\n", "",
+     "        if files and all(dropped(name) for name in files):\n            continue\n", "",
      {"test_an_arcs_harvest_is_the_work_since_its_last_handoff_newest_first",
       "test_the_boundary_does_not_depend_on_what_any_commit_is_called",
       "test_only_a_commit_that_touches_nothing_else_is_dropped",
       "test_what_a_merge_brought_in_is_not_the_arcs_work",
       "test_harvest_finds_the_arc_where_the_registers_layout_puts_it",
-      "test_an_arc_is_found_from_a_subfolder_with_no_repo_root"}, "test_harvest_arc.py"),
+      "test_an_arc_is_found_from_a_subfolder_with_no_repo_root",
+      "test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root",
+      "test_the_folders_dropped_are_the_layouts_not_the_default_names"}, "test_harvest_arc.py"),
     ("X2 a commit that changes no file is dropped with the handoffs", HARVEST_PY,
-     "        if prefix and files and all(", "        if prefix and all(",
+     "        if files and all(", "        if all(",
      {"test_only_a_commit_that_touches_nothing_else_is_dropped"}, "test_harvest_arc.py"),
-    ("X3 the tracking root is matched as a bare prefix", HARVEST_PY,
-     '.as_posix() + "/")', ".as_posix())",
-     {"test_only_a_commit_that_touches_nothing_else_is_dropped"}, "test_harvest_arc.py"),
+    ("X3 the layout's folders are matched as bare prefixes", HARVEST_PY,
+     '(f"{base}{register.layout.arcs}/", f"{base}{shared_sessions_folder(register)}/")',
+     '(f"{base}{register.layout.arcs}", f"{base}{shared_sessions_folder(register)}")',
+     {"test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root"}, "test_harvest_arc.py"),
+    # X9 is the rule as first built (AB-D19 (5)): 159 commits of real work in five repositories.
+    ("X9 everything under the tracking root is dropped (the rule as first built)", HARVEST_PY,
+     "    return lambda name: name in files or name.startswith(folders)\n",
+     "    return lambda name: name.startswith(base)\n",
+     {"test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root",
+      "test_the_folders_dropped_are_the_layouts_not_the_default_names"}, "test_harvest_arc.py"),
+    ("X10 a commit to a shared role's file alone is credited as work", HARVEST_PY,
+     "    return lambda name: name in files or name.startswith(folders)\n",
+     "    return lambda name: name.startswith(folders)\n",
+     {"test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root"}, "test_harvest_arc.py"),
     # X4: `git log <sha>..HEAD` does not fail on a commit a rebase left behind.
     ("X4 the record is used without asking whether it is an ancestor", HARVEST_PY,
      "    if not is_ancestor(repo_root, sha):\n", "    if False:\n",
@@ -933,7 +946,8 @@ MUTATIONS = [
      'load_arc(roots.tracking / "arcs" / arc / "arc.yaml")',
      # The schema-1 refusal missed by the first prediction: "arcs need schema 2" is said by the
      # layout lookup this mutation removes, so a schema-1 repository gets "no such file" instead.
-     {"test_harvest_finds_the_arc_where_the_registers_layout_puts_it", "test_an_arc_under_schema_1_is_refused"}
+     {"test_harvest_finds_the_arc_where_the_registers_layout_puts_it", "test_an_arc_under_schema_1_is_refused",
+      "test_the_folders_dropped_are_the_layouts_not_the_default_names"}
      | _ids("test_an_arc_that_is_not_there_is_refused_and_named", "two-segments"), "test_harvest_arc.py"),
     ("X7 the seam: the boundary a handoff records is not the one harvest reads", SCHEMA2,
      "target.meta, last_handoff_head=head, phase=", "target.meta, phase=",

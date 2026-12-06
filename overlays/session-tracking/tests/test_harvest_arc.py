@@ -3,7 +3,11 @@ ARC-D2, AB-D1, AB-D19 (5)).
 
 The boundary is `last_handoff_head` in the arc's `arc.yaml` — the commit the last handoff was made
 ON TOP OF. So the range `<sha>..HEAD` holds that handoff's own commit, and the rule that drops it is
-"touches only the tracking root", never its subject (ARC-D2: no dependence on commit wording).
+"touches only files a handoff writes", never its subject (ARC-D2: no dependence on commit wording).
+Those files are the register's own: a shared role's file, and anything under the layout's `arcs/`
+or `sessions/` folders. NOT the whole tracking root (AB-D20 (6)): at the default root that is
+`.claude/`, which also holds hooks, tools, skills and the index — measured, 159 commits of real work
+across five repositories touch nothing else.
 
 When the recorded commit is not an ancestor of HEAD (a rebase, a squash) or is not recorded at all,
 harvest says so on stderr and falls back to the legacy boundary — the newest handoff commit by
@@ -22,7 +26,8 @@ import pytest
 
 from sessiontracking.handoff import harvest
 
-REGISTRY = "version: 2\n{layout}roles:\n  status:\n    scope: arc\n    file: {arcs}/{{arc}}/context.md\n"
+REGISTRY = ("version: 2\n{layout}roles:\n  status:\n    scope: arc\n    file: {arcs}/{{arc}}/context.md\n"
+            "  current-status:\n    scope: shared\n    file: context.md\n")
 ARC = "oficina-p3"
 HANDOFF = "chore(session-handoff): session "
 
@@ -120,6 +125,49 @@ def test_only_a_commit_that_touches_nothing_else_is_dropped(tmp_path):
     _, subjects, _ = repo.harvest("--arc", ARC)
 
     assert subjects == ["beside the tracking root: kept", "touches nothing: kept", "tracking and code: kept"]
+
+
+def _only(repo: Repo, path: str, subject: str) -> None:
+    """A commit that changes exactly one file under the tracking root."""
+    target = repo.tracking / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(target.read_text() + "# changed\n" if target.exists() else "new\n")
+    repo.commit(subject, f".claude/{path}")
+
+
+WRITTEN_BY_A_HANDOFF = ["context.md", "sessions/001-a-no-arc-entry.md", "sessions/LATEST",
+                        f"arcs/{ARC}/context.md", f"arcs/{ARC}/sessions/001-an-entry.md", "arcs/another/arc.yaml"]
+NOT_WRITTEN_BY_A_HANDOFF = ["hooks/guard.py", "tools/resume.sh", "index.md", "handoff/registry.yaml",
+                            "context.md.bak", "contexts/notes.md", "sessions.md", "arcs.md",
+                            "arcs-old/notes.md", "sessions-2025/001-x.md"]
+
+
+def test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root(tmp_path):
+    """At the default root the tracking root is `.claude/` — and a hook, a tool, the index or the
+    register itself changing is WORK. The second half of each list: names that only START like a
+    handoff's file or folder."""
+    repo = Repo(tmp_path)
+    repo.hand_off()
+    for path in WRITTEN_BY_A_HANDOFF:
+        _only(repo, path, f"dropped: {path}")
+    for path in NOT_WRITTEN_BY_A_HANDOFF:
+        _only(repo, path, f"kept: {path}")
+
+    rc, subjects, err = repo.harvest("--arc", ARC)
+
+    assert (rc, err) == (0, "")
+    assert subjects == [f"kept: {path}" for path in reversed(NOT_WRITTEN_BY_A_HANDOFF)]
+
+
+def test_the_folders_dropped_are_the_layouts_not_the_default_names(tmp_path):
+    repo = Repo(tmp_path, arcs="work")
+    repo.hand_off()
+    _only(repo, "work/another/arc.yaml", "dropped: the layout's arcs folder")
+    _only(repo, "arcs/notes.md", "kept: a folder merely called arcs")
+
+    _, subjects, _ = repo.harvest("--arc", ARC)
+
+    assert subjects == ["kept: a folder merely called arcs"]
 
 
 def test_what_a_merge_brought_in_is_not_the_arcs_work(tmp_path):

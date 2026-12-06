@@ -104,7 +104,10 @@ Around it:
   Phase 3.
 - `handoff/harvest.py` `--arc NAME` (step 1.6) — the boundary is the arc's `last_handoff_head`,
   the commit its last handoff was made ON TOP OF; so the range holds the handoff's own commit,
-  dropped for touching ONLY the tracking root, never for its subject. `is_ancestor` first:
+  dropped for touching only files a HANDOFF WRITES (`written_by_a_handoff`: a shared role's file,
+  or anything under the layout's `arcs/` / `sessions/`), never for its subject. NOT "everything
+  under the tracking root", as first built: at the default root that is `.claude/`, and 159 commits
+  of real work in the five repos touch nothing else (AB-D20 (6)). `is_ancestor` first:
   `git log <sha>..HEAD` does not fail after a rebase, it credits the whole branch again. This path
   loads the register (the layout says where `arc.yaml` is); without `--arc` harvest reads none.
   `main` binds `sys.stdout`/`sys.stderr` as DEFAULT ARGUMENTS — a test must pass its own streams,
