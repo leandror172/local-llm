@@ -35,6 +35,7 @@ Two requirements, stated across one design discussion (2026-10-08):
 | 3 | Harvest boundary = newest `chore(session-handoff): session ` commit | `handoff-harvest.sh:28` | on a shared branch, B sweeps A's commits or loses its own pre-A commits | Silent (misattribution) |
 | 4 | Session number = max heading + 1, computed **at handoff** | `mechanics.py:97`, `:164` | two worktrees both mint the same N | Loud — a conflict in the one shared `session-log.md`. **Becomes silent once entries live in per-arc files** (ARC-D5) |
 | 5 | Every session hands off | the workflow | a session that never hands off is invisible; the next harvest on its branch credits its commits to whoever runs next | Silent. **Live instance:** § "The live case" |
+| 6 | A run directory is one session's: named `session-<N>-<second>`, created with `exist_ok=True` *(found at build step 1.5, 2026-12-05)* | `runlog.py` `create_run_dir` | two sessions staging in the same second share one directory and one handle; the second overwrites the first's `input.md`, and the first to promote commits the other's text (run 2026-12-05 on the pre-fix code: A's handle committed session B's payload) | Silent. **Fixed at 1.5**: the second stage is refused |
 <!-- /ref:session-arcs-single-writer -->
 
 ### Harness coupling — smaller than it looks
@@ -448,6 +449,10 @@ single-writer assumption #1 again, inside one arc. Decided (user, 2026-10-28):
 2. **A bound-branch check.** The handoff refuses when the current branch is not the arc's bound
    branch. That stops one arc writing entries on two branches at once — which would merge cleanly
    with duplicate numbers — and makes moving an arc an explicit `bind` (ARC-D11).
+
+*(Built at step 1.5, 2026-12-05: the base rides on the payload's role header and is checked at
+stage and at promote; the bound-branch check is built and is called from step 1.6 — AB-D18 in the
+build plan.)*
 
 ### ARC-D13 — Key uniqueness and retirement *(decided)*
 

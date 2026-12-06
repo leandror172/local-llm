@@ -9,12 +9,18 @@
 # P2 — log-entry is now structured sub-slots (context, what_was_done, decisions,
 # next, gotchas). Claude emits only values; the pipeline renders all scaffold.
 # The old free-block form (where Claude wrote the heading + sections) is rejected.
+#
+# Step 1.5 (ARC-D12, AB-D18) — a role header may carry the BASE the region was fetched with:
+# `## role: <name> base: <hash>`, the hash `st-resume --region <name>` printed. The handoff refuses
+# when the region no longer hashes to it. Anything else after the name is refused, not read as
+# content.
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from sessiontracking.handoff.mechanics import LogEntry
+from sessiontracking.register.locator import BASE_HEX_DIGITS
 
 
 class PayloadError(Exception):
@@ -32,12 +38,13 @@ class HandoffPayload:
     log_entry: Optional[LogEntry]   # structured log-entry slots (None if not in payload)
     checkoffs: List[str]            # task ids to flip done
     raw: str                        # the payload text, verbatim (== input.md)
+    bases: Dict[str, str] = field(default_factory=dict)   # role_name -> the base its header carries
 
 
 def parse(text: str) -> HandoffPayload:
     frontmatter, body = _split_frontmatter(text)
     fields = _parse_frontmatter(frontmatter)
-    all_blocks = _parse_sections(body)
+    all_blocks, bases = _parse_sections(body)
 
     # Extract and parse log-entry separately (structured slots, not a free block).
     log_entry: Optional[LogEntry] = None
@@ -55,6 +62,7 @@ def parse(text: str) -> HandoffPayload:
         log_entry=log_entry,
         checkoffs=fields["checkoffs"],
         raw=text,
+        bases=bases,
     )
 
 
@@ -75,6 +83,7 @@ def validate(payload: HandoffPayload, register: Dict[str, Dict[str, str]], *, am
         # log-entry slot validation (required slots already checked at parse time
         # via LogEntry.__post_init__; this is a belt-and-suspenders check here)
     errors.extend(_checkoff_errors(payload))
+    errors.extend(_base_errors(payload, register))
     return errors
 
 
@@ -124,30 +133,47 @@ def _parse_checkoffs(value: str) -> List[str]:
 
 # ---- sections ---------------------------------------------------------------
 
-def _parse_sections(body: str) -> Dict[str, str]:
-    """Split the body into {role: content} at exact `## role: <name>` headers.
+def _parse_sections(body: str) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """Split the body into ({role: content}, {role: base}) at `## role: <name>[ base: <hash>]`
+    headers.
 
     Content (including its blank lines, `---` separators and `## ...` headings)
     is preserved verbatim between one role header and the next.
     """
     collected: Dict[str, List[str]] = {}
+    bases: Dict[str, str] = {}
     current = None
     for line in body.splitlines():
-        role = _role_header(line)
-        if role is not None:
+        header = _role_header(line)
+        if header is not None:
+            role, base = header
             if role in collected:
                 raise PayloadError(f"duplicate role section: {role}")
             current = role
             collected[role] = []
+            if base is not None:
+                bases[role] = base
         elif current is not None:
             collected[current].append(line)
-    return {role: "\n".join(lines) for role, lines in collected.items()}
+    return {role: "\n".join(lines) for role, lines in collected.items()}, bases
 
 
-def _role_header(line: str):
-    """Return the role name if the line is exactly `## role: <name>`, else None."""
-    match = re.match(r"^## role: (\S+)\s*$", line)
-    return match.group(1) if match else None
+_ROLE_HEADER = re.compile(r"^## role: (\S+)(?: base: (\S+))?\s*$")
+_ROLE_HEADER_START = re.compile(r"^## role: \S")
+
+
+def _role_header(line: str) -> Optional[Tuple[str, Optional[str]]]:
+    """``(role, base or None)`` if the line is `## role: <name>` or `## role: <name> base: <hash>`;
+    ``None`` for any other line. A line that STARTS as a role header and is neither is refused: read
+    as content, it would join the previous block and take its own block — and its base — with it."""
+    match = _ROLE_HEADER.match(line)
+    if match:
+        return match.group(1), match.group(2)
+    if _ROLE_HEADER_START.match(line):
+        raise PayloadError(
+            f"malformed role header: {line.strip()!r} — write `## role: <name>`, or "
+            f"`## role: <name> base: <hash>` with the hash `st-resume --region <name>` printed")
+    return None
 
 
 # ---- log-entry slot parser --------------------------------------------------
@@ -304,6 +330,36 @@ def _scalar_errors(payload: HandoffPayload) -> List[str]:
         errors.append(
             "current_layer is required because this run bumps the Current Layer header"
         )
+    return errors
+
+
+_BASE = re.compile(r"[0-9a-f]{%d}" % BASE_HEX_DIGITS)
+
+
+def _base_errors(payload: HandoffPayload, register) -> List[str]:
+    """A base belongs on a block that REPLACES a region, and looks like one; under register schema 2
+    every such block must carry one (AB-D18). ``register`` is the loaded ``Register`` — its
+    ``.version`` is read, never guessed."""
+    errors = []
+    for role, base in payload.bases.items():
+        mode = register.get(role, {}).get("write_mode")
+        if role not in register:
+            continue  # "unknown role" is already reported — for a block; log-entry is always known
+        if mode != "replace":
+            errors.append(
+                f"role '{role}' (mode={mode}) carries a base, but a base vouches for a region the "
+                f"block replaces — remove it from the role header")
+        elif not _BASE.fullmatch(base):
+            errors.append(
+                f"role '{role}': base {base!r} is not a {BASE_HEX_DIGITS}-digit lowercase hex hash — "
+                f"copy it from the `base:` line `st-resume --region {role}` prints")
+    if register.version == 2:
+        for role in payload.blocks:
+            if register.get(role, {}).get("write_mode") == "replace" and role not in payload.bases:
+                errors.append(
+                    f"role '{role}' replaces a region, so its header must carry the base it was "
+                    f"written against: run `st-resume --region {role}` and write "
+                    f"`## role: {role} base: <hash>`")
     return errors
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from sessiontracking import fileio
-from sessiontracking.register.locator import locate, Region, LocatorError
+from sessiontracking.register.locator import locate, Region, LocatorError, region_base
 from sessiontracking.handoff.applier import apply as apply_edit
 from sessiontracking.handoff.gitio import StoreError
 from sessiontracking.handoff.verifier import verify, VerifyError
@@ -30,6 +30,15 @@ from sessiontracking.handoff.runlog import (
 from sessiontracking.handoff.payload import HandoffPayload  # F7 schema — defined in payload.py (B4.1)
 
 HEADER_ROLES = ("header-current-session", "header-current-layer")
+
+
+class StaleBaseError(Exception):
+    """A region changed between the fetch a payload block was written against and this handoff
+    (ARC-D12): another session wrote it. The author's to resolve — never a tool bug."""
+
+    def __init__(self, message, *, kind="payload"):
+        super().__init__(message)
+        self.kind = kind
 
 
 def run_handoff(
@@ -80,6 +89,9 @@ def run_handoff(
     except LocatorError as exc:
         return _fail(run_dir, session_number,
                      f"[{getattr(exc,'kind','payload')}] locate failed: {exc}",
+                     verify_ok=False, edits=[])
+    except StaleBaseError as exc:
+        return _fail(run_dir, session_number, f"[{exc.kind}] stale base: {exc}",
                      verify_ok=False, edits=[])
     except VerifyError as exc:
         return _fail(run_dir, session_number,
@@ -181,6 +193,7 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
         role_def = register[role]
         rel = role_def["file"]
         region = _enrich(locate(role_def, text_of(rel)), role, role_def, _target_of(role_def))
+        _require_fresh_base(role, rel, region, payload.bases.get(role))
         add(rel, role, region, _normalize_block(content))
 
     if payload.checkoffs:
@@ -217,6 +230,22 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
             add(rel, "log-entry", region, _normalize_block(rendered))
 
     return grouped
+
+
+def _require_fresh_base(role: str, rel: str, region: Region, base: Optional[str]) -> None:
+    """The stale-base check (ARC-D12). ``base`` is what the payload's role header carries — the hash
+    of the region as its author fetched it; ``None`` when it carries none (register schema 1 does
+    not demand one; schema 2 does, at validation). Runs at stage AND at promote, since both
+    recompute from the files as they are."""
+    if base is None:
+        return
+    now = region_base(region)
+    if now != base:
+        raise StaleBaseError(
+            f"role '{role}' in {rel} changed since this block was written against it — another "
+            f"session wrote that region (payload base {base}, now {now}). Nothing was written. "
+            f"Fetch it again (`st-resume --region {role}`), merge your text with what is there, "
+            f"put the new base on the role header, and stage again.")
 
 
 def _add_header_edits_from_values(register, values, text_of, add) -> None:

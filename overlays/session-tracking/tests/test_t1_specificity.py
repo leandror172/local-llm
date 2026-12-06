@@ -6,6 +6,7 @@
 
 import pytest
 
+from sessiontracking.register import Register
 from sessiontracking.handoff.verifier import verify, VerifyError
 from sessiontracking.register.locator import Region
 from sessiontracking.handoff.payload import parse, validate
@@ -17,12 +18,12 @@ def _line(original: str, pos: int) -> int:
     return original[:pos].count("\n") + 1
 
 
-REGISTER = {
+REGISTER = Register({
     "log-entry": {"write_mode": "prepend"},
     "current-status": {"write_mode": "replace"},
     "header-current-session": {"write_mode": "nomodel"},
     "tasks-checkoff": {"write_mode": "checkoff"},
-}
+}, version=1)
 
 
 # ---- 1. verifier overlap message specificity --------------------------------

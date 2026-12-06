@@ -12,7 +12,7 @@
 
 import subprocess
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable, List, Optional
 
 
 class StoreError(Exception):
@@ -73,6 +73,23 @@ class SubprocessGit:
         must be known to git (in HEAD or the index), or git aborts the whole restore.
         """
         self._run(["checkout", "--no-overlay", "HEAD", "--", *self._pathspecs(paths)])
+
+    def current_branch(self) -> Optional[str]:
+        """The branch this checkout is on, or ``None`` on a detached HEAD (session-arcs step 1.5).
+
+        The SYMBOLIC ref, not ``rev-parse --abbrev-ref HEAD`` — that answers the string "HEAD" when
+        detached, which a caller must then tell apart from a name. A branch with no commit yet is
+        still a branch. Each linked worktree answers for itself. Ask the adapter rooted at the
+        PROJECT: an arc binds a project branch, whatever repository the tracking files live in.
+        """
+        result = subprocess.run(
+            ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
+            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+        )
+        if result.returncode == 1:  # --quiet: "HEAD is not a symbolic ref" — detached
+            return None
+        result.check_returncode()
+        return result.stdout.strip()
 
     def status_short(self) -> str:
         return self._run(["status", "--porcelain"]).stdout

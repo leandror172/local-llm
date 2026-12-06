@@ -32,6 +32,10 @@ class RunReport:
     edits: list[RegionEdit]
 
 
+class RunCollisionError(Exception):
+    """Two stages would share one run directory — and so one handle and one input.md."""
+
+
 class RunNotFoundError(Exception):
     """Raised when a pending run dir cannot be found by handle."""
     pass
@@ -41,7 +45,15 @@ def create_run_dir(roots: Roots, session_number: int, *, status: str, clock: cal
     """Create a per-run directory under the tracking root's handoff-runs/, named session-<N>-<ts>-<status>."""
     timestamp = clock().strftime("%Y%m%d-%H%M%S")
     run_dir = roots.handoff_runs / f"session-{session_number}-{timestamp}-{status}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    roots.handoff_runs.mkdir(parents=True, exist_ok=True)
+    try:
+        # exist_ok=False: the name is the run's handle. Reusing an existing directory let a second
+        # session overwrite the first's input.md, which the first then committed (step 1.5).
+        run_dir.mkdir()
+    except FileExistsError:
+        raise RunCollisionError(
+            f"another handoff was staged for session {session_number} in this same second "
+            f"({run_dir.name}) — nothing of it was touched; stage again") from None
     return run_dir
 
 

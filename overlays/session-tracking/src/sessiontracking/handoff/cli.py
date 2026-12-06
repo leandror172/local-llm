@@ -19,7 +19,7 @@ from sessiontracking.handoff.payload import parse, validate, PayloadError
 from sessiontracking.register.registry_io import load_register, RegistryError
 from sessiontracking.handoff.orchestrator import run_handoff, stage_and_apply
 from sessiontracking.handoff.runlog import (
-    create_run_dir, find_pending_run, promote_run_dir,
+    RunCollisionError, create_run_dir, find_pending_run, promote_run_dir,
     mark_run_failed, mark_run_aborted, count_runs_by_status, peek_session_number,
     write_input, write_report, RunReport, RunNotFoundError,
 )
@@ -114,7 +114,11 @@ def _stage_path(args, roots: Roots, register: dict, git) -> int:
         session_number = _current_session_number(fileio.read_text(repo_root / log_rel))
     else:
         session_number = peek_session_number(repo_root, log_rel)
-    run_dir = create_run_dir(roots, session_number, status="pending")
+    try:
+        run_dir = create_run_dir(roots, session_number, status="pending")
+    except RunCollisionError as e:
+        print(json.dumps({"status": "error", "reason": str(e)}))
+        return 1
     write_input(run_dir, payload.raw)  # copy — original untouched until success
 
     # 3. Persist amend flag in sidecar so promote knows the mode without user re-input

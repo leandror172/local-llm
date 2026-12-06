@@ -45,6 +45,8 @@ REGISTRY_IO = "src/sessiontracking/register/registry_io.py"
 SCHEMA = "src/sessiontracking/register/schema.py"
 LOCATOR = "src/sessiontracking/register/locator.py"
 REGION = "src/sessiontracking/resume/region.py"
+PAYLOAD = "src/sessiontracking/handoff/payload.py"
+GUARDS = "src/sessiontracking/handoff/guards.py"
 VERIFIER = "src/sessiontracking/handoff/verifier.py"
 
 
@@ -101,6 +103,15 @@ FETCH_V1_OK = {
     "test_a_schema_1_file_is_joined_to_the_project_root",
     "test_the_same_folder_is_fetched_from_when_it_is_the_default_root",
 }
+# ---- the handoff's concurrency guards (step 1.5): tests/test_handoff_guards.py ----
+STALE_REFUSED = "test_two_sessions_in_one_checkout_the_second_is_refused"
+STALE_RETRY = "test_the_refused_session_fetches_again_and_goes_through"
+STALE_AT_PROMOTE = "test_a_base_gone_stale_between_stage_and_promote_is_refused_at_promote"
+STALE_IN_MEMORY = "test_a_base_that_is_not_the_regions_is_refused_and_blamed_on_the_payload"
+BASE_FORMAT = _ids("test_a_base_that_is_not_16_lowercase_hex_is_a_validation_error",
+                   "uppercase", "15-digits", "17-digits", "not-hex", "prefixed")
+BASE_ON_NON_REPLACE = _ids("test_a_base_on_a_block_that_does_not_replace_is_a_validation_error", "append", "log-entry")
+REAL_GIT_GUARDS = "test_the_guards_trip_on_a_real_detached_worktree_and_a_real_other_branch"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -595,6 +606,50 @@ MUTATIONS = [
      | FETCH_ARC_NAMES
      | _ids("test_a_role_with_no_region_to_replace_is_refused_by_its_locator_type",
             "log-entry-structural", "tasks-checkoff-checklist"), "test_region_fetch.py"),
+    # ---- the handoff's concurrency guards (step 1.5; ARC-D12, ARC-D14, AB-D18) ----
+    # G1 is v11: a second session's replace erases the first's — single-writer assumption #1.
+    ("G1 a stale base is never refused", ORCHESTRATOR, "    if now != base:\n", "    if False:\n",
+     {STALE_REFUSED, STALE_RETRY, STALE_AT_PROMOTE, STALE_IN_MEMORY}, "test_handoff_guards.py"),
+    ("G2 a stale base is blamed on the tool", ORCHESTRATOR,
+     'def __init__(self, message, *, kind="payload"):', 'def __init__(self, message, *, kind="internal"):',
+     {STALE_REFUSED, STALE_AT_PROMOTE, STALE_IN_MEMORY}, "test_handoff_guards.py"),
+    ("G3 schema 2 demands no base", PAYLOAD, "    if register.version == 2:\n", "    if False:\n",
+     {"test_schema_2_demands_a_base_for_every_block_that_replaces",
+      "test_validate_needs_the_register_itself_to_know_the_schema"}, "test_handoff_guards.py"),
+    ("G4 any string is accepted as a base", PAYLOAD,
+     "        elif not _BASE.fullmatch(base):\n", "        elif False:\n",
+     BASE_FORMAT, "test_handoff_guards.py"),
+    ("G5 a base is accepted on a block that does not replace", PAYLOAD,
+     '        if mode != "replace":\n', "        if False:\n",
+     BASE_ON_NON_REPLACE, "test_handoff_guards.py"),
+    ("G6 a malformed role header is read as content (v11)", PAYLOAD,
+     "    if _ROLE_HEADER_START.match(line):\n", "    if False:\n",
+     _ids("test_a_role_header_with_anything_else_after_the_name_is_refused", "no-space", "no-value",
+          "empty-value", "capitalised", "bare-hash", "trailing-word", "equals"), "test_handoff_guards.py"),
+    ("G7 the parsed bases never reach the payload", PAYLOAD, "        bases=bases,\n", "",
+     {"test_a_role_header_may_carry_a_base", STALE_REFUSED, STALE_RETRY, STALE_AT_PROMOTE, STALE_IN_MEMORY,
+      "test_schema_2_is_satisfied_by_a_base_and_asks_none_of_an_append"} | BASE_FORMAT | BASE_ON_NON_REPLACE,
+     "test_handoff_guards.py"),
+    ("G8 the current branch is read with rev-parse --abbrev-ref (detached answers 'HEAD')", GITIO,
+     '["git", "symbolic-ref", "--quiet", "--short", "HEAD"]', '["git", "rev-parse", "--abbrev-ref", "HEAD"]',
+     {"test_a_detached_head_has_no_current_branch", "test_each_worktree_reports_its_own_branch_or_none",
+      "test_a_branch_with_no_commit_yet_is_still_a_branch", REAL_GIT_GUARDS}, "test_handoff_guards.py"),
+    ("G9 an arc may hand off from any branch", GUARDS, "    if branch != meta.branch:\n", "    if False:\n",
+     _ids("test_off_the_arcs_bound_branch_the_handoff_is_refused", "another", "longer", "other-case", "shorter")
+     | {REAL_GIT_GUARDS}, "test_handoff_guards.py"),
+    ("G10 an arc's detached HEAD gets the wrong-branch message", GUARDS,
+     '    if branch is None:\n        raise BranchError(f"{_NO_BRANCH} (or let Codex',
+     '    if False:\n        raise BranchError(f"{_NO_BRANCH} (or let Codex',
+     {"test_an_arc_handoff_on_a_detached_head_is_refused_with_the_create_then_bind_message", REAL_GIT_GUARDS},
+     "test_handoff_guards.py"),
+    ("G11 a no-arc handoff may commit on a detached HEAD", GUARDS,
+     '    if branch is None:\n        raise BranchError(f"{_NO_BRANCH}, then hand off',
+     '    if False:\n        raise BranchError(f"{_NO_BRANCH}, then hand off',
+     {"test_a_no_arc_handoff_on_a_detached_head_is_refused_without_mentioning_bind", REAL_GIT_GUARDS},
+     "test_handoff_guards.py"),
+    ("G12 a second stage reuses the first's run directory (v11)", RUNLOG,
+     "        run_dir.mkdir()\n", "        run_dir.mkdir(exist_ok=True)\n",
+     {"test_two_sessions_staging_in_the_same_second_do_not_share_a_run"}, "test_handoff_guards.py"),
 ]
 
 

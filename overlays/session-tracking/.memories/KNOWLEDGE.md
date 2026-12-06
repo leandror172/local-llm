@@ -96,6 +96,13 @@ Around it:
   stale-base check compares (1.5). Reads the HANDOFF's register, never `resume.yaml`. The first
   consumer that RUNS schema 2; the render path still runs schema 1 only (2.1). Fetchable:
   `ref_block` and `field`; an absent block is an error here, unlike the render path's fallback.
+- `handoff/guards.py` — the branch guards (step 1.5): `check_bound_branch` (an arc hands off only
+  from its bound branch) and `check_on_a_branch` (no handoff on a detached HEAD), over
+  `SubprocessGit(<project>).current_branch()` — `None` when detached. **Built, not yet called:**
+  `st-handoff` calls them from step 1.6, for schema-2 handoffs only.
+- `handoff/runlog.py` `create_run_dir` REFUSES an existing directory (step 1.5): the name is the
+  run's handle, and two stages in one second used to share it — the second overwrote the first's
+  `input.md`, which the first then committed.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
@@ -207,6 +214,13 @@ Field names are deliberately aligned with the deferred local-model Placer schema
 will fill this same contract via structured output.
 
 Wrapped bullets are continuation-joined by the parser (T-78) — a bullet may span lines.
+
+**A role header may carry a base** (session-arcs step 1.5; ARC-D12, AB-D18), on ONE line:
+`## role: <name> base: <hash>` — the hash `st-resume --region <name>` printed. The handoff refuses —
+`payload_error`, "stale base", at stage and again at promote — when the region no longer hashes
+to it: another session wrote it. Register schema 2 DEMANDS one on every replace block; schema 1
+checks one when present. A base belongs only on a block that replaces. Anything else after the
+role name is refused as a malformed header (it used to become the previous block's content).
 
 The newline contract is double-guarded here: `render_log_entry` rstrips then re-adds one
 `\n`, and `_normalize_block` still wraps.
