@@ -12,7 +12,7 @@
 
 import subprocess
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Sequence, Tuple
 
 
 class StoreError(Exception):
@@ -127,3 +127,83 @@ class SubprocessGit:
         """Return the subject lines of the last n commits."""
         result = self._run(["log", f"--format=%s", f"-{n}"])
         return result.stdout.strip().splitlines()
+
+    # ---- reading arcs on every ref (session-arcs step 1.8; ARC-D13): read-only, never fetches -----
+
+    def branch_refs(self) -> List[str]:
+        """Every local branch and remote-tracking ref, by full name, as this repository has them —
+        nothing is fetched. A symbolic ref (``refs/remotes/origin/HEAD``) is skipped: it names another
+        ref, so it is no place of its own."""
+        listing = self._run(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"])
+        refs = (line.partition("\0") for line in listing.stdout.split("\n") if line)
+        return [name for name, _, target in refs if not target]
+
+    def subfolders(self, ref: str, folder) -> List[str]:
+        """The folders directly inside the ABSOLUTE path ``folder`` at ``ref``, each as a path from the
+        top of the repository; none when ``ref`` has no such folder."""
+        (spec,) = self._pathspecs([folder])
+        listing = self._run(["--literal-pathspecs", "ls-tree", "-z", "--full-name", ref, "--", f"{spec}/"])
+        entries = (entry.partition("\t") for entry in listing.stdout.split("\0") if entry)
+        return [path for info, _, path in entries if info.split()[1] == "tree"]
+
+    def read_objects(self, specs: Sequence[str]) -> List[Optional[Tuple[str, str, bytes]]]:
+        """Each ``<rev>:<path>`` of ``specs`` through ONE ``git cat-file --batch``: its (object id,
+        type, content bytes), or ``None`` when there is no such object."""
+        if not specs:
+            return []
+        requests = "".join(f"{spec}\n" for spec in specs).encode("utf-8")
+        result = subprocess.run(["git", "cat-file", "--batch"], cwd=self.repo_root, input=requests,
+                                capture_output=True, check=True)
+        answers = parse_cat_file_batch(result.stdout)
+        if len(answers) != len(specs):
+            raise ValueError(f"git cat-file --batch answered {len(answers)} of {len(specs)} requests")
+        return answers
+
+    def grep_tracked(self, pattern: str) -> List[Tuple[str, int, str]]:
+        """ONE ``git grep`` of the extended regex ``pattern`` over every tracked text file of this
+        checkout, from the top of the repository, binary files skipped: ``(path, line number, line)``
+        for each matching line, in git's order. The user's grep configuration (columns, colour, pattern
+        type) is overridden. A line that is not UTF-8 is decoded with replacement characters."""
+        result = subprocess.run(
+            ["git", "grep", "-z", "-n", "--no-column", "-I", "--full-name", "--no-color", "-E", "-e", pattern,
+             "--", ":/"],
+            cwd=self.repo_root, capture_output=True)
+        if result.returncode == 1:  # no line matched
+            return []
+        result.check_returncode()
+        hits = (line.split("\0", 2) for line in result.stdout.decode("utf-8", errors="replace").split("\n") if line)
+        return [(path, int(number), text) for path, number, text in hits]
+
+
+#: The words ``git cat-file --batch`` ends a line with for an object it cannot give.
+_NOT_FOUND = ("missing", "ambiguous")
+
+
+def parse_cat_file_batch(output: bytes) -> List[Optional[Tuple[str, str, bytes]]]:
+    """``git cat-file --batch``'s answers, in request order: ``(object id, type, content)`` for an
+    object it found, ``None`` for one it reports missing or ambiguous. Content is cut by the header's
+    size, which counts BYTES — never by lines: it may hold newlines, and text that looks like a header."""
+    answers: List[Optional[Tuple[str, str, bytes]]] = []
+    at = 0
+    while at < len(output):
+        end = output.find(b"\n", at)
+        if end == -1:
+            raise ValueError(f"cat-file --batch output ends inside a header at byte {at}")
+        header = output[at:end].decode("utf-8", errors="replace")  # a request is echoed as given
+        at = end + 1
+        if header.rsplit(" ", 1)[-1] in _NOT_FOUND:
+            answers.append(None)
+            continue
+        oid, kind, size = _batch_header(header, at)
+        if output[at + size:at + size + 1] != b"\n":
+            raise ValueError(f"cat-file --batch output is cut short in the object at byte {at}")
+        answers.append((oid, kind, output[at:at + size]))
+        at += size + 1
+    return answers
+
+
+def _batch_header(header: str, at: int) -> Tuple[str, str, int]:
+    parts = header.split(" ")
+    if len(parts) != 3 or not parts[2].isdigit():
+        raise ValueError(f"cat-file --batch printed {header!r}, not `<oid> <type> <size>`, before byte {at}")
+    return parts[0], parts[1], int(parts[2])

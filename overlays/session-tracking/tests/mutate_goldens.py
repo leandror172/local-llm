@@ -245,8 +245,49 @@ A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A
 # ---- the KEY-N prefix rule (step 1.8, slice A; ARC-D13 (2)): tests/test_live_key_examples.py ----
 LIVE_KEY_TESTS = "test_live_key_examples.py"
 LIVE_KEY_NOT = "test_a_key_continued_on_its_left_or_not_followed_by_a_number_is_not"
+# ---- a new arc's key and name (step 1.8, slice A; ARC-D13, AB-D22): tests/test_arc_keys.py ----
+ARC_KEYS = "src/sessiontracking/arcs/keys.py"
+SCAFFOLD = "src/sessiontracking/arcs/scaffold.py"
+KT = "test_arc_keys.py"
+KR_EVERY = "test_every_local_branch_remote_tracking_ref_and_the_working_tree_is_read"
+KR_MANY = "test_one_arc_yaml_on_many_refs_is_one_record_naming_each_ref"
+KR_REMOTE = "test_a_remote_tracking_ref_is_read_without_its_local_branch"
+KR_WT = "test_the_working_tree_arcs_folder_is_read_too"
+KR_BOTH = "test_an_arc_seen_on_a_ref_and_in_the_working_tree_names_both_working_tree_first"
+KR_STUB = "test_a_folder_without_arc_yaml_is_a_folder_in_use_that_holds_no_key"
+KR_FOLDERS = "test_every_folder_names_where_it_was_seen"
+K_TAKEN = "test_a_key_another_arc_holds_is_refused"
+K_WHERE = "test_the_refusal_names_where_the_key_was_seen"
+K_NAME = "test_an_arc_folder_name_in_use_is_refused"
+K_GPT = "test_gpt_is_refused_because_tracked_text_says_gpt_5"
+K_SCAN = "test_the_scan_counts_tracked_text_only_with_the_locators_boundary"
+K_FIVE = "test_up_to_five_lines_are_shown_and_none_is_called_more"
+K_RES_TASK = "test_the_registers_task_key_is_reserved"
+K_RES_T = "test_a_one_letter_task_key_is_refused_by_format_not_as_reserved"
+K_RES_S = "test_the_no_arc_handle_letter_is_reserved_in_either_case"
+K_FORMAT = _ids("test_a_malformed_key_is_refused_before_anything_is_read",
+                "lowercase", "one-letter", "hyphen", "digit-first", "seven", "empty")
+K_NAME_FORMAT = _ids("test_a_name_that_is_not_one_folder_is_refused", "parent", "nested", "empty", "template")
+K_U_REFUSES = "test_an_unreadable_arc_yaml_on_any_ref_refuses_naming_the_ref_and_the_file"
+K_U_UTF8 = "test_a_file_that_is_not_utf_8_is_unreadable_too"
+K_U_WT = "test_an_unreadable_arc_yaml_in_the_working_tree_names_the_working_tree"
+# ---- the scaffold (step 1.8, slice A; AB-D22 (2)): tests/test_arc_scaffold.py ----
+ST = "test_arc_scaffold.py"
+S_GOLDEN = "test_the_scaffold_is_arc_yaml_and_one_file_per_arc_file"
+S_CHECKLIST_ONLY = "test_a_file_with_only_a_checklist_role_is_its_title"
+S_SHARED = "test_shared_roles_add_nothing"
+S_MARKERS = "test_markers_are_arc_markers_and_the_verifier_counts_them"
+S_SHARED_ANY = "test_a_shared_role_of_any_locator_is_not_the_scaffolds"
+S_REFUSED = "test_an_arc_role_the_scaffold_cannot_satisfy_is_refused"
+S_REFUSED_ALL = _ids(S_REFUSED, "field", "structural", "structural-matching-a-scaffold-heading", "unknown-type")
+#: Every scaffold test that builds from ARC_ROLES and expects no refusal.
+S_BUILDS = {S_GOLDEN, "test_its_arc_yaml_reads_back_as_the_meta", S_SHARED, "test_the_layout_names_the_arcs_folder",
+            "test_the_output_is_byte_stable", "test_the_input_register_is_not_changed",
+            "test_every_arc_role_is_found_in_the_scaffold",
+            "test_the_task_files_are_the_scaffolds_and_its_append_role_files_tasks", S_MARKERS,
+            "test_two_roles_on_one_block_make_one_marker_pair", S_SHARED_ANY}
 # ---- an amend is not harvest's subject boundary (AB-D21 (6)) ----
-HA_BETWEEN ="test_work_between_a_handoff_and_its_amend_is_still_listed"
+HA_BETWEEN = "test_work_between_a_handoff_and_its_amend_is_still_listed"
 HA_AT_HEAD = "test_an_amend_at_head_lists_the_work_before_it"
 HA_TWICE = "test_every_amend_of_one_session_is_skipped"
 HA_TITLED = "test_a_handoff_titled_amend_is_a_boundary"
@@ -1556,6 +1597,83 @@ MUTATIONS = [
      '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
      '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-")\n',
      _ids(LIVE_KEY_NOT, "no-digit"), LIVE_KEY_TESTS),
+    # ---- a new arc's key and name (step 1.8, slice A) — predicted before the first run ----
+    ("AK1 a symbolic ref is read as a place of its own", GITIO,
+     "        return [name for name, _, target in refs if not target]\n",
+     "        return [name for name, _, target in refs]\n", {KR_MANY}, KT),
+    ("AK2 remote-tracking refs are not read", GITIO,
+     '"--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"]', '"--format=%(refname)%00%(symref)", "refs/heads"]',
+     {KR_EVERY, KR_MANY, KR_REMOTE, KR_FOLDERS, K_WHERE} | _ids(K_TAKEN, "remote-tracking-only") | _ids(K_NAME, "remote-tracking-only"),
+     KT),
+    ("AK3 the working tree's arcs are not read", ARC_KEYS,
+     "_sightings_on_refs(git, arcs_folder) + _sightings_in_working_tree(arcs_folder))",
+     "_sightings_on_refs(git, arcs_folder))",
+     {KR_EVERY, KR_MANY, KR_WT, KR_BOTH, KR_FOLDERS, K_U_WT} | _ids(K_TAKEN, "working-tree-only")
+     | _ids(K_NAME, "working-tree-only"), KT),
+    ("AK4 a closed arc's key is free again", ARC_KEYS,
+     "        if record.meta.key == key:\n", '        if record.meta.key == key and record.meta.status == "open":\n',
+     _ids(K_TAKEN, "closed-arc"), KT),
+    ("AK5 a folder name differing by case alone is new", ARC_KEYS,
+     "        if folder.name.casefold() == name.casefold():\n", "        if folder.name == name:\n",
+     _ids(K_NAME, "case-alone", "working-tree-only"), KT),
+    ("AK6 a folder without arc.yaml is no name in use", ARC_KEYS,
+     "    folders = _grouped((s.name, s.where) for s in sightings)\n",
+     "    folders = _grouped((s.name, s.where) for s in sightings if s.meta or s.reason)\n",
+     {KR_STUB, KR_FOLDERS} | _ids(K_NAME, "no-arc-yaml"), KT),
+    ("AK7 an unreadable arc.yaml is passed over", ARC_KEYS,
+     "    for item in scan.unreadable:\n", "    for item in ():\n", {K_U_REFUSES, K_U_WT}, KT),
+    ("AK8 the tracked-text rule is not run", ARC_KEYS,
+     "    refuse_key_in_tracked_text(key, project)\n\n\n", "\n\n", {K_GPT, K_FIVE}, KT),
+    ("AK9 grep's lines are not held to the locator's boundary", ARC_KEYS,
+     "            if pattern.search(text)]", "            ]", {K_SCAN, K_GPT}, KT),
+    ("AK10 the register's task_key is not reserved", ARC_KEYS,
+     "    if key == register.task_key:\n", "    if False:\n", {K_RES_TASK}, KT),
+    ("AK11 the handle letter is reserved in lower case only", ARC_KEYS,
+     "    if key.casefold() == HANDLE_LETTER:\n", "    if key == HANDLE_LETTER:\n", _ids(K_RES_S, "upper"), KT),
+    ("AK12 the key's format is not checked first", ARC_KEYS,
+     "    refuse_malformed_key(key)\n    refuse_malformed_name", "    refuse_malformed_name",
+     K_FORMAT | {K_RES_T}, KT),
+    ("AK13 the arc's name is not checked", ARC_KEYS,
+     "    refuse_malformed_name(name, register)\n    refuse_reserved_key", "    refuse_reserved_key",
+     K_NAME_FORMAT, KT),
+    ("AK14 a blob that is not UTF-8 is read with replacements", ARC_KEYS,
+     "        text = content.decode(fileio.ENCODING)\n", '        text = content.decode(fileio.ENCODING, errors="replace")\n',
+     {K_U_UTF8}, KT),
+    ("AK15 another arc's key is never asked about", ARC_KEYS,
+     "    refuse_key_of_another_arc(key, scan)\n", "",
+     _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE}, KT),
+    ("AK16 a file beside the arc folders is read as one", GITIO,
+     ' if info.split()[1] == "tree"]', "]", {KR_FOLDERS}, KT),
+    ("AK17 binary files are grepped", GITIO,
+     '"git", "grep", "-z", "-n", "--no-column", "-I", ', '"git", "grep", "-z", "-n", "--no-column", ', {K_SCAN, K_GPT}, KT),
+    ("AK18 untracked files are grepped", GITIO,
+     '             "--", ":/"],', '             "--untracked", "--", ":/"],', {K_SCAN, K_GPT}, KT),
+    ("AK19 an ambiguous object is read as a header", GITIO,
+     "        if header.rsplit(\" \", 1)[-1] in _NOT_FOUND:\n", '        if header.endswith(" missing"):\n',
+     {"test_a_missing_or_ambiguous_object_is_none_and_keeps_its_place"}, KT),
+    # ---- the scaffold (step 1.8, slice A) — predicted before the first run ----
+    ("AS1 the scaffold writes ref: markers in an arc file (the proof refuses its own output)", SCAFFOLD,
+     'prefixes = {spec["locator"]["key"]: marker_prefix(spec) for', 'prefixes = {spec["locator"]["key"]: "ref" for',
+     S_BUILDS | S_REFUSED_ALL, ST),
+    ("AS2 no proof", SCAFFOLD, "    _prove(roles, files)\n", "", S_REFUSED_ALL, ST),
+    ("AS3 any region a locator finds will do", SCAFFOLD,
+     '    if (region.kind, region.interior) != (REF_BLOCK, ""):\n', "    if False:\n",
+     _ids(S_REFUSED, "structural-matching-a-scaffold-heading"), ST),
+    ("AS4 two roles on one block make two pairs (the proof refuses its own output)", SCAFFOLD,
+     '    prefixes = {spec["locator"]["key"]: marker_prefix(spec) for spec in specs if _is_block(spec)}\n'
+     '    return f"# {name}\\n" + "".join(_block(key, prefix) for key, prefix in prefixes.items())\n',
+     '    prefixes = [(spec["locator"]["key"], marker_prefix(spec)) for spec in specs if _is_block(spec)]\n'
+     '    return f"# {name}\\n" + "".join(_block(key, prefix) for key, prefix in prefixes)\n',
+     S_BUILDS | S_REFUSED_ALL, ST),
+    ("AS5 a checklist role's file is not made", SCAFFOLD,
+     '    return list(dict.fromkeys(spec["file"] for spec in roles.values()))\n',
+     '    return list(dict.fromkeys(spec["file"] for spec in roles.values() if _is_block(spec)))\n',
+     {S_CHECKLIST_ONLY}, ST),
+    ("AS6 a file has no title", SCAFFOLD,
+     '    return f"# {name}\\n" + "".join(', '    return "" + "".join(', {S_GOLDEN, S_CHECKLIST_ONLY, S_SHARED_ANY}, ST),
+    ("AS7 shared roles are scaffolded too", SCAFFOLD,
+     '    return {role: spec for role, spec in own.items() if spec["scope"] == "arc"}\n',
+     "    return dict(own)\n", {S_GOLDEN, S_SHARED, S_MARKERS, S_SHARED_ANY}, ST),
 ]
 
 
