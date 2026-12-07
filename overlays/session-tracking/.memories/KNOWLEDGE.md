@@ -131,7 +131,33 @@ Around it:
 - Mutation table gotchas (step 1.7): rows anchor on exact source lines — adding a keyword to a
   constructor call made two rows STALE, re-anchor in the same change; a mutation that defaults
   with `or` also swallows YAML's falsy retypings (`NO` → `False`); pytest's `pythonpath = ["src"]`
-  overrides `PYTHONPATH`, so an old engine under pytest needs `-o pythonpath=`.
+  overrides `PYTHONPATH`, so an old engine under pytest needs `-o pythonpath=`. New tests are
+  often reddened by OLDER rows of the same file — re-derive every row of a test file after adding
+  to it. The Edit tool trims trailing spaces, so an anchor ending in a space stops matching.
+- `arcs/` (step 1.8; ARC-D8/D11/D13, AB-D22) — `st-arc`. `keys` (a new arc's checks, and
+  `scan_arcs`: every local branch and remote-tracking ref AS THEY ARE, never fetched, plus the
+  working tree; a closed arc keeps its key; the tracked-text rule is ONE `git grep` filtered by
+  `locator.key_prefix_pattern`) and `scaffold` (the arc folder derived from the register, proved
+  with `locate`; an arc role may use `ref_block` or `checklist` only) write nothing. `lifecycle`
+  runs `start` / `adopt` / `bind` / `close` as ONE commit or nothing: all refusals first, then
+  each git step on an undo stack, unwound in reverse. Measured: with a failing post-checkout hook
+  `git switch` and `git worktree add` take effect AND exit 1 — so those undos are pushed BEFORE
+  the step and judge by state. Commits name their paths (`git commit -- paths`). `start` re-reads
+  the register and re-runs the key checks in the NEW checkout; `--worktree` writes and commits in
+  the new worktree, and is refused under a configured external tracking root. `ArcGit` subclasses
+  the handoff's adapter, which never creates branches. Subjects start `chore(session-arc): `,
+  which harvest's legacy listing leaves out. `list` shows one record per arc name when refs
+  disagree: its own bound branch, then the later bind, then the working tree.
+- `st-arc close` (`arcs/closing.py`) — on the arc's BOUND branch only; after a merge-back that is
+  `bind`, then `close`. Moves each OPEN task with its extent to the end of the shared task-append
+  region, found by property (shared scope AND `is_task_append` — the arc's own append role passes
+  `is_task_append` too); ids kept; done and `- [~]` lines stay; sets `status: closed` only. **A
+  task's extent** (`locator.open_task_extents`, THE definition) is its line plus the INDENTED body
+  under it — "up to the next task line, heading or marker" swallowed a `---` line, the next
+  section's prose and a `- [~]` task on the real files. **Conservation** (`prove_conserved`, six
+  clauses) runs before any write and reads only texts, never the mover's extents. Gotcha:
+  `git worktree repair` (git 2.34) does NOT re-link a COPIED worktree — rewrite both link files
+  (`test_arc_exit.Story.copy`).
 - `handoff/harvest.py` `--arc NAME` (step 1.6) — the boundary is the arc's `last_handoff_head`,
   the commit its last handoff was made ON TOP OF; so the range holds the handoff's own commit,
   dropped for touching only files a HANDOFF WRITES (`written_by_a_handoff`: a shared role's file,
@@ -465,6 +491,10 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 
 <!-- ref:session-tracking-hazards -->
 ## Operational hazards
+
+- **A closed arc's OLD branch or worktree still says `status: open`**, so a handoff there is
+  accepted (pinned in `tests/test_arc_exit.py`, step 1.8). Merged is not closed, and closed on the
+  default branch does not reach the other branches.
 
 - **Reinstall blast radius (shared engine, per-repo writes).** Running the installer with
   `--target <llm-repo> --install-level user` to "just refresh the engine" ALSO reconciles

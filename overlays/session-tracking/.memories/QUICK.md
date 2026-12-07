@@ -40,12 +40,18 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1314 in the package, plus 9 ref-indexing and 73 installer
-  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 315 rows
-  (`overlays/scripts/mutate-goldens.sh`). The root `make test-overlays` does NOT forward `ARGS` —
+- **Tests:** 1578 in the package (6 skipped), plus 9 ref-indexing and 73 installer
+  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 466 rows
+  (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
+  background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
 - **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
   `tests/test_register_tasks.py`, `test_handoff_v2_tasks.py`, `test_handoff_v2_amend.py`.
+- **`st-arc` is complete since step 1.8** (`src/sessiontracking/arcs/`, AB-D22): `start
+  [--worktree]`, `adopt`, `bind`, `close`, `list`, schema 2 only, each writing subcommand ONE
+  commit or nothing. Its launcher is on PATH only after `uv tool install --editable` is re-run.
+  Phase 1's exit test is `tests/test_arc_exit.py`. Fixtures use the key `ZZ`: never write an id of
+  a live arc key (`P3`) in tracked text — `tests/test_live_key_examples.py` pins it.
 - **Key files:** `pyproject.toml`, `src/sessiontracking/`, `tests/`, `manifest.yaml`,
   `files/handoff/run-handoff.sh` (shim), `files/registry.yaml`, `files/resume.yaml`,
   `files/resume.sh` (shim), `files/rotate-session-log.sh`,
