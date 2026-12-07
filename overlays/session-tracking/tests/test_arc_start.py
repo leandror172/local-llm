@@ -411,6 +411,36 @@ def test_a_rejected_commit_leaves_the_checkout_as_it_was(scratch, detached):
     assert (rc, result["status"]) == (0, "committed"), result                   # in the retry's way
 
 
+def test_a_branch_point_with_no_register_is_refused_and_undone(scratch):
+    scratch.git("checkout", "-q", "-b", "noreg", "main")
+    scratch.git("rm", "-q", ".claude/handoff/registry.yaml")
+    scratch.git("commit", "-q", "-m", "no register")
+    scratch.git("checkout", "-q", "feat/here")
+    before = scratch.state()
+
+    rc, result = scratch.arc("start", ARC, "--key", "ZZ", "--from", "noreg")
+
+    assert (rc, result["status"], result["rolled_back"]) == (1, "branch_error", True), result
+    assert "has no register this can read" in result["reason"]
+    assert scratch.state() == before
+
+
+@pytest.mark.parametrize("worktree", [False, True], ids=["in-place", "worktree"])
+def test_a_post_checkout_hook_that_fails_is_undone_too(scratch, worktree):
+    """`git switch` and `git worktree add` take effect and STILL exit 1 when a post-checkout hook
+    fails (measured): the undo of each is pushed before its step, and judges by state."""
+    hook = scratch.project / ".git" / "hooks" / "post-checkout"
+    _write(hook, "#!/bin/sh\necho 'refused by the fixture' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    before = scratch.state()
+
+    rc, result = scratch.arc("start", ARC, "--key", "ZZ", *(["--worktree"] if worktree else []))
+
+    assert (rc, result["status"], result["rolled_back"]) == (1, "failed", True), result
+    assert "refused by the fixture" in result["reason"]
+    assert scratch.state() == before
+
+
 # ---- with a worktree -----------------------------------------------------------------------------
 
 def test_with_worktree_the_arc_is_committed_inside_a_sibling_worktree(scratch):
@@ -513,6 +543,21 @@ def test_a_branch_that_moved_during_the_command_is_left_in_place_and_said(scratc
     assert "rejected by the fixture" in result["reason"] and "left in place" in result["reason"]
     assert scratch.git("log", "-1", "--format=%s", ARC) == "moved by the fixture"   # kept
     assert not (scratch.base / f"{PROJECT}-{ARC}").exists()        # the rest WAS undone
+
+
+def test_a_worktree_git_cannot_create_leaves_nothing_and_says_failed(scratch):
+    """`git worktree add` fails BEFORE making the folder: its undo, pushed already, must find nothing
+    to remove rather than report a failed rollback."""
+    locked = scratch.base / "locked"
+    locked.mkdir()
+    locked.chmod(0o555)
+    try:
+        before = scratch.state()
+        rc, result = scratch.arc("start", ARC, "--key", "ZZ", "--worktree", str(locked / "zz"))
+        assert (rc, result["status"], result["rolled_back"]) == (1, "failed", True), result
+        assert scratch.state() == before
+    finally:
+        locked.chmod(0o755)
 
 
 def test_with_worktree_a_schema_1_branch_point_is_refused_and_undone(scratch):

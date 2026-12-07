@@ -369,6 +369,12 @@ L_EMPTY = "test_a_schema_2_repository_with_no_arcs_says_so"
 E_ADOPT_HARVEST = "test_an_adopted_arcs_first_harvest_is_the_work_since_the_last_legacy_handoff"
 E_NOARC_HARVEST = "test_a_harvest_outside_any_arc_does_not_list_an_arc_commands_commit"
 E_SCHEMA1 = "test_every_subcommand_refuses_a_schema_1_register"
+TS_NOREG = "test_a_branch_point_with_no_register_is_refused_and_undone"
+TS_HOOK = "test_a_post_checkout_hook_that_fails_is_undone_too"
+TS_WTLOCKED = "test_a_worktree_git_cannot_create_leaves_nothing_and_says_failed"
+B_OTHER_UNREADABLE = "test_bind_with_another_arcs_arc_yaml_unreadable_is_refused"
+B_UNREADABLE = "test_bind_an_unreadable_arc_yaml_is_refused_with_its_reason"
+E_OUTSIDE_ROOT = _ids("test_a_tracking_root_outside_the_repository_is_refused", "list", "adopt")
 E_SCAFFOLD = _ids("test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_stays", "adopt", "start")
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
@@ -1780,18 +1786,20 @@ MUTATIONS = [
     # ---- st-arc (step 1.8, slice B) — every set predicted BEFORE the first run ----
     # start (test_arc_start.py)
     ("SS1 start does not switch to the new branch", LIFECYCLE,
-     "    here.git.switch(plan.branch)\n    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n",
-     "", {TS_MAIN, TS_FROM, TS_BEHIND, TS_REF1, TS_TEXT}, SST),
+     "    here.git.switch(plan.branch)\n", "",
+     {TS_MAIN, TS_FROM, TS_BEHIND, TS_REF1, TS_TEXT, TS_NOREG} | _ids(TS_HOOK, "in-place"), SST),
     ("SS2 rollback does not switch back", LIFECYCLE,
      "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n", "",
-     TS_REJECTS | {TS_REF1, TS_TEXT}, SST),
+     TS_REJECTS | {TS_REF1, TS_TEXT, TS_NOREG} | _ids(TS_HOOK, "in-place"), SST),
     ("SS3 rollback leaves the new branch", LIFECYCLE,
-     "    git.delete_branch(branch)\n", "    pass\n", TS_REJECTS | {TS_REF1, TS_WTREJECT, TS_WTREF1, TS_TEXT}, SST),
+     "    git.delete_branch(branch)\n", "    pass\n",
+     TS_REJECTS | {TS_REF1, TS_WTREJECT, TS_WTREF1, TS_TEXT, TS_NOREG, TS_WTLOCKED} | _ids(TS_HOOK, "in-place", "worktree"),
+     SST),
     ("SS4 a branch that moved is deleted anyway", LIFECYCLE,
      "    if tip != commit:\n", "    if False:\n", {TS_MOVED}, SST),
     ("SS5 rollback leaves the worktree", LIFECYCLE,
-     "    undo.push(f\"remove the worktree {path}\", lambda: here.git.remove_worktree(path))\n", "",
-     {TS_WTREJECT, TS_WTREF1, TS_MOVED}, SST),
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n", "",
+     {TS_WTREJECT, TS_WTREF1, TS_MOVED} | _ids(TS_HOOK, "worktree"), SST),
     ("SS6 rollback leaves the new files staged", LIFECYCLE,
      "    undo.push(\"unstage the new files\", lambda: checkout.git.unstage_new(paths))\n", "", TS_REJECTS, SST),
     ("SS7 rollback leaves the folders it made", LIFECYCLE,
@@ -1819,7 +1827,7 @@ MUTATIONS = [
      "    if False:\n        raise BranchRefusal(\n            f\"no default branch", {TS_NODEF}, SST),
     ("SS16 --from is ignored", LIFECYCLE,
      "    if from_ref is not None:\n", "    if False:\n",
-     {TS_FROM, TS_NODEF, TS_AHEAD, TS_NOREF, TS_REF1, TS_WTREF1, TS_TEXT}, SST),
+     {TS_FROM, TS_NODEF, TS_AHEAD, TS_NOREF, TS_REF1, TS_WTREF1, TS_TEXT, TS_NOREG}, SST),
     ("SS17 a branch that exists is not refused", LIFECYCLE,
      '    if git.commit_of(f"refs/heads/{branch}") is not None:\n', "    if False:\n", {TS_EXISTS}, SST),
     ("SS18 branch names are not checked", LIFECYCLE,
@@ -1832,7 +1840,7 @@ MUTATIONS = [
      'return self._answers(["check-ref-format", "--branch", name]).returncode == 0 \\\n            and ',
      "return ", _ids(TS_BADNAME, "leading-dash"), SST),
     ("SS21 a worktree folder that exists is not refused", LIFECYCLE,
-     "    if path.exists():\n", "    if False:\n", {TS_WTEXISTS}, SST),
+     "    if path.exists():\n        raise CheckoutRefusal(", "    if False:\n        raise CheckoutRefusal(", {TS_WTEXISTS}, SST),
     ("SS22 a worktree folder's missing parent is not refused", LIFECYCLE,
      "    if not path.parent.is_dir():\n", "    if False:\n", {TS_WTPARENT}, SST),
     ("SS23 a shared tracking root is not refused for --worktree", LIFECYCLE,
@@ -1951,6 +1959,46 @@ MUTATIONS = [
     ("SE6 adopt records a harvest boundary (its first harvest is not the legacy one)", LIFECYCLE,
      "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
      {E_ADOPT_HARVEST}, SEN),
+    # the advisor's review of slice B — each predicted before its first run
+    ("SS30 the switch's undo is pushed after the switch", LIFECYCLE,
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n"
+     "    here.git.switch(plan.branch)\n",
+     "    here.git.switch(plan.branch)\n"
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n",
+     _ids(TS_HOOK, "in-place"), SST),
+    ("SS31 the worktree's undo is pushed after the add", LIFECYCLE,
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n"
+     "    here.git.add_worktree(path, plan.branch)\n",
+     "    here.git.add_worktree(path, plan.branch)\n"
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n",
+     _ids(TS_HOOK, "worktree"), SST),
+    ("SS32 switching back trusts git's exit code", LIFECYCLE,
+     "    try:\n        git.switch(name) if kind == \"branch\" else git.switch_detached(name)\n"
+     "    except GitStepError:\n        if _where(git) != where:\n            raise\n",
+     "    git.switch(name) if kind == \"branch\" else git.switch_detached(name)\n",
+     _ids(TS_HOOK, "in-place"), SST),
+    ("SS33 a branch point with no register is the setup's error", LIFECYCLE,
+     "        raise BranchRefusal(f\"the branch point {point.label} has no register this can read: {exc}\") from exc\n",
+     "        raise\n", {TS_NOREG}, SST),
+    ("SS34 a worktree that was never made is removed anyway", LIFECYCLE,
+     "    if path.exists():\n        git.remove_worktree(path)\n", "    git.remove_worktree(path)\n",
+     {TS_WTLOCKED}, SST),
+    ("SB22 another arc's unreadable arc.yaml is skipped", LIFECYCLE,
+     "        except ArcError as exc:\n            raise ArcCommandRefusal(f\"{exc} — it cannot be read, so it cannot be shown NOT",
+     "        except ArcError as exc:\n            continue\n            raise ArcCommandRefusal(f\"{exc} — it cannot be read, so it cannot be shown NOT",
+     {B_OTHER_UNREADABLE}, SAB),
+    ("SB23 bind's own unreadable arc.yaml is a tool bug", LIFECYCLE,
+     "        raise ArcCommandRefusal(f\"{exc} — it cannot be read, so the arc cannot be bound.",
+     "        raise\n        raise ArcCommandRefusal(f\"{exc} — it cannot be read, so the arc cannot be bound.",
+     {B_UNREADABLE}, SAB),
+    ("SE7 a tracking root outside the repository is not refused", LIFECYCLE,
+     "        roots.tracking.resolve().relative_to(roots.project.resolve())\n", "        pass\n", E_OUTSIDE_ROOT, SEN),
+    ("SE8 the arcs folder is spelled, not the layout's", LIFECYCLE,
+     "        return self.roots.tracking / self.register.layout.arcs\n", "        return self.roots.tracking / \"arcs\"\n",
+     {"test_the_arcs_folder_is_the_layouts"}, SEN),
+    ("SE9 outside any repository the cwd is taken for one", ARC_CLI,
+     "    if done.returncode != 0:\n        raise NotARepository(", "    if False:\n        raise NotARepository(",
+     {"test_outside_any_repository_st_arc_says_so"}, SEN),
 ]
 
 

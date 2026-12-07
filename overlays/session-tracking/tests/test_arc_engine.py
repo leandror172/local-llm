@@ -280,3 +280,45 @@ def test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_
     assert "a new arc's file holds only what the scaffold writes" in result["reason"]
     assert result.get("rolled_back", True) is True                 # start had begun: it says so
     assert (scratch.git("for-each-ref"), scratch.git("status", "--porcelain", "--untracked-files=all")) == before
+
+
+@pytest.mark.parametrize("command", [["list"], ["adopt", ARC, "--key", "ZZ"]], ids=["list", "adopt"])
+def test_a_tracking_root_outside_the_repository_is_refused(scratch, command):
+    outside = scratch.base / "tracking"
+    shutil.copytree(scratch.project / ".claude", outside)
+    scratch.git("config", "--local", "sessiontracking.root", str(outside))
+    before = scratch.git("for-each-ref"), scratch.git("status", "--porcelain", "--untracked-files=all")
+
+    rc, result = scratch.arc(*command)
+
+    assert (rc, result["status"]) == (2, "error"), result
+    assert "is outside this repository" in result["reason"]
+    assert (scratch.git("for-each-ref"), scratch.git("status", "--porcelain", "--untracked-files=all")) == before
+
+
+LAYOUT_REGISTRY = """\
+version: 2
+layout:
+  arcs: work
+roles:
+  arc-status:
+    scope: arc
+    file: work/{arc}/context.md
+    locator: {type: ref_block, key: status}
+    write_mode: replace
+"""
+
+
+def test_the_arcs_folder_is_the_layouts(scratch):
+    (scratch.project / ".claude" / "handoff" / "registry.yaml").write_text(LAYOUT_REGISTRY)
+    scratch.git("commit", "-q", "-am", "arcs live in work/")
+
+    rc, adopted = scratch.arc("adopt", ARC, "--key", "ZZ")
+    assert (rc, adopted["status"]) == (0, "committed"), adopted
+    assert (scratch.project / ".claude" / "work" / ARC / "arc.yaml").is_file()
+
+    rc, listed = scratch.arc("list", "--json")
+    assert [row["name"] for row in listed["arcs"]] == [ARC]
+    rc, second = scratch.arc("adopt", "other", "--key", "EX")        # the bound-here check reads it too
+    assert (rc, second["status"]) == (1, "arc_error"), second
+    assert f"already bound to the open arc '{ARC}'" in second["reason"]

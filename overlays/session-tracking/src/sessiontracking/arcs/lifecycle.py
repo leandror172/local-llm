@@ -27,7 +27,8 @@ harvest boundary.
 
 Undo order matters and is the stack's: unstage, remove the files, remove the folders this made, then
 switch back (in place) or remove the worktree, then delete the branch — only while it still points at
-the branch point.
+the branch point. The switch's and the worktree's undos are pushed BEFORE their step and judge by
+state: with a failing post-checkout hook, both steps take effect and still exit 1 (measured).
 """
 
 from __future__ import annotations
@@ -195,8 +196,9 @@ class _StartPlan:
 def _start_in_place(here: Checkout, plan: _StartPlan, undo: "_Undo") -> Outcome:
     came_from = _where(here.git)
     _create_branch(here.git, plan, undo)
-    here.git.switch(plan.branch)
+    # Pushed BEFORE the step: a failing post-checkout hook makes `git switch` exit 1 AFTER switching.
     undo.push(f"switch back to {came_from[1]}", lambda: _return_to(here.git, came_from))
+    here.git.switch(plan.branch)
     commit = _scaffold_at_the_branch_point(here.roots.project, plan, undo)
     return _started(plan, commit, None, f"this checkout is now on branch '{plan.branch}'. Hand off with "
                                         f"`st-handoff --payload <file> --arc {plan.name}`.")
@@ -204,8 +206,9 @@ def _start_in_place(here: Checkout, plan: _StartPlan, undo: "_Undo") -> Outcome:
 
 def _start_in_a_worktree(here: Checkout, plan: _StartPlan, path: Path, undo: "_Undo") -> Outcome:
     _create_branch(here.git, plan, undo)
+    # Pushed BEFORE the step, as the switch's is: `git worktree add` also exits 1 after adding it.
+    undo.push(f"remove the worktree {path}", lambda: _remove_worktree_if_there(here.git, path))
     here.git.add_worktree(path, plan.branch)
-    undo.push(f"remove the worktree {path}", lambda: here.git.remove_worktree(path))
     commit = _scaffold_at_the_branch_point(path, plan, undo)
     return _started(plan, commit, path, f"start the harness in {path} — branch '{plan.branch}' is checked "
                                         f"out there, and this checkout did not move.")
@@ -570,8 +573,19 @@ def _where(git: ArcGit) -> Tuple[str, str]:
 
 
 def _return_to(git: ArcGit, where: Tuple[str, str]) -> None:
+    """Back where the checkout was — judged by where it IS, not by git's exit code: a failing
+    post-checkout hook makes a switch that happened exit 1."""
     kind, name = where
-    git.switch(name) if kind == "branch" else git.switch_detached(name)
+    try:
+        git.switch(name) if kind == "branch" else git.switch_detached(name)
+    except GitStepError:
+        if _where(git) != where:
+            raise
+
+
+def _remove_worktree_if_there(git: ArcGit, path: Path) -> None:
+    if path.exists():
+        git.remove_worktree(path)
 
 
 def _delete_if_unmoved(git: ArcGit, branch: str, commit: str) -> None:

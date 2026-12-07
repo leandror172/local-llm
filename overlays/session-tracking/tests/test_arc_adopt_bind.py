@@ -428,6 +428,16 @@ def test_bind_an_unreadable_arc_yaml_is_refused_with_its_reason(scratch):
     assert scratch.state() == before
 
 
+def test_bind_with_another_arcs_arc_yaml_unreadable_is_refused(scratch):
+    scratch.on("feat/b")
+    scratch.commit_file(".claude/arcs/broken/arc.yaml", "key: [\n", "an unreadable arc.yaml")
+    before = scratch.state()
+    rc, result = scratch.arc("bind", "alpha")
+    assert (rc, result["status"]) == (1, "arc_error"), result
+    assert "cannot be shown NOT to be bound to this branch" in result["reason"]
+    assert scratch.state() == before
+
+
 def test_bind_a_name_that_is_not_one_folder_is_refused(scratch):
     rc, result = scratch.arc("bind", "a/b")
     assert (rc, result["status"]) == (1, "arc_error"), result
