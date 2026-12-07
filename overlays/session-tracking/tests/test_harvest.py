@@ -229,7 +229,7 @@ def test_port_writes_gits_stderr_verbatim_and_returns_its_code(tmp_path, monkeyp
     def failing_list(repo_root, boundary):
         raise harvest.GitError(128, "fatal: x\n")
 
-    monkeypatch.setattr(harvest, "find_boundary", lambda repo_root: "abc123")
+    monkeypatch.setattr(harvest, "find_boundary", lambda repo_root: harvest.SubjectBoundary("abc123"))
     monkeypatch.setattr(harvest, "list_subjects", failing_list)
     out, err = io.StringIO(), io.StringIO()
 

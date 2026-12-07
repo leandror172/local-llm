@@ -108,8 +108,8 @@ Around it:
   (`tracking_error`). Same `resolve` and `_guarded` as a handoff. The mode travels in the run
   directory's `mode` file; `--amend` beside `--id` / `--abort` is refused under schema 2 only; the
   JSON `amend` comes from that file, never the subject. OUTSIDE an arc, and on `--arc`'s legacy
-  fallback, the amend's commit IS harvest's subject boundary: work between the handoff and the
-  amend drops out (as under schema 1).
+  fallback, harvest's subject boundary SKIPS amends and does not list them (both schemas; see the
+  `harvest.py` bullet below), so work between the handoff and the amend stays in the next harvest.
 - `register/schema.py` tasks (step 1.7, AB-D21 (2)/(3)) — a schema-2 register states a top-level
   `task_key:` (default `T`; `[A-Z][A-Z0-9]{0,5}`; stated-but-empty REFUSED; schema 1 never reads
   it → `Register.task_key is None`), and an unknown top-level key is refused (`task-key:`). A TASK
@@ -150,6 +150,10 @@ Around it:
 - `handoff/rotation.py` — session-log rotation, called in-process by `mechanics.rotate`
   (session-arcs step 0.2); `handoff/harvest.py` — `st-harvest` (step 0.3): boundary walks ALL
   parents and matches the subject; both listings `--first-parent --no-merges` (AB-D1/D8/D9).
+  An AMEND is neither the boundary nor listed (AB-D21 (6)): titled exactly `amend` AND repeating a
+  handle an OLDER handoff subject carries — a handoff mints its handle, an amend never does, so a
+  handoff TITLED "amend" is still a boundary. Limit (pinned): an amend whose handoff is not in the
+  history is the boundary, as before. Read from the subjects already fetched; dropped by SHA.
   Both are pinned by goldens (`tests/test_{rotate,harvest}_golden.py`), run in-process AND through
   the shipped `.sh`, which since step 0.7 is a thin POSIX wrapper over `st-rotate` (`rotation.cli`)
   / `st-harvest`. Wrapper tests get their engine from `conftest.py`'s `st_engine` (launchers over

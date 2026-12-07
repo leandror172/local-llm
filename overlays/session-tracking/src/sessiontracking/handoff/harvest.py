@@ -4,14 +4,25 @@ Prints the subjects of the commits a handoff should credit, newest first, one pe
 session-handoff skill can seed "what was done".
 
 **Boundary** — the newest commit, in ``git log``'s default date order walking ALL parents, whose
-SUBJECT starts with ``HANDOFF_PREFIX``. Walking second parents is load-bearing: in the ``71c1fa0``
-shape the previous handoff is reachable only through a merge's second parent, so a first-parent
-boundary search finds nothing and silently falls back (mutation H3). Matching the SUBJECT only is
-AB-D8: the bash's ``--grep`` also matched body lines, so a commit quoting a handoff became the
-boundary.
+SUBJECT starts with ``HANDOFF_PREFIX`` and that is not an AMEND. Walking second parents is
+load-bearing: in the ``71c1fa0`` shape the previous handoff is reachable only through a merge's
+second parent, so a first-parent boundary search finds nothing and silently falls back (mutation
+H3). Matching the SUBJECT only is AB-D8: the bash's ``--grep`` also matched body lines, so a commit
+quoting a handoff became the boundary.
+
+**An amend is not the boundary** (AB-D21 (6)): work committed between a handoff and its amend
+belongs to the next harvest. An amend's subject is ``… session <handle> — amend`` under both
+schemas, and a handoff TITLED "amend" has the very same subject (under schema 2 both carry a
+``Handoff-Run`` trailer too). What tells them apart is the handle: a handoff MINTS a new one, an
+amend repeats the newest one. So an amend is a handoff-subject commit titled exactly ``amend``
+whose handle an OLDER handoff-subject commit of the same walk already carries — read from the
+subjects this search already fetched, no further git call. The limit, pinned by a test: when the
+handoff an amend names is not in the history (rewritten away, or a ``LATEST`` seeded by migration),
+the amend is taken for a handoff and is the boundary, as it always was.
 
 **Listing** — ``--first-parent --no-merges`` (AB-D1), after a boundary AND in the fallback (AB-D9):
-a merge, and everything a merge brought in, is not this line of work's.
+a merge, and everything a merge brought in, is not this line of work's. An amend's own commit is
+not listed either: it is dropped by the SHA its classification gave, never by re-reading subjects.
 
 **Fallback** — no boundary: ``FALLBACK_NOTE`` on stderr, then the last ``FALLBACK_COUNT`` commits.
 
@@ -42,8 +53,9 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, TextIO
+from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
 from sessiontracking.arc import ArcError, load_arc
 from sessiontracking.console import use_utf8_output
@@ -53,6 +65,9 @@ from sessiontracking.register import (
 from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
+#: The title both engines give an amend's commit: ``orchestrator._commit_message`` (schema 1) and
+#: ``schema2.AMEND_TITLE``. Kept apart on purpose — the seam tests make each writer's drift fail here.
+AMEND_TITLE = "amend"
 FALLBACK_COUNT = 20
 FALLBACK_NOTE = (
     "handoff-harvest: no 'chore(session-handoff): session ' commit found; "
@@ -87,38 +102,75 @@ def run_git(repo_root: Path, *args: str) -> str:
     return result.stdout
 
 
-def find_boundary(repo_root: Path) -> Optional[str]:
-    """The SHA of the newest handoff commit, or ``None`` when there is none.
+@dataclass(frozen=True)
+class SubjectBoundary:
+    """The legacy boundary: ``sha`` of the newest handoff commit that is not an amend (``None``: there
+    is none, fall back), and the SHAs of every amend — never listed as work."""
+
+    sha: Optional[str]
+    amends: FrozenSet[str] = frozenset()
+
+
+def handoff_commits(repo_root: Path) -> List[Tuple[str, str]]:
+    """``(sha, subject)`` of every commit whose SUBJECT starts with ``HANDOFF_PREFIX``, newest first.
 
     Runs ``git log --format=%H%x1f%s --grep=^chore(session-handoff): session `` — the ``--grep``
-    only PRE-FILTERS candidates (it also matches body lines) — and returns the SHA of the FIRST
-    output line whose subject (the text after the ``\\x1f``) starts with ``HANDOFF_PREFIX``.
-    No ``--first-parent`` here: the search must walk second parents. A ``GitError`` (for example a
-    repository with no commits yet) also means ``None``, as the bash's ``|| true`` did.
+    only PRE-FILTERS candidates (it also matches body lines). No ``--first-parent``: the search must
+    walk second parents. A ``GitError`` (for example a repository with no commits yet) means none,
+    as the bash's ``|| true`` did.
     """
     try:
         output = run_git(repo_root, "log", "--format=%H%x1f%s", "--grep=^chore(session-handoff): session ")
     except GitError:
-        return None
+        return []
+    found = []
     for line in output.splitlines():
         sha, _, subject = line.partition("\x1f")
         if subject.startswith(HANDOFF_PREFIX):
-            return sha
-    return None
+            found.append((sha, subject))
+    return found
 
 
-def list_subjects(repo_root: Path, boundary: Optional[str]) -> List[str]:
-    """The subjects to credit, newest first, without their newlines.
+def handle_and_title(subject: str) -> Tuple[str, str]:
+    """A handoff subject's handle (``146``, ``P3#1``, ``s143``) and its title, split at the first
+    `` — `` — a title may hold more of them, a handle never does."""
+    handle, _, title = subject[len(HANDOFF_PREFIX):].partition(" — ")
+    return handle, title
 
-    - ``boundary`` given: ``git log --first-parent --no-merges --format=%s <boundary>..HEAD``.
-    - ``boundary`` is ``None``: ``git log -n 20 --first-parent --no-merges --format=%s``.
+
+def amend_commits(handoffs: Sequence[Tuple[str, str]]) -> FrozenSet[str]:
+    """The SHAs of the amends among ``handoffs`` (newest first): titled exactly ``AMEND_TITLE`` AND
+    repeating a handle an OLDER one carries. A handoff mints its handle; an amend never does."""
+    seen, amends = set(), set()
+    for sha, subject in reversed(handoffs):
+        handle, title = handle_and_title(subject)
+        if title == AMEND_TITLE and handle in seen:
+            amends.add(sha)
+        seen.add(handle)
+    return frozenset(amends)
+
+
+def find_boundary(repo_root: Path) -> SubjectBoundary:
+    """The newest handoff commit that is not an amend, and the amends — see the module doc."""
+    handoffs = handoff_commits(repo_root)
+    amends = amend_commits(handoffs)
+    newest = next((sha for sha, _ in handoffs if sha not in amends), None)
+    return SubjectBoundary(newest, amends)
+
+
+def list_subjects(repo_root: Path, boundary: SubjectBoundary) -> List[str]:
+    """The subjects to credit, newest first, without their newlines — the amends left out.
+
+    - ``boundary.sha`` given: ``git log --first-parent --no-merges <sha>..HEAD``.
+    - ``boundary.sha`` is ``None``: ``git log -n 20 --first-parent --no-merges``.
     An empty range gives ``[]``. A ``GitError`` propagates.
     """
-    if boundary:
-        args = [*LIST_FLAGS, "--format=%s", f"{boundary}..HEAD"]
+    if boundary.sha:
+        args = [*LIST_FLAGS, "--format=%H%x1f%s", f"{boundary.sha}..HEAD"]
     else:
-        args = [*LIST_FLAGS, "--format=%s", "-n", str(FALLBACK_COUNT)]
-    return run_git(repo_root, "log", *args).splitlines()
+        args = [*LIST_FLAGS, "--format=%H%x1f%s", "-n", str(FALLBACK_COUNT)]
+    listed = (line.partition("\x1f") for line in run_git(repo_root, "log", *args).splitlines())
+    return [subject for sha, _, subject in listed if sha not in boundary.amends]
 
 
 # ---- an arc's own boundary (step 1.6) ------------------------------------------------------------
@@ -213,8 +265,8 @@ def main(
 
     ``--repo-root`` defaults to the current directory (git finds the repository from any folder
     inside it). ``argv`` of ``None`` means ``sys.argv[1:]``. Then:
-    1. ``boundary = find_boundary(repo_root)``; when it is ``None``, print ``FALLBACK_NOTE`` to
-       ``err``.
+    1. ``boundary = find_boundary(repo_root)``; when its ``sha`` is ``None``, print
+       ``FALLBACK_NOTE`` to ``err``.
     2. Print each subject from ``list_subjects(repo_root, boundary)`` to ``out``, one per line.
     3. Return 0. If ``list_subjects`` raises ``GitError``, write its ``stderr`` to ``err`` and return
        its ``returncode``.
@@ -241,7 +293,7 @@ def main(
             return done
 
     boundary = find_boundary(repo_root)
-    if boundary is None:
+    if boundary.sha is None:
         print(FALLBACK_NOTE, file=err)
     try:
         subjects = list_subjects(repo_root, boundary)

@@ -242,6 +242,15 @@ A_BOUND_LATE = "test_an_arc_bound_to_the_branch_between_an_amends_stage_and_prom
 #: amend run as a handoff breaks (the handoff then builds an entry from a payload that has none).
 A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A_REPEATED, A_BOUNDARY, A_FLAG,
                A_ENTRY_GONE, A_CROSS} | _ids(A_TITLE, "blank", "spaces") | A_ROLLBACK)
+# ---- an amend is not harvest's subject boundary (AB-D21 (6)) ----
+HA_BETWEEN = "test_work_between_a_handoff_and_its_amend_is_still_listed"
+HA_AT_HEAD = "test_an_amend_at_head_lists_the_work_before_it"
+HA_TWICE = "test_every_amend_of_one_session_is_skipped"
+HA_TITLED = "test_a_handoff_titled_amend_is_a_boundary"
+HA_UNPAIRED = "test_an_amend_no_older_handoff_names_is_the_boundary_as_before"
+HA_SUFFIX = "test_a_title_that_only_ends_in_amend_is_a_title"
+HA_NO_ARC = "test_without_an_arc_work_between_a_handoff_and_its_amend_is_still_listed"
+HA_FALLBACK = "test_on_the_arcs_fallback_work_between_a_handoff_and_its_amend_is_still_listed"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -1128,7 +1137,7 @@ MUTATIONS = [
      "    if not is_ancestor(repo_root, sha):\n", "    if False:\n",
      {"test_a_boundary_that_is_no_longer_an_ancestor_falls_back_and_says_so",
       "test_with_no_legacy_boundary_either_it_is_the_last_twenty_and_both_notes",
-      "test_a_recorded_commit_this_clone_does_not_have_falls_back_the_same_way"}, "test_harvest_arc.py"),
+      "test_a_recorded_commit_this_clone_does_not_have_falls_back_the_same_way", HA_FALLBACK}, "test_harvest_arc.py"),
     ("X5 an arc's listing follows second parents (AB-D1 undone)", HARVEST_PY,
      '"log", *LIST_FLAGS,\n                     "--name-only"', '"log",\n                     "--name-only"',
      {"test_what_a_merge_brought_in_is_not_the_arcs_work"}, "test_harvest_arc.py"),
@@ -1150,6 +1159,36 @@ MUTATIONS = [
      "            project = repo_root\n",
      {"test_an_arc_is_found_from_a_subfolder_with_no_repo_root",
       "test_outside_any_repository_an_arc_harvest_says_so"}, "test_harvest_arc.py"),
+    # ---- an amend is not the subject boundary (AB-D21 (6)); predictions written before the run ----
+    ("HA1 no amend is ever recognised", HARVEST_PY,
+     "        if title == AMEND_TITLE and handle in seen:\n", "        if False:\n",
+     _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED)),
+    ("HA2 no amend is ever recognised (schema-2 subjects, no arc and --arc's fallback)", HARVEST_PY,
+     "        if title == AMEND_TITLE and handle in seen:\n", "        if False:\n",
+     {HA_NO_ARC, HA_FALLBACK}, "test_harvest_arc.py"),
+    ("HA3 the title alone makes an amend (no pairing with an older handle)", HARVEST_PY,
+     "        if title == AMEND_TITLE and handle in seen:\n", "        if title == AMEND_TITLE:\n",
+     _both(HA_TITLED) | _both(HA_UNPAIRED)),
+    ("HA4 the pairing reads NEWER handoffs, not older", HARVEST_PY,
+     "    for sha, subject in reversed(handoffs):\n", "    for sha, subject in handoffs:\n",
+     _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED)),
+    ("HA5 a title that only ends in amend is an amend", HARVEST_PY,
+     "if title == AMEND_TITLE and", "if title.endswith(AMEND_TITLE) and", _both(HA_SUFFIX)),
+    ("HA6 an amend's own commit is listed as work", HARVEST_PY,
+     "    return [subject for sha, _, subject in listed if sha not in boundary.amends]\n",
+     "    return [subject for sha, _, subject in listed]\n",
+     _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED)),
+    ("HA7 an amend is still the boundary (classified, but not skipped)", HARVEST_PY,
+     "    newest = next((sha for sha, _ in handoffs if sha not in amends), None)\n",
+     "    newest = next((sha for sha, _ in handoffs), None)\n",
+     _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED)),
+    # HA8/HA9: the seam — each engine's wording of an amend is what harvest reads (X7's precedent).
+    ("HA8 schema 1 words an amend differently from what harvest reads", ORCHESTRATOR,
+     'return f"chore(session-handoff): session {session_number} — amend"',
+     'return f"chore(session-handoff): session {session_number} — amended"',
+     _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED), "test_harvest_golden.py"),
+    ("HA9 schema 2 words an amend differently from what harvest reads", SCHEMA2,
+     'AMEND_TITLE = "amend"', 'AMEND_TITLE = "amended"', {HA_NO_ARC, HA_FALLBACK}, "test_harvest_arc.py"),
     ("D31 the entry is written over whatever holds its name", SCHEMA2,
      "        fileio.create_text(entry_path, text)\n", "        fileio.write_text(entry_path, text)\n",
      {"test_an_entry_that_appears_under_the_same_name_mid_transaction_is_not_overwritten"}, "test_handoff_v2.py"),

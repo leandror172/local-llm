@@ -5,7 +5,8 @@
 #
 # Usage: .claude/tools/handoff-harvest.sh        (arguments are ignored, as they always were)
 #
-# Boundary: the newest commit whose SUBJECT starts `chore(session-handoff): session `; listed
+# Boundary: the newest commit whose SUBJECT starts `chore(session-handoff): session `, skipping
+# amends (titled `amend`, repeating an older handoff's handle) — they are not listed either; listed
 # `--first-parent --no-merges`; with no boundary, the last 20 commits plus a note on stderr.
 #
 # The project root is derived from THIS script's location (.claude/tools/ -> two levels up), as the

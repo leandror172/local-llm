@@ -25,6 +25,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -305,3 +306,76 @@ def test_fallback_lists_first_parent_non_merges(repo, harvest):
     repo.commit("main: c1")
 
     assert harvest(repo) == Outcome(0, lines("main: c1", "init"), FALLBACK_NOTE)
+
+
+# ---- an amend is not the boundary (AB-D21 (6)) -------------------------------------------------
+# The subjects come from the ENGINE's own `_commit_message` (schema 1), never hand-typed: a fixture
+# that types "— amend" would encode the same assumption as the code that reads it.
+
+def handoff_subject(number: int, title: str) -> str:
+    from sessiontracking.handoff.orchestrator import _commit_message
+    return _commit_message(number, SimpleNamespace(session_title=title))
+
+
+def amend_subject(number: int) -> str:
+    from sessiontracking.handoff.orchestrator import _commit_message
+    return _commit_message(number, None, amend=True)
+
+
+def test_work_between_a_handoff_and_its_amend_is_still_listed(repo, harvest):
+    """The amend is neither the boundary nor work: A, committed before it, stays in the harvest."""
+    repo.commit(handoff_subject(88, "previous"))
+    repo.commit("feat: A")
+    repo.commit(amend_subject(88))
+    repo.commit("feat: B")
+    assert harvest(repo) == Outcome(0, lines("feat: B", "feat: A"), "")
+
+
+def test_an_amend_at_head_lists_the_work_before_it(repo, harvest):
+    repo.commit(handoff_subject(88, "previous"))
+    repo.commit("feat: A")
+    repo.commit(amend_subject(88))
+    assert harvest(repo) == Outcome(0, lines("feat: A"), "")
+
+
+def test_every_amend_of_one_session_is_skipped(repo, harvest):
+    """llm amended sessions 91 and 128 twice each."""
+    repo.commit(handoff_subject(91, "previous"))
+    repo.commit("feat: A")
+    repo.commit(amend_subject(91))
+    repo.commit("feat: B")
+    repo.commit(amend_subject(91))
+    repo.commit("feat: C")
+    assert harvest(repo) == Outcome(0, lines("feat: C", "feat: B", "feat: A"), "")
+
+
+def test_a_handoff_titled_amend_is_a_boundary(repo, harvest):
+    """Its subject is an amend's, but it MINTS its number — no older handoff carries 88 — and an
+    amend never does. Its own amend, which does repeat 88, is skipped."""
+    repo.commit(handoff_subject(87, "older"))
+    repo.commit("feat: W")
+    repo.commit(handoff_subject(88, "amend"))
+    repo.commit("feat: C")
+    repo.commit(amend_subject(88))
+    repo.commit("feat: D")
+    assert harvest(repo) == Outcome(0, lines("feat: D", "feat: C"), "")
+
+
+def test_an_amend_no_older_handoff_names_is_the_boundary_as_before(repo, harvest):
+    """The rule's known limit: when the handoff an amend names is not in the history (rewritten, or
+    a LATEST seeded by migration), the amend cannot be told from a handoff titled "amend" and is
+    the boundary, as it always was — W drops out."""
+    repo.commit(handoff_subject(87, "older"))
+    repo.commit("feat: W")
+    repo.commit(amend_subject(88))
+    repo.commit("feat: C")
+    assert harvest(repo) == Outcome(0, lines("feat: C"), "")
+
+
+def test_a_title_that_only_ends_in_amend_is_a_title(repo, harvest):
+    """The title must BE "amend": a repeated number titled "fix x — amend" is a handoff."""
+    repo.commit(handoff_subject(88, "first"))
+    repo.commit("feat: W")
+    repo.commit(handoff_subject(88, "fix x — amend"))
+    repo.commit("feat: C")
+    assert harvest(repo) == Outcome(0, lines("feat: C"), "")

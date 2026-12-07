@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from sessiontracking.handoff import harvest
+from sessiontracking.handoff import harvest, schema2
 
 REGISTRY = ("version: 2\n{layout}roles:\n  status:\n    scope: arc\n    file: {arcs}/{{arc}}/context.md\n"
             "  current-status:\n    scope: shared\n    file: context.md\n")
@@ -280,6 +280,41 @@ def test_an_arc_that_has_never_handed_off_uses_the_legacy_boundary_and_says_so(t
 
     assert (rc, subjects) == (0, ["the arc's first work"])
     assert ARC in err and "no handoff" in err
+
+
+# ---- an amend on the legacy boundary (AB-D21 (6)) ---------------------------------------------------
+# Outside an arc, and on `--arc`'s fallback, the boundary is the newest handoff SUBJECT. A schema-2
+# handoff and its amend both carry a `Handoff-Run` trailer; what tells them apart is that the amend
+# repeats a handle an older handoff minted. The subjects come from schema2's own `_commit_message`.
+
+def _handoff_commit(repo: Repo, entry: str, title: str, run: str) -> None:
+    """A schema-2 handoff's (or amend's) commit as the engine words it: it changes a tracking file."""
+    _only(repo, "context.md", schema2._commit_message(entry, title, run))
+
+
+def test_without_an_arc_work_between_a_handoff_and_its_amend_is_still_listed(tmp_path):
+    repo = Repo(tmp_path)
+    _handoff_commit(repo, "s143", "A session", "handoff-1")
+    repo.code("work between the handoff and the amend")
+    _handoff_commit(repo, "s143", schema2.AMEND_TITLE, "handoff-2")
+    repo.code("work after the amend")
+
+    assert repo.harvest() == (0, ["work after the amend", "work between the handoff and the amend"], "")
+
+
+def test_on_the_arcs_fallback_work_between_a_handoff_and_its_amend_is_still_listed(tmp_path):
+    repo = Repo(tmp_path)
+    repo.record("0123456789abcdef0123456789abcdef01234567")       # recorded on another machine
+    repo.commit("an arc.yaml this clone cannot follow", ".claude")
+    _handoff_commit(repo, "P3#1", "A session", "handoff-1")
+    repo.code("work between the handoff and the amend")
+    _handoff_commit(repo, "P3#1", schema2.AMEND_TITLE, "handoff-2")
+    repo.code("work after the amend")
+
+    rc, subjects, err = repo.harvest("--arc", ARC)
+
+    assert (rc, subjects) == (0, ["work after the amend", "work between the handoff and the amend"])
+    assert "not an ancestor" in err
 
 
 # ---- refusals ---------------------------------------------------------------------------------------
