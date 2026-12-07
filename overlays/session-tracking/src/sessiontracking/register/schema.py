@@ -44,6 +44,8 @@ the file of a role whose ``write_mode`` is ``checkoff`` — found by that proper
 name: at most one such role per scope (one shared file, one per arc), its locator a ``checklist``.
 ``task_files`` gives a register's own, ``every_task_file`` the shared one and each named arc's (the
 caller lists the arcs; nothing here reads the disk), ``is_task_append`` whether a role files tasks.
+A schema-2 register carries ``REGISTER_KEYS_V2`` at its top level and nothing else
+(``refuse_unknown_keys_v2``, slice B): ``task-key: L`` loaded silently and minted under ``T``.
 
 **Schema 1 gets no new checks** — "a v1 register loads unchanged" (build step 1.2) — except that
 ``version:`` must now be an integer: ``version: true`` loaded as schema 1 because ``True == 1``.
@@ -73,6 +75,9 @@ DEFAULT_TASK_KEY = "T"
 TASK_KEY_PATTERN = re.compile(r"[A-Z][A-Z0-9]{0,5}")
 #: The write mode that makes a role's file a task file (AB-D21 (3)), and the locator it needs.
 CHECKOFF, CHECKLIST, APPEND = "checkoff", "checklist", "append"
+#: Every top-level key a schema-2 register may carry — what ``load_register``, the one parser of
+#: ``registry.yaml``, reads (step 1.7). Anything else is refused (``refuse_unknown_keys_v2``).
+REGISTER_KEYS_V2 = ("version", "roles", "layout", "task_key")
 
 
 @dataclass(frozen=True)
@@ -169,6 +174,20 @@ def parse_task_key(raw: object, *, source: str) -> str:
         f"{source}: task_key must be an uppercase letter followed by at most five uppercase letters "
         f"or digits (T, L, OPS2), got {type(raw).__name__} {raw!r} — it is the KEY of every KEY-N "
         f"task id filed outside an arc; quote it if YAML read it as something else")
+
+
+def refuse_unknown_keys_v2(data: Mapping[Any, Any], *, source: str) -> None:
+    """Refuse a schema-2 register with a top-level key nothing reads (step 1.7). ``task-key: L`` loaded
+    silently, and every id outside an arc would have been checked against ``T``. Schema 1 is not asked."""
+    # str(): an unquoted `on:` KEY loads as True, and sorted() cannot order a bool against a str.
+    unknown = sorted(str(key) for key in data if key not in REGISTER_KEYS_V2)
+    if unknown:
+        hints = [f"{key} is spelled {key.replace('-', '_')}" for key in unknown
+                 if key.replace("-", "_") in REGISTER_KEYS_V2]
+        raise RegistryError(
+            f"{source}: unknown top-level key(s) {', '.join(unknown)} — a schema-2 register takes "
+            f"{', '.join(REGISTER_KEYS_V2)}{' (' + '; '.join(hints) + ')' if hints else ''}. A key "
+            f"nothing reads would be silently ignored")
 
 
 def validate_v2(roles: Mapping[str, Any], *, source: str, layout: Optional[Layout] = None) -> None:

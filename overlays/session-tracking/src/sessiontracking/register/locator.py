@@ -3,7 +3,7 @@
 import hashlib
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 #: The prefixes of the block markers session-tracking finds and guards: ``<!-- ref:KEY -->`` and
 #: ``<!-- arc:KEY -->`` (session-arcs step 1.3; ARC-D7). A ``ref:`` block is in the repository's ref
@@ -163,20 +163,55 @@ def _locate_structural(role: Dict[str, Any], text: str) -> Region:
     else:
         raise ValueError(f"Unknown position: {position}")
 
+# ---- the id of a task line: THE ONE definition (session-arcs step 1.7; AB-D21) ----------------------
+# A checkoff finds its line by it, and a schema-2 handoff checks the ids it files by it — so what a
+# filed task's id IS and what a checkoff will match can never disagree.
+
+#: A task line's id is looked for in its first this-many characters only: ids sit right after
+#: ``- [ ]``, and description text that mentions another id is never within that prefix.
+TASK_ID_WINDOW = 40
+#: The characters that continue an id on either side; anything else bounds it. ``-`` is NOT one, so
+#: ``T-119-history`` names ``T-119`` (a live schema-1 hazard measured for AB-D21, left as it is).
+_ID_INTERNAL = "A-Za-z0-9."
+#: The marks of an open task line, and of any task line — open or done.
+OPEN, OPEN_OR_DONE = " ", " xX"
+
+
+def _task_line_pattern(marks: str) -> "re.Pattern[str]":
+    """A task line: ``- [<mark>]`` at the very start of a line, ``<mark>`` one of ``marks``."""
+    return re.compile(rf"^- \[[{marks}]\].*$", re.MULTILINE)
+
+
+def _bounded(pattern: str) -> "re.Pattern[str]":
+    """``pattern`` as an id: not continued by an id character on either side."""
+    return re.compile(rf"(?<![{_ID_INTERNAL}]){pattern}(?![{_ID_INTERNAL}])")
+
+
+def names_task(line: str, task_id: str) -> bool:
+    """Whether the task line ``line`` names ``task_id`` — the id, bounded, in its window."""
+    return _bounded(re.escape(task_id)).search(line[:TASK_ID_WINDOW]) is not None
+
+
+def task_ids_on(line: str, shape: str) -> List[str]:
+    """Every id of the regex ``shape`` that the task line ``line`` names, in order."""
+    return [match.group() for match in _bounded(shape).finditer(line[:TASK_ID_WINDOW])]
+
+
+def task_lines(text: str, *, marks: str = OPEN_OR_DONE) -> List["re.Match[str]"]:
+    """The task lines of ``text`` whose mark is one of ``marks`` — every one, by default."""
+    return list(_task_line_pattern(marks).finditer(text))
+
+
+def open_task_lines_naming(text: str, task_id: str) -> List["re.Match[str]"]:
+    """The OPEN task lines of ``text`` that name ``task_id`` — what a checkoff could flip."""
+    return [match for match in task_lines(text, marks=OPEN) if names_task(match.group(), task_id)]
+
+
 def _locate_checklist(role: Dict[str, Any], text: str, *, task_id: Optional[str] = None) -> Region:
     if not task_id:
         raise ValueError("task_id is required for checklist locator")
 
-    id_boundary = re.compile(
-        rf'(?<![A-Za-z0-9.]){re.escape(task_id)}(?![A-Za-z0-9.])'
-    )
-    # Search only within the first 40 chars of each candidate line: task IDs
-    # always appear immediately after '- [ ]'; description text that happens
-    # to mention another ID is never within that prefix.
-    matches = [
-        m for m in re.finditer(r'^- \[ \].*$', text, re.MULTILINE)
-        if id_boundary.search(m.group()[:40])
-    ]
+    matches = open_task_lines_naming(text, task_id)
 
     if len(matches) != 1:
         file_path = role.get('file', '<file>')

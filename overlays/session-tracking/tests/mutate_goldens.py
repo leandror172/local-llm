@@ -151,6 +151,55 @@ RUN_NAME_LINE = '    handle = f"{prefix}-{timestamp}-{suffix()}"\n'
 RUN_NAME_WITHOUT_SUFFIX = '    handle = f"{prefix}-{timestamp}"\n'
 RUN_NEVER_NESTED = _ids("test_a_run_is_never_moved_into_a_directory_that_already_exists",
                         "success", "failed", "aborted")
+# ---- tasks in a schema-2 handoff (step 1.7, slice B): tests/test_handoff_v2_tasks.py ----
+TASKS_PY = "src/sessiontracking/handoff/tasks.py"
+V2T = "test_handoff_v2_tasks.py"
+T_OWN = "test_an_arc_files_a_task_to_its_own_file"
+T_SHARED = "test_an_arc_files_a_general_task_to_the_shared_file_under_its_own_key"
+T_NO_ARC = "test_outside_any_arc_a_task_takes_the_registers_key"
+T_OTHER_KEY = "test_the_register_states_another_key_and_t_is_then_refused"
+T_KEY = "test_a_task_under_another_key_is_refused_and_says_whose_key"
+T_DONE = "test_a_done_task_is_filed_by_the_same_rules"
+T_NO_ID = "test_a_task_line_with_no_id_where_a_checkoff_looks_is_refused"
+T_NO_ID_ALL = _ids(T_NO_ID, "none", "lowercase", "no-number", "key-too-long", "dotted", "past-the-window")
+T_STRADDLE = "test_an_id_straddling_the_window_is_read_as_the_locator_reads_it"
+T_TWO_IDS = "test_a_task_line_with_two_ids_in_the_window_is_refused"
+T_PAST = "test_a_second_id_past_the_window_is_description"
+T_NO_LINE = "test_a_task_block_with_no_task_line_is_refused"
+T_AROUND = "test_lines_around_a_task_line_are_not_checked"
+T_TAKEN = "test_an_id_already_on_any_task_line_of_any_task_file_is_refused"
+T_TAKEN_ALL = _ids(T_TAKEN, "own-file-open", "shared-file-done", "another-arcs-file")
+T_REPEATS = "test_ids_the_files_already_repeat_do_not_refuse_a_new_one"
+T_GAP = "test_a_gap_in_the_numbers_is_allowed"
+T_TWICE = "test_an_id_filed_twice_in_one_payload_is_refused"
+T_TAKEN_LATE = "test_an_id_taken_between_stage_and_promote_is_refused_at_promote"
+T_FLIP = "test_a_checkoff_is_flipped_in_whichever_task_file_holds_it"
+T_NO_ARC_FLIPS = "test_a_session_outside_any_arc_checks_off_an_arcs_task"
+T_NOWHERE = "test_a_checkoff_no_task_file_holds_open_is_refused"
+T_NOWHERE_ALL = _ids(T_NOWHERE, "already-done", "never-filed", "longer-than-an-open-id")
+T_TWO_FILES = "test_a_checkoff_open_in_two_task_files_is_refused_naming_both"
+T_TWO_LINES = "test_a_checkoff_open_twice_in_one_file_is_the_same_refusal"
+T_FILED_AND_CHECKED = "test_a_checkoff_of_a_task_this_payload_files_is_refused"
+T_CLOSED_LATE = "test_a_checkoff_done_by_hand_between_stage_and_promote_is_refused_at_promote"
+T_ONE_PASS = "test_an_append_and_a_checkoff_in_one_file_are_one_pass"
+T_THREE_FILES = "test_an_arc_files_to_both_files_and_checks_off_in_a_third"
+T_ARC_NONE = "test_a_task_filed_to_an_arc_with_no_task_file_is_refused_naming_st_arc_start"
+T_ARC_NONE_SHARED = "test_an_arc_with_no_task_file_still_files_to_the_shared_file_and_checks_off"
+T_ARC_FILE_LATE = "test_an_arc_task_file_removed_between_stage_and_promote_is_refused_at_promote"
+T_SHARED_MISSING = _ids("test_a_missing_shared_task_file_is_refused_when_the_handoff_works_tasks", "filing", "checkoff")
+T_SHARED_LATE = "test_a_shared_task_file_removed_between_stage_and_promote_is_refused_at_promote"
+T_ODD_FOLDER = "test_a_folder_under_arcs_that_cannot_be_an_arc_is_refused_not_crashed_on"
+T_DIRTY = "test_an_uncommitted_change_to_another_arcs_task_file_refuses_a_checkoff"
+T_ROLLBACK = _ids("test_a_failed_handoff_restores_every_task_file_it_wrote", "before-add", "at-commit")
+T_MERGE_SHARED = "test_two_arcs_filing_to_the_shared_file_conflict_at_merge"
+T_MERGE_OWN = "test_two_arcs_filing_to_their_own_files_merge_cleanly"
+T_MERGE_CHECKOFF = "test_a_cross_arc_checkoff_merges_cleanly_and_the_task_stays_closed"
+T_MERGE_ADJACENT = "test_a_cross_arc_checkoff_next_to_the_append_conflicts"
+T_TOP_KEY = _ids("test_a_schema_2_register_with_a_top_level_key_nothing_reads_is_refused",
+                 "hyphen", "typo", "yaml-bool-key", "a-layout-key-at-the-top")
+T_EVERY_KEY = "test_every_key_a_schema_2_register_may_carry_loads"
+T_V1_KEYS = "test_schema_1_does_not_read_its_top_level_keys"
+T_CLI_KEY = "test_the_handoff_refuses_the_register_before_anything_else"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -949,11 +998,11 @@ MUTATIONS = [
      "        if known_to_git:\n            git.restore_head(known_to_git)\n", "",
      ROLLBACK_BEFORE_ADD | ROLLBACK_AT_COMMIT, "test_handoff_v2.py"),
     ("D16 the sessions folder is outside the precondition", SCHEMA2,
-     "    guarded = [*region_paths, target.sessions] + (", "    guarded = [*region_paths] + (",
+     "    guarded = [*_absolute(target.base, sorted(files)), target.sessions]\n",
+     "    guarded = [*_absolute(target.base, sorted(files))]\n",
      {"test_a_stray_file_in_the_sessions_folder_is_refused_not_counted"}, "test_handoff_v2.py"),
     ("D17 the arc's arc.yaml is outside the precondition", SCHEMA2,
-     "    guarded = [*region_paths, target.sessions] + ([target.arc_file] if target.arc_file else [])\n",
-     "    guarded = [*region_paths, target.sessions]\n",
+     "    return guarded + ([target.arc_file] if target.arc_file else [])\n", "    return guarded\n",
      {"test_an_arc_on_a_branch_with_no_commit_yet_is_refused_by_the_precondition"}, "test_handoff_v2.py"),
     ("D18 a promote does not look for its own commit first", HANDOFF_CLI,
      '    if entry is not None:\n        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir)',
@@ -1144,6 +1193,114 @@ MUTATIONS = [
      '    prefix = "handoff" if session_number is None else f"session-{session_number}"\n',
      '    prefix = f"session-{session_number}"\n',
      {"test_a_run_with_no_session_number_is_named_without_one"}, "test_runlog.py"),
+    # ---- tasks in a schema-2 handoff (step 1.7, slice B; AB-D21 (1), (4), (5)) — predicted before the first run ----
+    ("C1 a task line with no id is not refused", TASKS_PY,
+     "    ids = task_ids_on(line, TASK_ID_SHAPE)\n    if not ids:\n", "    ids = task_ids_on(line, TASK_ID_SHAPE)\n    if False:\n",
+     T_NO_ID_ALL, V2T),
+    ("C2 a task line may carry two ids in the window", TASKS_PY, "    if len(ids) > 1:\n", "    if False:\n",
+     {T_TWO_IDS}, V2T),
+    ("C3 the filing key is not checked", TASKS_PY, "    if _key_of(ids[0]) != key:\n", "    if False:\n",
+     {T_OTHER_KEY, T_DONE} | _ids(T_KEY, "arc-files-t", "arc-files-another-arcs", "no-arc-files-an-arcs"), V2T),
+    ("C4 outside an arc the key is always T", SCHEMA2,
+     "    return target.meta.key if target.meta else target.register.task_key\n",
+     '    return target.meta.key if target.meta else "T"\n', {T_OTHER_KEY}, V2T),
+    # C5 is ARC-D6 item 5's own reason: a general task filed by an arc under the shared file's key.
+    ("C5 a task filed to the shared file takes the register's key, not the arc's", TASKS_PY,
+     "for task in _tasks_in_block(register[role][\"file\"], role, content, key, arc)]",
+     "for task in _tasks_in_block(register[role][\"file\"], role, content, "
+     "key if register[role][\"scope\"] == \"arc\" else register.task_key, arc)]",
+     {T_SHARED, T_THREE_FILES, T_ARC_NONE_SHARED, T_MERGE_SHARED} | _ids(T_KEY, "arc-files-t", "arc-files-another-arcs")
+     | _ids(T_TWICE, "two-files"), V2T),
+    ("C6 an id already in a task file is filed again", TASKS_PY, "        if holders:\n", "        if False:\n",
+     T_TAKEN_ALL | {T_DONE, T_TAKEN_LATE}, V2T),
+    ("C7 a done task's id may be filed again", TASKS_PY,
+     "    return any(names_task(match.group(), task_id) for match in task_lines(text))\n",
+     "    return any(names_task(match.group(), task_id) for match in task_lines(text, marks=\" \"))\n",
+     _ids(T_TAKEN, "shared-file-done"), V2T),
+    ("C8 the uniqueness check reads the shared task file only", SCHEMA2,
+     "    tasks.refuse_ids_taken(filed, book, texts)\n", "    tasks.refuse_ids_taken(filed, book[:1], texts)\n",
+     _ids(T_TAKEN, "own-file-open", "another-arcs-file") | {T_DONE}, V2T),
+    ("C9 one payload may file an id twice", TASKS_PY, "        if count > 1:\n", "        if False:\n",
+     _ids(T_TWICE, "one-block", "two-files") | {T_STRADDLE}, V2T),
+    ("C10 a task block with no task line files nothing, silently", TASKS_PY, "    if not lines:\n", "    if False:\n",
+     {T_NO_LINE}, V2T),
+    # C11 is schema 1's reach: the one task file a role names.
+    ("C11 a checkoff is looked for in the shared task file only", SCHEMA2,
+     "        task = tasks.holder_of(task_id, book, texts, filed)\n",
+     "        task = tasks.holder_of(task_id, book[:1], texts, filed)\n",
+     _ids(T_FLIP, "own-file", "another-arcs-file") | T_NOWHERE_ALL | T_ROLLBACK
+     | {T_NO_ARC_FLIPS, T_TWO_FILES, T_CLOSED_LATE, T_ONE_PASS, T_THREE_FILES, T_ARC_NONE_SHARED, T_SHARED_LATE,
+        T_DIRTY, T_MERGE_CHECKOFF, T_MERGE_ADJACENT, T_STRADDLE}, V2T),
+    ("C12 a checkoff open in several places takes the first", TASKS_PY, "    if total > 1:\n", "    if False:\n",
+     {T_TWO_FILES, T_TWO_LINES}, V2T),
+    ("C13 a file counts once however many open lines name the id", TASKS_PY,
+     "    counts = [(task, len(open_task_lines_naming(text_of(task.file), task_id))) for task in book]\n",
+     "    counts = [(task, min(1, len(open_task_lines_naming(text_of(task.file), task_id)))) for task in book]\n",
+     {T_TWO_LINES}, V2T),
+    ("C14 a checkoff open nowhere is not refused here", TASKS_PY, "    if not found:\n", "    if False:\n",
+     T_NOWHERE_ALL | {T_CLOSED_LATE}, V2T),
+    ("C15 a checkoff of a task this payload files goes to the search", TASKS_PY,
+     "    if task_id in {task.task_id for task in filed}:\n", "    if False:\n", {T_FILED_AND_CHECKED}, V2T),
+    ("C16 one file's edits are verified one at a time", SCHEMA2,
+     "[(region, content) for _, region, content in items])\n",
+     "[(region, content) for _, region, content in items[:1]])\n", {T_ONE_PASS, T_THREE_FILES}, V2T),
+    # C17 is AB-D21's trap: an append and a checkoff landing in one file, collected apart.
+    ("C17 a checkoff's edits replace an append's in the same file", SCHEMA2,
+     "    return _grouped([*blocks, *checkoffs]), texts\n", "    return {**_grouped(blocks), **_grouped(checkoffs)}, texts\n",
+     {T_ONE_PASS, T_THREE_FILES}, V2T),
+    ("C18 a task file is read without asking whether it is there", SCHEMA2,
+     "        if is_task_append(target.register, role):\n            tasks.require_task_file(",
+     "        if False:\n            tasks.require_task_file(", {T_ARC_NONE, T_ARC_FILE_LATE}, V2T),
+    ("C19 an arc folder with no task file is searched", TASKS_PY,
+     "    return [task for task in every if (base / task.file).is_file()]\n", "    return list(every)\n",
+     T_TAKEN_ALL | _ids(T_FLIP, "own-file", "shared-file", "another-arcs-file") | T_NOWHERE_ALL | T_ROLLBACK
+     | {T_OWN, T_SHARED, T_NO_ARC, T_OTHER_KEY, T_DONE, T_STRADDLE, T_PAST, T_AROUND, T_REPEATS, T_GAP, T_TAKEN_LATE,
+        T_NO_ARC_FLIPS, T_TWO_FILES, T_TWO_LINES, T_FILED_AND_CHECKED, T_CLOSED_LATE, T_ONE_PASS, T_THREE_FILES,
+        T_ARC_NONE_SHARED, T_ARC_FILE_LATE, T_SHARED_LATE, T_DIRTY, T_MERGE_SHARED, T_MERGE_OWN, T_MERGE_CHECKOFF,
+        T_MERGE_ADJACENT}, V2T),
+    ("C20 a missing shared task file is passed over like an arc's", TASKS_PY,
+     "        if task.spec[\"scope\"] == \"shared\":\n            require_task_file(",
+     "        if False:\n            require_task_file(", T_SHARED_MISSING | {T_SHARED_LATE}, V2T),
+    ("C21 a folder no arc can have under arcs/ crashes the search", TASKS_PY,
+     "    except RegistryError as exc:\n", "    except ZeroDivisionError as exc:\n", {T_ODD_FOLDER}, V2T),
+    # C22 and C23 are AB-D21's other trap: touched / guarded / known fixed before the search.
+    ("C22 the precondition covers the block files only", SCHEMA2,
+     "    if _works_tasks(target, payload):\n        files |=", "    if False:\n        files |=", {T_DIRTY}, V2T),
+    ("C23 the commit and the rollback name the block files only", SCHEMA2,
+     "    region_paths = _absolute(target.base, sorted(modified_by_file))\n",
+     "    region_paths = _absolute(target.base, sorted({target.register[r][\"file\"] for r in payload.blocks}))\n",
+     _ids(T_FLIP, "own-file", "shared-file", "another-arcs-file") | T_ROLLBACK
+     | {T_THREE_FILES, T_MERGE_CHECKOFF, T_MERGE_ADJACENT}, V2T),
+    ("C24 a task-files refusal at stage is reported as a tool bug", SCHEMA2,
+     "    if isinstance(exc, (TrackingRefusal, tasks.TaskFilesRefusal)):\n", "    if isinstance(exc, TrackingRefusal):\n",
+     {T_ARC_NONE, T_ODD_FOLDER} | T_SHARED_MISSING, V2T),
+    ("C25 promote does not know the task refusals (they escape the transaction)", SCHEMA2,
+     '           tasks.TaskRefusal: "task refused", tasks.TaskFilesRefusal: "task files"}\n', "}\n",
+     {T_TAKEN_LATE, T_CLOSED_LATE, T_ARC_FILE_LATE, T_SHARED_LATE}, V2T),
+    # ---- one definition of a task line's id: the locator's, read by the filing check too ----
+    ("I1 the filing check reads the whole line, not the checkoff's window", LOCATOR,
+     "    return [match.group() for match in _bounded(shape).finditer(line[:TASK_ID_WINDOW])]\n",
+     "    return [match.group() for match in _bounded(shape).finditer(line)]\n",
+     {T_STRADDLE, T_PAST} | _ids(T_NO_ID, "past-the-window"), V2T),
+    ("I2 an upper-case X is not a done mark", LOCATOR, 'OPEN, OPEN_OR_DONE = " ", " xX"', 'OPEN, OPEN_OR_DONE = " ", " x"',
+     {T_DONE}, V2T),
+    ("I3 a checkoff matches a done line too", LOCATOR,
+     "    return [match for match in task_lines(text, marks=OPEN) if names_task(match.group(), task_id)]\n",
+     "    return [match for match in task_lines(text) if names_task(match.group(), task_id)]\n",
+     _ids(T_NOWHERE, "already-done") | {T_CLOSED_LATE, T_MERGE_CHECKOFF}, V2T),
+    # ---- a schema-2 register's top-level keys ----
+    ("U1 an unknown top-level key is not refused", SCHEMA, "    if unknown:\n        hints =", "    if False:\n        hints =",
+     T_TOP_KEY | {T_CLI_KEY}, V2T),
+    ("U2 the loader never asks about top-level keys", REGISTRY_IO,
+     "        refuse_unknown_keys_v2(data, source=str(path))\n", "", T_TOP_KEY | {T_CLI_KEY}, V2T),
+    ("U3 a near-miss key gets no hint", SCHEMA,
+     'if key.replace("-", "_") in REGISTER_KEYS_V2]', "if False]", _ids("test_a_schema_2_register_with_a_top_level_key_nothing_reads_is_refused", "hyphen") | {T_CLI_KEY}, V2T),
+    ("U4 a schema-1 register is asked too", REGISTRY_IO,
+     "    if version == 2:\n        refuse_unknown_keys_v2(data, source=str(path))\n",
+     "    refuse_unknown_keys_v2(data, source=str(path))\n    if version == 2:\n", {T_V1_KEYS}, V2T),
+    ("U5 the keys a register may carry leave out layout and task_key", SCHEMA,
+     'REGISTER_KEYS_V2 = ("version", "roles", "layout", "task_key")', 'REGISTER_KEYS_V2 = ("version", "roles")',
+     T_TOP_KEY | {T_EVERY_KEY, T_CLI_KEY, T_OTHER_KEY}, V2T),
 ]
 
 

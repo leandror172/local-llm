@@ -20,7 +20,7 @@ from typing import Dict, Any, Iterable
 # RegistryError lives in `schema` (it raises it too); re-exported here, where callers import it from.
 from .schema import (
     DEFAULT_TASK_KEY, SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, parse_layout, parse_task_key,
-    validate_v2,
+    refuse_unknown_keys_v2, validate_v2,
 )
 
 #: The schemas a caller runs unless it says otherwise. NOT the same as SUPPORTED_REGISTER_SCHEMAS:
@@ -107,6 +107,7 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
         raise RegistryError("Missing 'roles' key or it is not a mapping")
 
     if version == 2:
+        refuse_unknown_keys_v2(data, source=str(path))
         layout = parse_layout(data.get("layout"), source=str(path))  # before the roles: they are judged by it
         # Absent: the default. Stated with no value (None): refused, not defaulted.
         task_key = parse_task_key(data.get("task_key", DEFAULT_TASK_KEY), source=str(path))

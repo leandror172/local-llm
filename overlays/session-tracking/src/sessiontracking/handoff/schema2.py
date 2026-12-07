@@ -23,6 +23,12 @@ What differs from schema 1:
 - **The commit carries its run** — a ``Handoff-Run: <handle>`` trailer (AB-D20 (4)) — so a promote
   repeated after a crash finds its own commit, and a new handoff that reuses a title is not mistaken
   for one already made (schema 1 matches the TITLE in the last five subjects).
+- **Tasks (step 1.7; AB-D21)** — ``handoff/tasks.py``: a filed task's id is checked, and a checkoff
+  is looked for in EVERY task file, another arc's included. So the region edits are collected HERE
+  (``_collect``), beside schema 1's ``_collect_edits`` — which finds the checkoff role by its NAME —
+  and a checkoff's file is known only after the search: the precondition guards every task file
+  when the payload works tasks, and what is committed and rolled back is what was written. An
+  append and a checkoff landing in one file are applied and verified in ONE pass.
 - No rotation, no header fields, no amend (step 1.7).
 """
 
@@ -31,7 +37,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
@@ -41,18 +47,20 @@ from sessiontracking.entry import (
 from sessiontracking.handoff.guards import (
     BranchError, check_arc_on_a_branch, check_bound_branch, check_on_a_branch,
 )
-# The region half of a handoff is schema 1's, reused as it is: locate, the stale-base check, apply,
-# verify, the clean-tree precondition. `amend=True` is that code's name for "blocks and checkoffs
-# only — no header fields, no log entry", which is all of it schema 2 wants.
+# The region half of a handoff reuses schema 1's pieces as they are — locate, the stale-base check,
+# apply, verify, the clean-tree precondition — but not its collector (`_collect`, below). `verify` is
+# called through the module: the one verify both transactions run, which a test can make fail.
+from sessiontracking.handoff import orchestrator, tasks
 from sessiontracking.handoff.orchestrator import (
-    StaleBaseError, _absolute, _precondition, _touched_files, _write_all, stage_and_apply,
+    StaleBaseError, _absolute, _apply_all, _enrich, _normalize_block, _precondition, _require_fresh_base,
+    _target_of, _write_all,
 )
 from sessiontracking.handoff.payload import HandoffPayload
 from sessiontracking.handoff.runlog import RegionEdit, RunReport, write_report
 from sessiontracking.handoff.verifier import VerifyError, block_markers
 from sessiontracking.register import (
-    LocatorError, Register, RegistryError, arc_metadata_file, arc_sessions_folder, instantiate,
-    shared_sessions_folder,
+    LocatorError, Region, Register, RegistryError, arc_metadata_file, arc_sessions_folder, instantiate,
+    is_task_append, locate, shared_sessions_folder,
 )
 from sessiontracking.register.schema import ARC_FILE
 from sessiontracking.roots import Roots
@@ -95,6 +103,7 @@ class Target:
     base: Path                    # the tracking root — what `file:` paths and the layout hang off
     sessions: Path                # the folder this handoff's entry goes in
     arc_file: Optional[Path]
+    loaded: Register              # the register AS LOADED: what every arc's task file is found from
 
     @property
     def latest(self) -> Optional[Path]:
@@ -111,7 +120,7 @@ def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Option
     if arc is None:
         check_on_a_branch(branch)
         _refuse_a_forgotten_arc(base, register, branch)
-        return Target(None, None, register, base, base / shared_sessions_folder(register), None)
+        return Target(None, None, register, base, base / shared_sessions_folder(register), None, register)
     check_arc_on_a_branch(branch, arc=arc)  # before arc.yaml is read
     try:
         own = instantiate(register, arc)
@@ -130,7 +139,7 @@ def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Option
             f"arc '{arc}' is closed ({arc_file}). Closing moved its open tasks to the shared file; "
             f"if the arc really continues, set `status: open` there and commit it, then hand off again.")
     check_bound_branch(meta, branch, arc=arc)
-    return Target(arc, meta, own, base, sessions, arc_file)
+    return Target(arc, meta, own, base, sessions, arc_file, register)
 
 
 def _refuse_a_forgotten_arc(base: Path, register: Register, branch: str) -> None:
@@ -214,22 +223,104 @@ def _to_the_second(moment: datetime.datetime) -> datetime.datetime:
 
 def check(target: Target, payload: HandoffPayload, *,
           clock: Callable[[], datetime.datetime] = now) -> List[RegionEdit]:
-    """Locate, check bases, apply and verify the region edits in memory, and build the entry with
-    the number it WOULD get now. Writes nothing. Raises what ``run`` would report."""
-    _, edits = _regions(target, payload, clock)
+    """Locate, check bases and task ids, apply and verify the region edits in memory, and build the
+    entry with the number it WOULD get now. Writes nothing. Raises what ``run`` would report."""
+    _, edits = _regions(target, payload)
     _, _, text = build_entry(target, payload, next_number(target), clock)
     return [*edits, RegionEdit("log-entry", "create", "", text)]
 
 
-def _regions(target: Target, payload: HandoffPayload, clock):
-    """Schema 1's region half, in memory: ``(modified text by file, edits)``. Its stale-base refusal
-    names the command to fetch the region again — which, for an arc, needs the arc as well."""
+def _regions(target: Target, payload: HandoffPayload) -> Tuple[Dict[str, str], List[RegionEdit]]:
+    """The region edits, in memory: ``(modified text by file, edits)``. The stale-base refusal names
+    the command to fetch the region again — which, for an arc, needs the arc as well."""
     try:
-        return stage_and_apply(target.base, target.register, payload, clock=clock, amend=True)
+        grouped, texts = _collect(target, payload)
     except StaleBaseError as exc:
         if target.arc is None:
             raise
         raise StaleBaseError(f"{exc} The fetch needs the arc too: add `--arc {target.arc}`.") from exc
+    return _apply_and_verify(grouped, texts)
+
+
+# ---- the region edits, collected beside schema 1's `_collect_edits` -----------------------------
+
+#: One file's edits: ``(role, region, content)`` each.
+Grouped = Dict[str, List[Tuple[str, Region, str]]]
+
+
+class _Texts:
+    """The tracking files this handoff reads, each read once: the edits are located in, applied to
+    and verified against the SAME text."""
+
+    def __init__(self, base: Path) -> None:
+        self.base, self.read = base, {}
+
+    def __call__(self, rel: str) -> str:
+        if rel not in self.read:
+            self.read[rel] = fileio.read_text(self.base / rel)
+        return self.read[rel]
+
+
+def _collect(target: Target, payload: HandoffPayload) -> Tuple[Grouped, _Texts]:
+    """Every region edit, grouped by the file it lands in — a checkoff under the file the search
+    found it in — with the texts they were located in. Refuses a task the task files cannot take."""
+    texts = _Texts(target.base)
+    blocks = _block_edits(target, payload, texts)
+    filed = tasks.filed_tasks(target.register, payload.blocks, filing_key(target), target.arc)
+    book = tasks.existing_task_files(target.base, target.loaded) if filed or payload.checkoffs else []
+    tasks.refuse_ids_taken(filed, book, texts)
+    checkoffs = _checkoff_edits(payload, filed, book, texts)
+    return _grouped([*blocks, *checkoffs]), texts
+
+
+def filing_key(target: Target) -> str:
+    """The key this handoff files tasks under: its arc's, else the register's ``task_key``."""
+    return target.meta.key if target.meta else target.register.task_key
+
+
+def _block_edits(target: Target, payload: HandoffPayload, texts: _Texts) -> list:
+    """``(file, role, region, content)`` for each payload block. A task file is checked to be there
+    BEFORE it is read: an arc may have none (AB-D21 (5))."""
+    edits = []
+    for role, content in payload.blocks.items():
+        spec = target.register[role]
+        if is_task_append(target.register, role):
+            tasks.require_task_file(target.base, spec["file"], role,
+                                    arc=target.arc if spec["scope"] == "arc" else None)
+        region = _enrich(locate(spec, texts(spec["file"])), role, spec, _target_of(spec))
+        _require_fresh_base(role, spec["file"], region, payload.bases.get(role))
+        edits.append((spec["file"], role, region, _normalize_block(content)))
+    return edits
+
+
+def _checkoff_edits(payload: HandoffPayload, filed, book, texts: _Texts) -> list:
+    """``(file, role, region, "")`` for each checkoff, in whichever task file holds its id."""
+    edits = []
+    for task_id in payload.checkoffs:
+        task = tasks.holder_of(task_id, book, texts, filed)
+        region = _enrich(locate(task.spec, texts(task.file), task_id=task_id), task.role, task.spec, task_id)
+        edits.append((task.file, task.role, region, ""))
+    return edits
+
+
+def _grouped(edits: list) -> Grouped:
+    grouped: Grouped = {}
+    for rel, role, region, content in edits:
+        grouped.setdefault(rel, []).append((role, region, content))
+    return grouped
+
+
+def _apply_and_verify(grouped: Grouped, texts: _Texts) -> Tuple[Dict[str, str], List[RegionEdit]]:
+    """Each file's edits applied and verified TOGETHER — one pass per file, so an append and a
+    checkoff in one task file are checked against each other (``verify``'s overlap guard)."""
+    modified_by_file: Dict[str, str] = {}
+    region_edits: List[RegionEdit] = []
+    for rel, items in grouped.items():
+        original = texts(rel)
+        modified_by_file[rel] = _apply_all(original, items)
+        orchestrator.verify(original, modified_by_file[rel], [(region, content) for _, region, content in items])
+        region_edits.extend(RegionEdit(role, region.mode, region.interior, content) for role, region, content in items)
+    return modified_by_file, region_edits
 
 
 # ---- promote: the transaction --------------------------------------------------------------------
@@ -238,23 +329,23 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
         clock: Callable[[], datetime.datetime] = now) -> RunReport:
     """Mint the number, write the region edits, the entry and ``LATEST`` or ``arc.yaml``, and commit
     them with the run's handle as a trailer — or leave the store exactly at HEAD."""
-    touched = _touched_files(target.register, payload, amend=True)
-    region_paths = _absolute(target.base, touched)
-    guarded = [*region_paths, target.sessions] + ([target.arc_file] if target.arc_file else [])
-    # The sessions folder must be clean too: every file there that this transaction then finds new
-    # is its own to remove, and an untracked leftover would otherwise shift the number (AB-D12).
-    refusal = _precondition(git, guarded)
+    try:
+        refusal = _precondition(git, _guarded(target, payload))
+    except tasks.TaskFilesRefusal as exc:
+        refusal = f"[{exc.kind}] {_LABELS[type(exc)]}: {exc}"
     if refusal:
         return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
 
     try:
         number = next_number(target)
-        modified_by_file, edits = _regions(target, payload, clock)
+        modified_by_file, edits = _regions(target, payload)
         entry_path, entry, text = build_entry(target, payload, number, clock)
-    except (LocatorError, StaleBaseError, VerifyError, EntryDefect, TrackingRefusal) as exc:
+    except tuple(_LABELS) as exc:
         return _fail(run_dir, f"[{getattr(exc, 'kind', 'payload')}] {_LABELS[type(exc)]}: {exc}",
                      verify_ok=False, edits=[])
     edits = [*edits, RegionEdit("log-entry", "create", "", text)]
+    # What was written — no more: a file the precondition guarded and nothing changed stays out.
+    region_paths = _absolute(target.base, sorted(modified_by_file))
 
     head = git.head()
     latest_existed = target.latest is not None and target.latest.exists()
@@ -294,8 +385,27 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
     return report
 
 
+def _guarded(target: Target, payload: HandoffPayload) -> List[Path]:
+    """What the clean-tree precondition covers, fixed BEFORE anything is located: the block files,
+    the sessions folder — every file there this transaction then finds new is its own to remove, and
+    an untracked leftover would shift the number (AB-D12) — and the arc's ``arc.yaml``. When the
+    payload files or checks off a task, EVERY task file: a checkoff's file is known only after the
+    search, and the search and the uniqueness check read them all."""
+    files = {target.register[role]["file"] for role in payload.blocks}
+    if _works_tasks(target, payload):
+        files |= {task.file for task in tasks.existing_task_files(target.base, target.loaded)}
+    guarded = [*_absolute(target.base, sorted(files)), target.sessions]
+    return guarded + ([target.arc_file] if target.arc_file else [])
+
+
+def _works_tasks(target: Target, payload: HandoffPayload) -> bool:
+    """Whether the payload files a task or checks one off."""
+    return bool(payload.checkoffs) or any(is_task_append(target.register, role) for role in payload.blocks)
+
+
 _LABELS = {LocatorError: "locate failed", StaleBaseError: "stale base", VerifyError: "verify failed",
-           EntryDefect: "entry refused", TrackingRefusal: "no number to mint"}
+           EntryDefect: "entry refused", TrackingRefusal: "no number to mint",
+           tasks.TaskRefusal: "task refused", tasks.TaskFilesRefusal: "task files"}
 
 
 def _write_latest(path: Path, stem: str) -> None:
@@ -350,6 +460,6 @@ def status_of(exc: BaseException) -> str:
         return "branch_error"
     if isinstance(exc, ArcRefusal):
         return "arc_error"
-    if isinstance(exc, TrackingRefusal):
+    if isinstance(exc, (TrackingRefusal, tasks.TaskFilesRefusal)):
         return "tracking_error"
     return "payload_error" if getattr(exc, "kind", "internal") == "payload" else "internal_tool_bug"
