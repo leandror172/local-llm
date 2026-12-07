@@ -236,6 +236,8 @@ A_BARE = "test_an_amend_filing_to_an_arc_with_no_task_file_is_refused_naming_st_
 A_CROSS = "test_an_amend_checks_off_in_another_arcs_file_from_outside_any_arc"
 A_PRECONDITION = "test_an_amend_is_refused_by_the_precondition"
 A_ROLLBACK = _ids("test_a_failed_amend_leaves_the_store_at_head", "before-add", "at-commit")
+A_DETACHED_LATE = "test_a_detached_head_between_an_amends_stage_and_promote_is_refused_and_the_run_waits"
+A_BOUND_LATE = "test_an_arc_bound_to_the_branch_between_an_amends_stage_and_promote_is_refused"
 #: Every test that promotes an amend through to its commit, or asserts a stage's `amend` — what an
 #: amend run as a handoff breaks (the handoff then builds an entry from a payload that has none).
 A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A_REPEATED, A_BOUNDARY, A_FLAG,
@@ -1432,7 +1434,7 @@ MUTATIONS = [
      "    if args.amend and not args.payload:\n", "    if False:\n", {A_FLAG}, V2A),
     ("Z12 the stage does not record the mode", HANDOFF_CLI,
      "        fileio.write_text(run_dir / MODE_FILE, AMEND_MODE)  # and the mode, as schema 1 keeps it\n",
-     "        pass\n", A_PROMOTED | {A_MOVED}, V2A),
+     "        pass\n", A_PROMOTED | {A_MOVED, A_DETACHED_LATE, A_BOUND_LATE}, V2A),
     ("Z13 the promote does not read the mode", HANDOFF_CLI,
      "    if _staged_as_amend(run_dir):\n        report = schema2.amend(",
      # A_MOVED's own refusal comes first and holds; its LAST promote runs the amend as a handoff.
@@ -1474,9 +1476,10 @@ MUTATIONS = [
     ("Z25 a closed arc takes an amend", SCHEMA2, '    if meta.status != "open":\n', "    if False:\n",
      _ids(A_GUARDS, "closed") | {A_CLOSED_LATE}, V2A),
     ("Z26 a forgotten --arc is not noticed for an amend", SCHEMA2,
-     "        _refuse_a_forgotten_arc(base, register, branch)\n", "", _ids(A_GUARDS, "forgotten-arc"), V2A),
+     "        _refuse_a_forgotten_arc(base, register, branch)\n", "", _ids(A_GUARDS, "forgotten-arc") | {A_BOUND_LATE},
+     V2A),
     ("Z27 a no-arc amend runs on a detached HEAD", SCHEMA2,
-     "        check_on_a_branch(branch)\n", "", _ids(A_GUARDS, "detached-no-arc"), V2A),
+     "        check_on_a_branch(branch)\n", "", _ids(A_GUARDS, "detached-no-arc") | {A_DETACHED_LATE}, V2A),
     ("Z28 an amend trusts a stale LATEST", SCHEMA2, "    if taken >= number:\n", "    if False:\n", {A_STALE}, V2A),
     ("Z29 an amend's filing key is not checked", TASKS_PY, "    if _key_of(ids[0]) != key:\n", "    if False:\n",
      _ids(A_TASK_RULES, "wrong-key"), V2A),
@@ -1489,7 +1492,14 @@ MUTATIONS = [
      "        if False:\n            tasks.require_task_file(", {A_BARE}, V2A),
     ("Z33 a result never says it was an amend", HANDOFF_CLI,
      '        "amend": _staged_as_amend(run_dir),\n', '        "amend": False,\n',
-     {A_WRITES, A_NO_ARC, A_REPEATED, A_FLAG, A_MOVED} | A_ROLLBACK, V2A),
+     {A_WRITES, A_NO_ARC, A_REPEATED, A_FLAG, A_MOVED, A_DETACHED_LATE, A_BOUND_LATE} | A_ROLLBACK, V2A),
+    # Z34/Z35: the boundary test's other half — the amend's own commit is not listed — able to fail.
+    # The amend touches tasks.md, a SHARED role's file: under X10 it alone is credited.
+    ("Z34 an amend's commit to a shared task file is credited as work", HARVEST_PY,
+     "    return lambda name: name in files or name.startswith(folders)\n",
+     "    return lambda name: name.startswith(folders)\n", {A_BOUNDARY}, V2A),
+    ("Z35 no handoff commit is dropped from an arc's harvest", HARVEST_PY,
+     "        if files and all(dropped(name) for name in files):\n            continue\n", "", {A_BOUNDARY}, V2A),
 ]
 
 

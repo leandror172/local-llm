@@ -495,6 +495,42 @@ def test_an_arc_closed_between_an_amends_stage_and_promote_is_refused(tmp_path, 
     assert repo.head() == before and repo.dirty() == "" and "- [ ] P3-1 first" in repo.tasks(P3).read_text()
 
 
+def _staged_outside_any_arc(repo: Repo) -> dict:
+    """A no-arc amend staged on ``main``, LATEST seeded."""
+    _on_main_with_latest(repo)
+    rc, staged = repo.amend(arc=None, checkoffs="T-1")
+    assert (rc, staged["status"]) == (0, "stage_ok"), staged
+    return staged
+
+
+def _refused_at_promote(repo: Repo, staged: dict, status: str) -> str:
+    """The promote's refusal reason — after checking that the run waits and nothing moved."""
+    before = repo.head()
+    rc, refused = repo.promote(staged["handle"])
+    assert (rc, refused["status"], refused["amend"]) == (1, status, True), refused
+    assert refused["run_dir"].endswith("-pending") and repo.head() == before and repo.dirty() == ""
+    assert "- [ ] T-1 Foo" in repo.tasks().read_text()
+    return refused["reason"]
+
+
+def test_a_detached_head_between_an_amends_stage_and_promote_is_refused_and_the_run_waits(tmp_path, capsys):
+    """Outside an arc: an arc's detached check is made twice, so only this form can be shown to fail."""
+    repo = Repo(tmp_path, capsys)
+    staged = _staged_outside_any_arc(repo)
+    repo.git("checkout", "-q", "--detach")
+    assert "detached HEAD" in _refused_at_promote(repo, staged, "branch_error")
+
+
+def test_an_arc_bound_to_the_branch_between_an_amends_stage_and_promote_is_refused(tmp_path, capsys):
+    """A no-arc amend, and by promote an open arc claims the branch: a forgotten --arc."""
+    repo = Repo(tmp_path, capsys)
+    staged = _staged_outside_any_arc(repo)
+    (repo.arc(EX) / "arc.yaml").write_text(_arc_yaml(EX, branch="main"))
+    repo.commit_all("bind expenses to main")
+    reason = _refused_at_promote(repo, staged, "arc_error")
+    assert "branch 'main' is bound to the open arc 'expenses'" in reason
+
+
 # ---- no entry to name ------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("arc", [P3, None], ids=["arc", "no-arc"])
