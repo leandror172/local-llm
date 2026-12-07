@@ -242,8 +242,11 @@ A_BOUND_LATE = "test_an_arc_bound_to_the_branch_between_an_amends_stage_and_prom
 #: amend run as a handoff breaks (the handoff then builds an entry from a payload that has none).
 A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A_REPEATED, A_BOUNDARY, A_FLAG,
                A_ENTRY_GONE, A_CROSS} | _ids(A_TITLE, "blank", "spaces") | A_ROLLBACK)
+# ---- the KEY-N prefix rule (step 1.8, slice A; ARC-D13 (2)): tests/test_live_key_examples.py ----
+LIVE_KEY_TESTS = "test_live_key_examples.py"
+LIVE_KEY_NOT = "test_a_key_continued_on_its_left_or_not_followed_by_a_number_is_not"
 # ---- an amend is not harvest's subject boundary (AB-D21 (6)) ----
-HA_BETWEEN = "test_work_between_a_handoff_and_its_amend_is_still_listed"
+HA_BETWEEN ="test_work_between_a_handoff_and_its_amend_is_still_listed"
 HA_AT_HEAD = "test_an_amend_at_head_lists_the_work_before_it"
 HA_TWICE = "test_every_amend_of_one_session_is_skipped"
 HA_TITLED = "test_a_handoff_titled_amend_is_a_boundary"
@@ -1539,6 +1542,20 @@ MUTATIONS = [
      "    return lambda name: name.startswith(folders)\n", {A_BOUNDARY}, V2A),
     ("Z35 no handoff commit is dropped from an arc's harvest", HARVEST_PY,
      "        if files and all(dropped(name) for name in files):\n            continue\n", "", {A_BOUNDARY}, V2A),
+    # ---- the KEY-N prefix rule (step 1.8, slice A; ARC-D13 (2)) — predicted before the first run ----
+    # The git tests of test_live_key_examples.py skip in the scratch copy (no work tree); the rule's own run.
+    ("LK1 a key continued on its left is still an id prefix", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
+     '    return re.compile(rf"{re.escape(key)}-[0-9]")\n',
+     _ids(LIVE_KEY_NOT, "letter-before", "digit-before", "dot-before"), LIVE_KEY_TESTS),
+    ("LK2 the key scan spells its own boundary, without the dot", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
+     '    return re.compile(rf"(?<![A-Za-z0-9]){re.escape(key)}-[0-9]")\n',
+     _ids(LIVE_KEY_NOT, "dot-before"), LIVE_KEY_TESTS),
+    ("LK3 the digit after the hyphen is not required", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-")\n',
+     _ids(LIVE_KEY_NOT, "no-digit"), LIVE_KEY_TESTS),
 ]
 
 

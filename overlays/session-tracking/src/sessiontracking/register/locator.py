@@ -187,6 +187,14 @@ def _bounded(pattern: str) -> "re.Pattern[str]":
     return re.compile(rf"(?<![{_ID_INTERNAL}]){pattern}(?![{_ID_INTERNAL}])")
 
 
+def key_prefix_pattern(key: str) -> "re.Pattern[str]":
+    """Where text already holds an id ``key`` would mint (ARC-D13 (2), session-arcs step 1.8): ``key``
+    not continued on its LEFT by an id character, then ``-`` and a digit — ``GPT-5`` and ``(GPT-5.1)``
+    for ``GPT``, never ``XGPT-5``. Only the left side is bounded: an arc keyed ``GPT`` would also make
+    ``GPT-4o`` read as the start of one of its ids. Search a line with it; anywhere, not in a window."""
+    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")
+
+
 def names_task(line: str, task_id: str) -> bool:
     """Whether the task line ``line`` names ``task_id`` — the id, bounded, in its window."""
     return _bounded(re.escape(task_id)).search(line[:TASK_ID_WINDOW]) is not None

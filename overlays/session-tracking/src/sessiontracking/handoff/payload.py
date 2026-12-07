@@ -318,7 +318,7 @@ def _amend_block_errors(payload: HandoffPayload, register) -> List[str]:
         elif mode == "checkoff":
             errors.append(
                 f"role '{role}' (mode=checkoff) is worked through `checkoffs:`, not a block — list "
-                f"the ids in the frontmatter: `checkoffs: [P3-1, T-4]`")
+                f"the ids in the frontmatter: `checkoffs: [ZZ-1, T-4]`")
         elif mode != "append":
             errors.append(f"role '{role}' (mode={mode}) is not written by an amend — an amend "
                           f"takes append blocks and `checkoffs:` only")

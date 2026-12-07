@@ -53,7 +53,7 @@ def _errors(text: str, *, arc=ARC, amend=False) -> list:
 
 def test_a_schema_2_payload_is_parsed_into_its_title_phase_slots_and_blocks():
     payload = parse(_text(
-        front="session_title: Criterion 3 measured\nphase: P3 — criterion 3\ncheckoffs: [P3-7, T-142]\n",
+        front="session_title: Criterion 3 measured\nphase: ZZ — criterion 3\ncheckoffs: [ZZ-7, T-142]\n",
         slots=("### summary\nFirst line: with a colon.\n# not a heading\n\nSecond paragraph.\n\n"
                "### context\nWhy now.\n\n### what_was_done\n- measured it\n- wrote it up\n\n"
                "### decisions\n- chose x\n\n### gotchas\n- watch z\n"),
@@ -61,8 +61,8 @@ def test_a_schema_2_payload_is_parsed_into_its_title_phase_slots_and_blocks():
     ), schema=2)
 
     assert payload.session_title == "Criterion 3 measured"
-    assert payload.phase == "P3 — criterion 3"
-    assert payload.checkoffs == ["P3-7", "T-142"]
+    assert payload.phase == "ZZ — criterion 3"
+    assert payload.checkoffs == ["ZZ-7", "T-142"]
     assert payload.entry.summary == "First line: with a colon.\n# not a heading\n\nSecond paragraph."
     assert payload.entry.context == "Why now."
     assert payload.entry.what_was_done == ["measured it", "wrote it up"]
@@ -189,7 +189,7 @@ def test_the_title_is_required_because_it_names_the_entry():
 # ---- validation: phase, roles, bases (an amend: test_handoff_v2_amend.py) --------------------------
 
 def test_a_phase_updates_an_arc_and_is_refused_outside_one():
-    with_phase = "session_title: T\nphase: P3 — criterion 3\n"
+    with_phase = "session_title: T\nphase: ZZ — criterion 3\n"
     assert _errors(_text(front=with_phase)) == []
     errors = _errors(_text(front=with_phase, slots="### summary\nS\n\n### what_was_done\n- a\n" + NEXT),
                      arc=NO_ARC)

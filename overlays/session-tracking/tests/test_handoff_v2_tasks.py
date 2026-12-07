@@ -76,14 +76,14 @@ SHARED_TASKS = ("# Tasks\n\n<!-- ref:backlog -->\n"
                 "- [x] T-2 Bar, done\n"
                 "- [ ] T-5 one copy\n"
                 "- [x] T-5 its twin\n"
-                "- [x] P3-7 filed here by the arc, and done\n"
+                "- [x] ZZ-7 filed here by the arc, and done\n"
                 "- [ ] T-6 the newest\n"
                 "<!-- /ref:backlog -->\n")
-P3_TASKS = "# P3\n\n<!-- arc:backlog -->\n- [ ] P3-1 first\n- [ ] P3-3 third\n<!-- /arc:backlog -->\n"
-EX_TASKS = ("# EX\n\n<!-- arc:backlog -->\n- [ ] EX-1 first\n- [ ] P3-8 moved here from P3\n"
+ZZ_TASKS = "# ZZ\n\n<!-- arc:backlog -->\n- [ ] ZZ-1 first\n- [ ] ZZ-3 third\n<!-- /arc:backlog -->\n"
+EX_TASKS = ("# EX\n\n<!-- arc:backlog -->\n- [ ] EX-1 first\n- [ ] ZZ-8 moved here from ZZ\n"
             "- [ ] EX-2 second\n<!-- /arc:backlog -->\n")
-P3, EX, BARE = "oficina-p3", "expenses", "bare"
-ARCS = {P3: ("P3", "feat/p3"), EX: ("EX", "feat/ex"), BARE: ("BA", "feat/ba")}
+ZZ, EX, BARE = "oficina-p3", "expenses", "bare"
+ARCS = {ZZ: ("ZZ", "feat/p3"), EX: ("EX", "feat/ex"), BARE: ("BA", "feat/ba")}
 NOW = datetime(2026, 12, 7, 10, 0, 0, tzinfo=timezone(timedelta(hours=-3)))
 
 # The refusals, each by its own words.
@@ -126,7 +126,7 @@ class Repo:
         for name in ARCS:
             self.arc(name).mkdir(parents=True)
             (self.arc(name) / "arc.yaml").write_text(_arc_yaml(name))
-        (self.arc(P3) / "tasks.md").write_text(P3_TASKS)
+        (self.arc(ZZ) / "tasks.md").write_text(ZZ_TASKS)
         (self.arc(EX) / "tasks.md").write_text(EX_TASKS)
         (self.root / ".gitignore").write_text(".tracking/local/\n")
         self.git("init", "-q", "-b", "main")
@@ -168,7 +168,7 @@ class Repo:
         rc = handoff_cli.main(["--repo-root", str(self.root), *args])
         return rc, json.loads(self.capsys.readouterr().out)
 
-    def stage(self, sections: str = "", *, arc=P3, checkoffs: str = "", title: str = "Tasks"):
+    def stage(self, sections: str = "", *, arc=ZZ, checkoffs: str = "", title: str = "Tasks"):
         next_slot = "" if arc else "\n### next\n- then more\n"
         front = f"checkoffs: [{checkoffs}]\n" if checkoffs else ""
         self.payload_path.parent.mkdir(parents=True, exist_ok=True)
@@ -209,8 +209,8 @@ def _refused_at_stage(repo: Repo, sections: str = "", *, status: str = "payload_
 
 def test_an_arc_files_a_task_to_its_own_file(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_arc_tasks("- [ ] P3-4 a new one"))
-    assert repo.tasks(P3).read_text().endswith("- [ ] P3-3 third\n- [ ] P3-4 a new one\n<!-- /arc:backlog -->\n")
+    repo.hand_off(_arc_tasks("- [ ] ZZ-4 a new one"))
+    assert repo.tasks(ZZ).read_text().endswith("- [ ] ZZ-3 third\n- [ ] ZZ-4 a new one\n<!-- /arc:backlog -->\n")
     assert ".tracking/arcs/oficina-p3/tasks.md" in repo.committed_files()
     assert repo.dirty() == ""
 
@@ -218,8 +218,8 @@ def test_an_arc_files_a_task_to_its_own_file(tmp_path, capsys):
 def test_an_arc_files_a_general_task_to_the_shared_file_under_its_own_key(tmp_path, capsys):
     """ARC-D6 item 5: the id no longer names its file — two arcs each minting T-7 would collide."""
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_shared_tasks("- [ ] P3-9 a general task"))
-    assert "- [ ] T-6 the newest\n- [ ] P3-9 a general task\n" in repo.tasks().read_text()
+    repo.hand_off(_shared_tasks("- [ ] ZZ-9 a general task"))
+    assert "- [ ] T-6 the newest\n- [ ] ZZ-9 a general task\n" in repo.tasks().read_text()
 
 
 def test_outside_any_arc_a_task_takes_the_registers_key(tmp_path, capsys):
@@ -238,8 +238,8 @@ def test_the_register_states_another_key_and_t_is_then_refused(tmp_path, capsys)
     repo.hand_off(_shared_tasks("- [ ] L-1 the first L"), arc=None)
 
 
-@pytest.mark.parametrize("arc, line, key", [(P3, "- [ ] T-7 general", "P3"), (P3, "- [ ] EX-9 theirs", "P3"),
-                                            (None, "- [ ] P3-9 an arc's", "T")],
+@pytest.mark.parametrize("arc, line, key", [(ZZ, "- [ ] T-7 general", "ZZ"), (ZZ, "- [ ] EX-9 theirs", "ZZ"),
+                                            (None, "- [ ] ZZ-9 an arc's", "T")],
                          ids=["arc-files-t", "arc-files-another-arcs", "no-arc-files-an-arcs"])
 def test_a_task_under_another_key_is_refused_and_says_whose_key(tmp_path, capsys, arc, line, key):
     repo = Repo(tmp_path, capsys)
@@ -255,64 +255,64 @@ def test_a_done_task_is_filed_by_the_same_rules(tmp_path, capsys):
     """`- [x]` lines count for uniqueness, so a task filed done mints an id like any other."""
     repo = Repo(tmp_path, capsys)
     assert WRONG_KEY in _refused_at_stage(repo, _arc_tasks("- [x] T-8 done already"))
-    assert TAKEN in _refused_at_stage(repo, _arc_tasks("- [X] P3-1 done already"))
-    repo.hand_off(_arc_tasks("- [x] P3-5 done already"))
-    assert "- [x] P3-5 done already\n" in repo.tasks(P3).read_text()
+    assert TAKEN in _refused_at_stage(repo, _arc_tasks("- [X] ZZ-1 done already"))
+    repo.hand_off(_arc_tasks("- [x] ZZ-5 done already"))
+    assert "- [x] ZZ-5 done already\n" in repo.tasks(ZZ).read_text()
 
 
-@pytest.mark.parametrize("line", ["- [ ] fix the thing", "- [ ] p3-4 lowercase", "- [ ] P3-x not a number",
-                                  "- [ ] OFICINA-4 a key too long", "- [ ] P3-4.1 a dotted number",
-                                  "- [ ] " + "x" * 34 + " P3-4 past the window"],
+@pytest.mark.parametrize("line", ["- [ ] fix the thing", "- [ ] zz-4 lowercase", "- [ ] ZZ-x not a number",
+                                  "- [ ] OFICINA-4 a key too long", "- [ ] ZZ-4.1 a dotted number",
+                                  "- [ ] " + "x" * 34 + " ZZ-4 past the window"],
                          ids=["none", "lowercase", "no-number", "key-too-long", "dotted", "past-the-window"])
 def test_a_task_line_with_no_id_where_a_checkoff_looks_is_refused(tmp_path, capsys, line):
     repo = Repo(tmp_path, capsys)
     reason = _refused_at_stage(repo, _arc_tasks(line))
-    assert NO_ID in reason and "`- [ ] P3-<N> …`" in reason
+    assert NO_ID in reason and "`- [ ] ZZ-<N> …`" in reason
 
 
 def test_an_id_straddling_the_window_is_read_as_the_locator_reads_it(tmp_path, capsys):
-    """The window cuts `P3-45` to `P3-4`: a checkoff of P3-4 would match this line, so P3-4 is its id
-    — and P3-4 is free, so it is filed. One definition: what is filed is what a checkoff finds."""
+    """The window cuts `ZZ-45` to `ZZ-4`: a checkoff of ZZ-4 would match this line, so ZZ-4 is its id
+    — and ZZ-4 is free, so it is filed. One definition: what is filed is what a checkoff finds."""
     repo = Repo(tmp_path, capsys)
-    line = "- [ ] " + "x" * 29 + " P3-45"
-    assert line[:40].endswith(" P3-4")
-    # Filed beside a plain P3-4 it is the SAME id — two lines one checkoff would both answer.
-    assert f"task P3-4 {TWICE}" in _refused_at_stage(repo, _arc_tasks(line, "- [ ] P3-4 plain"))
+    line = "- [ ] " + "x" * 29 + " ZZ-45"
+    assert line[:40].endswith(" ZZ-4")
+    # Filed beside a plain ZZ-4 it is the SAME id — two lines one checkoff would both answer.
+    assert f"task ZZ-4 {TWICE}" in _refused_at_stage(repo, _arc_tasks(line, "- [ ] ZZ-4 plain"))
     repo.hand_off(_arc_tasks(line))
-    repo.hand_off(checkoffs="P3-4", title="Close it")
-    assert line.replace("[ ]", "[x]", 1) in repo.tasks(P3).read_text()
+    repo.hand_off(checkoffs="ZZ-4", title="Close it")
+    assert line.replace("[ ]", "[x]", 1) in repo.tasks(ZZ).read_text()
 
 
 def test_a_task_line_with_two_ids_in_the_window_is_refused(tmp_path, capsys):
     """A checkoff of T-1 would find this line as well as T-1's own."""
     repo = Repo(tmp_path, capsys)
-    reason = _refused_at_stage(repo, _arc_tasks("- [ ] P3-4 — follows T-1"))
-    assert TWO_IDS in reason and "(P3-4, T-1)" in reason and "past character 40" in reason
+    reason = _refused_at_stage(repo, _arc_tasks("- [ ] ZZ-4 — follows T-1"))
+    assert TWO_IDS in reason and "(ZZ-4, T-1)" in reason and "past character 40" in reason
 
 
 def test_a_second_id_past_the_window_is_description(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_arc_tasks("- [ ] P3-4 this one follows up, at length, on T-1"))
+    repo.hand_off(_arc_tasks("- [ ] ZZ-4 this one follows up, at length, on T-1"))
 
 
 def test_a_task_block_with_no_task_line_is_refused(tmp_path, capsys):
     """Indented, `*`-bulleted or prose: no line the locator would ever see, so no id is checked."""
     repo = Repo(tmp_path, capsys)
-    reason = _refused_at_stage(repo, _arc_tasks("  - [ ] P3-4 indented", "* [ ] P3-5 starred", "prose"))
+    reason = _refused_at_stage(repo, _arc_tasks("  - [ ] ZZ-4 indented", "* [ ] ZZ-5 starred", "prose"))
     assert NO_TASK_LINE in reason and "role 'arc-backlog'" in reason
 
 
 def test_lines_around_a_task_line_are_not_checked(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_arc_tasks("- [ ] P3-4 a task", "  continued on the next line, naming T-1"))
+    repo.hand_off(_arc_tasks("- [ ] ZZ-4 a task", "  continued on the next line, naming T-1"))
 
 
-@pytest.mark.parametrize("where, holder", [(P3, "arcs/oficina-p3/tasks.md"), ("shared-done", "tasks.md"),
+@pytest.mark.parametrize("where, holder", [(ZZ, "arcs/oficina-p3/tasks.md"), ("shared-done", "tasks.md"),
                                            (EX, "arcs/expenses/tasks.md")],
                          ids=["own-file-open", "shared-file-done", "another-arcs-file"])
 def test_an_id_already_on_any_task_line_of_any_task_file_is_refused(tmp_path, capsys, where, holder):
     repo = Repo(tmp_path, capsys)
-    task_id = {P3: "P3-1", "shared-done": "P3-7", EX: "P3-8"}[where]
+    task_id = {ZZ: "ZZ-1", "shared-done": "ZZ-7", EX: "ZZ-8"}[where]
     reason = _refused_at_stage(repo, _arc_tasks(f"- [ ] {task_id} again"))
     assert f"task {task_id} {TAKEN} {holder}" in reason
 
@@ -326,56 +326,56 @@ def test_ids_the_files_already_repeat_do_not_refuse_a_new_one(tmp_path, capsys):
 
 def test_a_gap_in_the_numbers_is_allowed(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_arc_tasks("- [ ] P3-50 far ahead"))
+    repo.hand_off(_arc_tasks("- [ ] ZZ-50 far ahead"))
 
 
 def test_an_id_is_matched_whole_never_as_a_prefix(tmp_path, capsys):
-    """P3-4 beside P3-40: filed as free, then checked off alone — the locator's boundary rule, which
+    """ZZ-4 beside ZZ-40: filed as free, then checked off alone — the locator's boundary rule, which
     the filing check reads too."""
     repo = Repo(tmp_path, capsys)
-    repo.tasks(P3).write_text(P3_TASKS.replace("- [ ] P3-3 third\n", "- [ ] P3-3 third\n- [ ] P3-40 forty\n"))
-    repo.commit_all("P3-40")
-    repo.hand_off(_arc_tasks("- [ ] P3-4 four"))
-    repo.hand_off(checkoffs="P3-4", title="Close four")
-    text = repo.tasks(P3).read_text()
-    assert "- [x] P3-4 four\n" in text and "- [ ] P3-40 forty\n" in text and repo.dirty() == ""
+    repo.tasks(ZZ).write_text(ZZ_TASKS.replace("- [ ] ZZ-3 third\n", "- [ ] ZZ-3 third\n- [ ] ZZ-40 forty\n"))
+    repo.commit_all("ZZ-40")
+    repo.hand_off(_arc_tasks("- [ ] ZZ-4 four"))
+    repo.hand_off(checkoffs="ZZ-4", title="Close four")
+    text = repo.tasks(ZZ).read_text()
+    assert "- [x] ZZ-4 four\n" in text and "- [ ] ZZ-40 forty\n" in text and repo.dirty() == ""
 
 
-@pytest.mark.parametrize("sections", [_arc_tasks("- [ ] P3-4 one", "- [ ] P3-4 two"),
-                                      _arc_tasks("- [ ] P3-4 one") + _shared_tasks("- [ ] P3-4 two")],
+@pytest.mark.parametrize("sections", [_arc_tasks("- [ ] ZZ-4 one", "- [ ] ZZ-4 two"),
+                                      _arc_tasks("- [ ] ZZ-4 one") + _shared_tasks("- [ ] ZZ-4 two")],
                          ids=["one-block", "two-files"])
 def test_an_id_filed_twice_in_one_payload_is_refused(tmp_path, capsys, sections):
     repo = Repo(tmp_path, capsys)
-    assert f"task P3-4 {TWICE}" in _refused_at_stage(repo, sections)
+    assert f"task ZZ-4 {TWICE}" in _refused_at_stage(repo, sections)
 
 
 def test_an_id_taken_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    rc, staged = repo.stage(_arc_tasks("- [ ] P3-4 mine"))
+    rc, staged = repo.stage(_arc_tasks("- [ ] ZZ-4 mine"))
     assert rc == 0
-    repo.tasks().write_text(SHARED_TASKS.replace("- [ ] T-6", "- [ ] P3-4 theirs\n- [ ] T-6"))
-    repo.commit_all("another session filed P3-4")
+    repo.tasks().write_text(SHARED_TASKS.replace("- [ ] T-6", "- [ ] ZZ-4 theirs\n- [ ] T-6"))
+    repo.commit_all("another session filed ZZ-4")
     before = repo.head()
 
     rc, refused = repo.promote(staged["handle"])
 
     assert (rc, refused["status"]) == (1, "payload_error")
-    assert f"task P3-4 {TAKEN} tasks.md" in refused["reason"]
-    assert repo.head() == before and repo.dirty() == "" and "P3-4" not in repo.tasks(P3).read_text()
+    assert f"task ZZ-4 {TAKEN} tasks.md" in refused["reason"]
+    assert repo.head() == before and repo.dirty() == "" and "ZZ-4" not in repo.tasks(ZZ).read_text()
 
 
 # ---- checking off, across every task file ---------------------------------------------------------
 
-@pytest.mark.parametrize("task_id, arc", [("P3-1", P3), ("T-1", None), ("EX-1", EX)],
+@pytest.mark.parametrize("task_id, arc", [("ZZ-1", ZZ), ("T-1", None), ("EX-1", EX)],
                          ids=["own-file", "shared-file", "another-arcs-file"])
 def test_a_checkoff_is_flipped_in_whichever_task_file_holds_it(tmp_path, capsys, task_id, arc):
     repo = Repo(tmp_path, capsys)
-    others = {repo.tasks(name).read_text() for name in (None, P3, EX) if name != arc}
+    others = {repo.tasks(name).read_text() for name in (None, ZZ, EX) if name != arc}
 
     repo.hand_off(checkoffs=task_id)
 
     assert f"- [x] {task_id} " in repo.tasks(arc).read_text()
-    assert others == {repo.tasks(name).read_text() for name in (None, P3, EX) if name != arc}
+    assert others == {repo.tasks(name).read_text() for name in (None, ZZ, EX) if name != arc}
     assert repo.committed_files() == sorted([
         f".tracking/{repo.tasks(arc).relative_to(repo.tracking).as_posix()}",
         ".tracking/arcs/oficina-p3/arc.yaml", ".tracking/arcs/oficina-p3/sessions/001-tasks.md"])
@@ -389,7 +389,7 @@ def test_a_session_outside_any_arc_checks_off_an_arcs_task(tmp_path, capsys):
     assert "- [x] EX-2 second\n" in repo.tasks(EX).read_text()
 
 
-@pytest.mark.parametrize("task_id", ["T-2", "P3-99", "T-10"], ids=["already-done", "never-filed", "longer-than-an-open-id"])
+@pytest.mark.parametrize("task_id", ["T-2", "ZZ-99", "T-10"], ids=["already-done", "never-filed", "longer-than-an-open-id"])
 def test_a_checkoff_no_task_file_holds_open_is_refused(tmp_path, capsys, task_id):
     repo = Repo(tmp_path, capsys)
     reason = _refused_at_stage(repo, checkoffs=task_id)
@@ -399,10 +399,10 @@ def test_a_checkoff_no_task_file_holds_open_is_refused(tmp_path, capsys, task_id
 
 def test_a_checkoff_open_in_two_task_files_is_refused_naming_both(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    repo.tasks(EX).write_text(EX_TASKS.replace("- [ ] EX-2", "- [ ] P3-3 a stray copy\n- [ ] EX-2"))
+    repo.tasks(EX).write_text(EX_TASKS.replace("- [ ] EX-2", "- [ ] ZZ-3 a stray copy\n- [ ] EX-2"))
     repo.commit_all("a copy")
-    reason = _refused_at_stage(repo, checkoffs="P3-3")
-    assert f"checkoff P3-3 {AMBIGUOUS}" in reason
+    reason = _refused_at_stage(repo, checkoffs="ZZ-3")
+    assert f"checkoff ZZ-3 {AMBIGUOUS}" in reason
     assert "arcs/expenses/tasks.md (1), arcs/oficina-p3/tasks.md (1)" in reason
 
 
@@ -416,8 +416,8 @@ def test_a_checkoff_open_twice_in_one_file_is_the_same_refusal(tmp_path, capsys)
 
 def test_a_checkoff_of_a_task_this_payload_files_is_refused(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    reason = _refused_at_stage(repo, _arc_tasks("- [ ] P3-4 new"), checkoffs="P3-4")
-    assert f"checkoff P3-4 {FILED_AND_CHECKED}" in reason and "`- [x] P3-4 …`" in reason
+    reason = _refused_at_stage(repo, _arc_tasks("- [ ] ZZ-4 new"), checkoffs="ZZ-4")
+    assert f"checkoff ZZ-4 {FILED_AND_CHECKED}" in reason and "`- [x] ZZ-4 …`" in reason
 
 
 def test_a_checkoff_done_by_hand_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys):
@@ -446,19 +446,19 @@ def test_an_append_and_a_checkoff_in_one_file_are_one_pass(tmp_path, capsys):
     """The checkoff flips the block's LAST line and the append lands right after it: adjacent edits
     in one file, verified together."""
     repo = Repo(tmp_path, capsys)
-    repo.hand_off(_arc_tasks("- [ ] P3-4 new"), checkoffs="P3-3")
-    assert repo.tasks(P3).read_text() == P3_TASKS.replace(
-        "- [ ] P3-3 third\n", "- [x] P3-3 third\n- [ ] P3-4 new\n")
+    repo.hand_off(_arc_tasks("- [ ] ZZ-4 new"), checkoffs="ZZ-3")
+    assert repo.tasks(ZZ).read_text() == ZZ_TASKS.replace(
+        "- [ ] ZZ-3 third\n", "- [x] ZZ-3 third\n- [ ] ZZ-4 new\n")
 
 
 def test_an_arc_files_to_both_files_and_checks_off_in_a_third(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    done = repo.hand_off(_arc_tasks("- [ ] P3-4 mine") + _shared_tasks("- [ ] P3-9 everyone's"),
+    done = repo.hand_off(_arc_tasks("- [ ] ZZ-4 mine") + _shared_tasks("- [ ] ZZ-9 everyone's"),
                          checkoffs="EX-1, T-1")
     assert done["regions"] == ["arc-backlog", "backlog", "done", "arc-done", "log-entry"]
     assert {".tracking/tasks.md", ".tracking/arcs/oficina-p3/tasks.md", ".tracking/arcs/expenses/tasks.md"} \
         <= set(repo.committed_files())
-    assert "- [x] T-1 Foo\n" in repo.tasks().read_text() and "- [ ] P3-9 everyone's\n" in repo.tasks().read_text()
+    assert "- [x] T-1 Foo\n" in repo.tasks().read_text() and "- [ ] ZZ-9 everyone's\n" in repo.tasks().read_text()
 
 
 # ---- an arc with no task file, a shared file that is missing --------------------------------------
@@ -474,23 +474,23 @@ def test_a_task_filed_to_an_arc_with_no_task_file_is_refused_naming_st_arc_start
 def test_an_arc_with_no_task_file_still_files_to_the_shared_file_and_checks_off(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     repo.git("checkout", "-q", "-b", "feat/ba", "main")
-    repo.hand_off(_shared_tasks("- [ ] BA-1 general"), arc=BARE, checkoffs="P3-1")
-    assert "- [ ] BA-1 general\n" in repo.tasks().read_text() and "- [x] P3-1 first\n" in repo.tasks(P3).read_text()
+    repo.hand_off(_shared_tasks("- [ ] BA-1 general"), arc=BARE, checkoffs="ZZ-1")
+    assert "- [ ] BA-1 general\n" in repo.tasks().read_text() and "- [x] ZZ-1 first\n" in repo.tasks(ZZ).read_text()
 
 
 def test_an_arc_task_file_removed_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    _, staged = repo.stage(_arc_tasks("- [ ] P3-4 mine"))
+    _, staged = repo.stage(_arc_tasks("- [ ] ZZ-4 mine"))
     repo.git("rm", "-q", ".tracking/arcs/oficina-p3/tasks.md")
     repo.git("commit", "-q", "-m", "gone")
 
     rc, refused = repo.promote(staged["handle"])
 
     assert (rc, refused["status"]) == (1, "tracking_error") and ARC_HAS_NONE in refused["reason"]
-    assert repo.dirty() == "" and not repo.tasks(P3).exists()
+    assert repo.dirty() == "" and not repo.tasks(ZZ).exists()
 
 
-@pytest.mark.parametrize("sections, checkoffs", [(_arc_tasks("- [ ] P3-4 x"), ""), ("", "P3-1")],
+@pytest.mark.parametrize("sections, checkoffs", [(_arc_tasks("- [ ] ZZ-4 x"), ""), ("", "ZZ-1")],
                          ids=["filing", "checkoff"])
 def test_a_missing_shared_task_file_is_refused_when_the_handoff_works_tasks(tmp_path, capsys, sections, checkoffs):
     repo = Repo(tmp_path, capsys)
@@ -512,7 +512,7 @@ def test_an_arc_filing_to_a_missing_shared_task_file_is_refused_as_the_shared_fi
     repo = Repo(tmp_path, capsys)
     repo.git("rm", "-q", ".tracking/tasks.md")
     repo.git("commit", "-q", "-m", "gone")
-    reason = _refused_at_stage(repo, _shared_tasks("- [ ] P3-9 general"), status="tracking_error")
+    reason = _refused_at_stage(repo, _shared_tasks("- [ ] ZZ-9 general"), status="tracking_error")
     assert "the shared task file tasks.md (role 'backlog') does not exist" in reason and "st-arc" not in reason
 
 
@@ -529,22 +529,22 @@ def test_a_repository_with_no_arcs_folder_files_and_checks_off(tmp_path, capsys)
 
 def test_a_shared_task_file_removed_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
-    _, staged = repo.stage(checkoffs="P3-1")
+    _, staged = repo.stage(checkoffs="ZZ-1")
     repo.git("rm", "-q", ".tracking/tasks.md")
     repo.git("commit", "-q", "-m", "gone")
 
     rc, refused = repo.promote(staged["handle"])
 
     assert (rc, refused["status"]) == (1, "tracking_error") and SHARED_MISSING in refused["reason"]
-    assert repo.dirty() == "" and "- [ ] P3-1 first" in repo.tasks(P3).read_text()
+    assert repo.dirty() == "" and "- [ ] ZZ-1 first" in repo.tasks(ZZ).read_text()
 
 
 def test_a_folder_under_arcs_that_cannot_be_an_arc_is_refused_not_crashed_on(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     (repo.tracking / "arcs" / " spaced").mkdir()
-    (repo.tracking / "arcs" / " spaced" / "tasks.md").write_text("- [ ] P3-4 hidden\n")
+    (repo.tracking / "arcs" / " spaced" / "tasks.md").write_text("- [ ] ZZ-4 hidden\n")
     repo.commit_all("a folder no arc can have")
-    reason = _refused_at_stage(repo, checkoffs="P3-1", status="tracking_error")
+    reason = _refused_at_stage(repo, checkoffs="ZZ-1", status="tracking_error")
     assert ODD_FOLDER in reason and "' spaced'" in reason
 
 
@@ -565,13 +565,13 @@ def test_an_uncommitted_change_to_another_arcs_task_file_refuses_a_checkoff(tmp_
 def test_an_uncommitted_change_to_another_task_file_refuses_a_filing(tmp_path, capsys):
     """The uniqueness check reads every task file, so filing alone guards them all."""
     repo = Repo(tmp_path, capsys)
-    _, staged = repo.stage(_arc_tasks("- [ ] P3-4 mine"))
+    _, staged = repo.stage(_arc_tasks("- [ ] ZZ-4 mine"))
     repo.tasks(EX).write_text(EX_TASKS + "a hand edit\n")
 
     rc, refused = repo.promote(staged["handle"])
 
     assert (rc, refused["status"]) == (1, "failed") and "precondition" in refused["reason"]
-    assert "P3-4" not in repo.tasks(P3).read_text()
+    assert "ZZ-4" not in repo.tasks(ZZ).read_text()
 
 
 def test_an_uncommitted_task_file_does_not_stop_a_handoff_with_no_task_work(tmp_path, capsys):
@@ -584,7 +584,7 @@ def test_an_uncommitted_task_file_does_not_stop_a_handoff_with_no_task_work(tmp_
 @pytest.mark.parametrize("where", ["before-add", "at-commit"])
 def test_a_failed_handoff_restores_every_task_file_it_wrote(tmp_path, capsys, monkeypatch, where):
     repo = Repo(tmp_path, capsys)
-    _, staged = repo.stage(_arc_tasks("- [ ] P3-4 mine"), checkoffs="EX-1, T-1")
+    _, staged = repo.stage(_arc_tasks("- [ ] ZZ-4 mine"), checkoffs="EX-1, T-1")
     before = repo.head()
     if where == "at-commit":
         hook = repo.root / ".git" / "hooks" / "pre-commit"
@@ -599,8 +599,8 @@ def test_a_failed_handoff_restores_every_task_file_it_wrote(tmp_path, capsys, mo
 
     assert (rc, failed["status"]) == (1, "failed") and "ROLLBACK FAILED" not in failed["reason"]
     assert repo.head() == before and repo.dirty() == ""
-    assert (repo.tasks().read_text(), repo.tasks(P3).read_text(), repo.tasks(EX).read_text()) == (
-        SHARED_TASKS, P3_TASKS, EX_TASKS)
+    assert (repo.tasks().read_text(), repo.tasks(ZZ).read_text(), repo.tasks(EX).read_text()) == (
+        SHARED_TASKS, ZZ_TASKS, EX_TASKS)
 
 
 # ---- the merges: what is loud, what is not --------------------------------------------------------
@@ -618,7 +618,7 @@ def _on_its_branch(repo: Repo, arc: str, sections: str = "", checkoffs: str = ""
 def test_two_arcs_filing_to_the_shared_file_conflict_at_merge(tmp_path, capsys):
     """No `merge=union` (ARC-D6): the collision is loud."""
     repo = Repo(tmp_path, capsys)
-    _on_its_branch(repo, P3, _shared_tasks("- [ ] P3-9 general"))
+    _on_its_branch(repo, ZZ, _shared_tasks("- [ ] ZZ-9 general"))
     _on_its_branch(repo, EX, _shared_tasks("- [ ] EX-9 general"))
     assert repo.git("merge", "-q", "--no-edit", "feat/p3", check=False) != "0"
     assert _unmerged(repo) == [".tracking/tasks.md"]
@@ -627,15 +627,15 @@ def test_two_arcs_filing_to_the_shared_file_conflict_at_merge(tmp_path, capsys):
 def test_two_arcs_filing_to_their_own_files_merge_cleanly(tmp_path, capsys):
     """The control: the same two handoffs, each to its own arc's file."""
     repo = Repo(tmp_path, capsys)
-    _on_its_branch(repo, P3, _arc_tasks("- [ ] P3-9 mine"))
+    _on_its_branch(repo, ZZ, _arc_tasks("- [ ] ZZ-9 mine"))
     _on_its_branch(repo, EX, _arc_tasks("- [ ] EX-9 mine"))
     assert repo.git("merge", "-q", "--no-edit", "feat/p3", check=False) == "0"
-    assert "- [ ] P3-9 mine\n" in repo.tasks(P3).read_text() and "- [ ] EX-9 mine\n" in repo.tasks(EX).read_text()
+    assert "- [ ] ZZ-9 mine\n" in repo.tasks(ZZ).read_text() and "- [ ] EX-9 mine\n" in repo.tasks(EX).read_text()
 
 
 def _ex_appends_while_p3_checks_off(repo: Repo, task_id: str) -> str:
-    """P3 checks off an EX task while EX files EX-9 at its block's end; EX merges P3."""
-    _on_its_branch(repo, P3, checkoffs=task_id)
+    """ZZ checks off an EX task while EX files EX-9 at its block's end; EX merges ZZ."""
+    _on_its_branch(repo, ZZ, checkoffs=task_id)
     _on_its_branch(repo, EX, _arc_tasks("- [ ] EX-9 new"))
     return repo.git("merge", "-q", "--no-edit", "feat/p3", check=False)
 
@@ -699,5 +699,5 @@ def test_the_handoff_refuses_the_register_before_anything_else(tmp_path, capsys)
     repo = Repo(tmp_path, capsys, top="task-key: L\n")
     repo.payload_path.parent.mkdir(parents=True)
     repo.payload_path.write_text("---\nsession_title: x\n---\n")
-    rc, refused = repo.handoff("--payload", str(repo.payload_path), "--arc", P3)
+    rc, refused = repo.handoff("--payload", str(repo.payload_path), "--arc", ZZ)
     assert (rc, refused["status"]) == (2, "error") and "task-key is spelled task_key" in refused["reason"]
