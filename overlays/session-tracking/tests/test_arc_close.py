@@ -161,6 +161,7 @@ NO_DESTINATION = "no shared role files tasks"
 SEVERAL = "several shared roles file tasks"
 SHARED_MISSING = "the shared task file tasks.md does not exist"
 CLASH = "is already on a task line of tasks.md"
+NO_REGION = "the shared task file tasks.md has no region for role 'backlog' to take the arc's open tasks"
 CLOSED_HANDOFF = "Closing moved its open tasks to the shared file"
 KEY_TAKEN = "a key is never reused, a closed arc's included"
 PROMOTE = "Promoting rows is a normal handoff to the shared roles"
@@ -446,6 +447,7 @@ def test_a_move_that_would_not_conserve_is_refused_as_a_tool_bug_before_anything
     """The proof guards the MOVER, so only a broken mover can trip it: here, in process, one that
     drops the last task on the way. `st-arc`'s own `main` runs, its git under the scratch's env."""
     from sessiontracking.arcs import cli
+    monkeypatch.chdir(scratch.project)                 # never the developer's checkout, even by mistake
     for name, value in scratch.env.items():
         if name.startswith("GIT_"):
             monkeypatch.setenv(name, value)
@@ -515,6 +517,24 @@ def test_an_uncommitted_change_to_a_file_close_writes_is_refused(scratch, rel):
     (scratch.project / rel).write_bytes(scratch.read(rel).encode("utf-8") + b"\n")
     result = _refused(scratch, "checkout_error", DIRTY)
     assert rel.split("/")[-1] in result["reason"]
+
+
+@pytest.mark.parametrize("nothing_moves", ["no-task-file", "no-open-task"])
+def test_an_uncommitted_arc_yaml_is_refused_when_nothing_moves(scratch, nothing_moves):
+    if nothing_moves == "no-task-file":
+        scratch.git("rm", "-q", ARC_TASKS_FILE)
+        scratch.git("commit", "-q", "-m", "no task file")
+    else:
+        scratch.commit_file(ARC_TASKS_FILE, ARC_TASKS_AFTER, "every task done or in progress")
+    (scratch.project / ARC_YAML).write_bytes(scratch.read(ARC_YAML).encode("utf-8") + b"\n")
+    result = _refused(scratch, "checkout_error", DIRTY)
+    assert "arc.yaml" in result["reason"]
+
+
+def test_a_shared_task_file_without_the_append_region_is_refused_in_closes_words(scratch):
+    scratch.commit_file(SHARED_FILE, "# Tasks\n\n- [ ] T-1 Foo\n", "the backlog block lost by hand")
+    result = _refused(scratch, "arc_error", NO_REGION)
+    assert "ref block <!-- ref:backlog --> not found" in result["reason"]
 
 
 def test_open_tasks_and_no_shared_task_append_role_is_refused(scratch):

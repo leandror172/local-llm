@@ -411,6 +411,9 @@ C_REAL = "test_the_real_move_is_conserved"
 C_LEAD = "test_a_region_whose_interior_lacks_its_last_newline_is_appended_on_a_line_of_its_own"
 C_CLAUSE = "test_each_clause_of_the_proof_refuses_a_doctored_move"
 C_DIRTY_ALL = _ids(C_DIRTY, "arc-yaml", "arc-tasks", "shared-tasks")
+C_DIRTY_TASKS = _ids(C_DIRTY, "arc-tasks", "shared-tasks")
+C_DIRTY_NOMOVE = _ids("test_an_uncommitted_arc_yaml_is_refused_when_nothing_moves", "no-task-file", "no-open-task")
+C_NOREGION = "test_a_shared_task_file_without_the_append_region_is_refused_in_closes_words"
 #: Every close that MOVES and commits, and every test that needs one to.
 C_MOVING = {C_MOVES, C_ONE, C_PRINTS, C_BYPROP, C_STAGED, C_REJECT, C_AFTER_ARC, C_AFTER_NOARC, C_LIST, C_KEY,
             C_REOPEN, C_TWICE}
@@ -2072,11 +2075,11 @@ MUTATIONS = [
     ("CC3 any shared append role is a destination (not only a task file's)", CLOSING,
      '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and is_task_append(register, role)]\n',
      '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and spec.get("write_mode") == "append"]\n',
-     C_MOVING | C_DIRTY_ALL | {C_CLASH, C_NOSHARED, C_NODEST, C_PROOF_CALLED}, TC),
+     C_MOVING | C_DIRTY_TASKS | {C_CLASH, C_NOSHARED, C_NODEST, C_PROOF_CALLED, C_NOREGION}, TC),
     ("CC4 an arc's task append is a destination too (no scope)", CLOSING,
      '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and is_task_append(register, role)]\n',
      '    return [role for role, spec in register.items() if is_task_append(register, role)]\n',
-     C_MOVING | C_DIRTY_ALL | {C_CLASH, C_NOSHARED, C_NODEST, C_SEVERAL, C_PROOF_CALLED}, TC),
+     C_MOVING | C_DIRTY_TASKS | {C_CLASH, C_NOSHARED, C_NODEST, C_SEVERAL, C_PROOF_CALLED, C_NOREGION}, TC),
     ("CC5 of several destinations the first is taken", LIFECYCLE,
      "    if len(roles) > 1:\n        raise RegistryError(", "    if False:\n        raise RegistryError(", {C_SEVERAL}, TC),
     ("CC6 no destination is not refused", LIFECYCLE,
@@ -2088,10 +2091,10 @@ MUTATIONS = [
      {C_NOSHARED}, TC),
     ("CC9 uncommitted changes are not refused", LIFECYCLE,
      "    if len(dirty) == 1:\n        raise CheckoutRefusal(", "    if False:\n        raise CheckoutRefusal(",
-     C_DIRTY_ALL, TC),
-    ("CC10 the precondition covers arc.yaml only", LIFECYCLE,
-     "    _require_clean_to_close(here.git, [arc_file, arc_tasks, shared])\n",
-     "    _require_clean_to_close(here.git, [arc_file])\n", _ids(C_DIRTY, "arc-tasks", "shared-tasks"), TC),
+     C_DIRTY_ALL | C_DIRTY_NOMOVE, TC),
+    ("CC10 the precondition does not cover the task files", LIFECYCLE,
+     "    _require_clean_to_close(here.git, [arc_tasks, shared])\n",
+     "    _require_clean_to_close(here.git, [])\n", C_DIRTY_TASKS, TC),
     ("CC11 close runs on any branch", LIFECYCLE,
      "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
      {C_ELSEWHERE}, TC),
@@ -2136,6 +2139,11 @@ MUTATIONS = [
     ("CC25 the proof is never run", LIFECYCLE,
      "    closing.prove_conserved(arc_before, arc_after, shared_before, shared_after, spec)\n", "",
      {C_PROOF_CALLED}, TC),
+    # the advisor's review of slice C — predicted before their first run
+    ("CC26 arc.yaml is not in the precondition", LIFECYCLE,
+     "    _require_clean_to_close(here.git, [arc_file])\n", "", _ids(C_DIRTY, "arc-yaml") | C_DIRTY_NOMOVE, TC),
+    ("CC27 a shared task file with no region is a tool bug", LIFECYCLE,
+     "    except LocatorError as exc:\n", "    except ImportError as exc:\n", {C_NOREGION}, TC),
     # the proof (closing.prove_conserved) — one row per clause
     ("CP1 the shared file may change anywhere (a)", CLOSING,
      "    if (after[:now.start] != before[:was.start] or after[now.end:] != before[was.end:]\n"

@@ -54,7 +54,7 @@ from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, check_new_arc, 
 from sessiontracking.arcs.scaffold import scaffold_arc
 from sessiontracking.handoff.tasks import TASK_ID_SHAPE
 from sessiontracking.register import (
-    Register, RegistryError, arc_folder, arc_metadata_file, instantiate, load_register,
+    LocatorError, Register, RegistryError, arc_folder, arc_metadata_file, instantiate, load_register,
 )
 from sessiontracking.register.locator import task_ids_on, task_lines
 from sessiontracking.register.schema import ARC_FILE
@@ -496,6 +496,7 @@ def close(project: Path, name: str) -> Closed:
     meta = _readable_to_close(arc_file)
     _refuse_closing_twice(meta, name, arc_file)
     _refuse_another_branch(meta, name, branch)
+    _require_clean_to_close(here.git, [arc_file])
     own = instantiate(here.register, name)
     plan = _close_plan(here, own, arc_file)
     regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
@@ -561,20 +562,18 @@ def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
     task = closing.arc_task_file(own)
     arc_tasks = here.roots.tracking / task.file if task else None
     if arc_tasks is None or not arc_tasks.is_file():
-        _require_clean_to_close(here.git, [arc_file])
         return _ClosePlan({}, (), None)
     arc_before = fileio.read_text(arc_tasks)
     arc_after, moved = closing.without_open_tasks(arc_before)
     if not moved:
-        _require_clean_to_close(here.git, [arc_file])
         return _ClosePlan({}, (), None)
     role = _destination(here.register, len(moved))
     spec = own[role]
     shared = _shared_task_file(here, spec, role)
-    _require_clean_to_close(here.git, [arc_file, arc_tasks, shared])
+    _require_clean_to_close(here.git, [arc_tasks, shared])
     shared_before = fileio.read_text(shared)
     _refuse_ids_the_shared_file_holds(moved, shared_before, spec["file"])
-    shared_after = closing.appended_to_region(shared_before, spec, moved)
+    shared_after = _appended(shared_before, spec, role, moved)
     closing.prove_conserved(arc_before, arc_after, shared_before, shared_after, spec)
     return _ClosePlan({arc_tasks: arc_after, shared: shared_after}, tuple(moved), (spec["file"], role))
 
@@ -602,6 +601,17 @@ def _shared_task_file(here: Checkout, spec: Mapping, role: str) -> Path:
             f"the shared task file {spec['file']} does not exist (role '{role}') — the arc's open tasks move "
             f"there. Create it and commit it, then close.")
     return path
+
+
+def _appended(shared_text: str, spec: Mapping, role: str, moved: List[str]) -> str:
+    """The shared task file with the moved tasks appended — refused, in close's words, when the file
+    has no region for the role (its block markers missing or doubled): the file's state, not a bug."""
+    try:
+        return closing.appended_to_region(shared_text, spec, moved)
+    except LocatorError as exc:
+        raise ArcCommandRefusal(
+            f"the shared task file {spec['file']} has no region for role '{role}' to take the arc's open "
+            f"tasks ({exc}). Fix the file and commit it, then close.") from exc
 
 
 def _require_clean_to_close(git: ArcGit, paths: List[Path]) -> None:
