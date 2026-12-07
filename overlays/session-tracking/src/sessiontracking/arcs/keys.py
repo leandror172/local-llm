@@ -268,7 +268,7 @@ def _read_blob(kind: str, content: bytes) -> Tuple[Optional[ArcMeta], Optional[s
         text = content.decode(fileio.ENCODING)
     except UnicodeDecodeError as exc:
         return None, f"it is not UTF-8 text ({exc})"
-    return _parsed(text.replace("\r\n", "\n").replace("\r", "\n"))
+    return _parsed(text)
 
 
 def _sightings_in_working_tree(arcs_folder: Path) -> List[_Sighting]:

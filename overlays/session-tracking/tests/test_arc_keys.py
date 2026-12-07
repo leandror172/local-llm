@@ -274,9 +274,9 @@ def test_a_key_in_no_tracked_text_finds_nothing(repo):
 def test_up_to_five_lines_are_shown_and_none_is_called_more(tmp_path):
     work = tmp_path / "work"
     _init(work)
-    _put(work, "a.md", "AB-1\nAB-2\n")
+    _put(work, "a.md", "ZZ-1\nZZ-2\n")  # ZZ: no arc will take it, so this file may spell its ids
     _commit(work, "two", "a.md")
-    reason = _refused(work, "AB", refusal=KeyInTrackedTextRefusal)
+    reason = _refused(work, "ZZ", refusal=KeyInTrackedTextRefusal)
     assert "on 2 tracked lines: a.md:1, a.md:2 —" in reason and "more" not in reason
 
 
@@ -334,18 +334,24 @@ def test_a_name_that_is_not_one_folder_is_refused(tmp_path, name):
 
 @pytest.fixture()
 def broken(tmp_path) -> Path:
-    """A repository whose branch `feat/broken` holds an arc.yaml that is not YAML, and whose branch
-    `feat/latin1` holds one that is not UTF-8."""
+    """A repository whose branch `feat/broken` holds an arc.yaml that is not YAML, whose branch
+    `feat/latin1` holds one that is not UTF-8, and whose branch `feat/tree` holds one that is a
+    folder. `main` holds an arc folder whose name has a space, with no arc.yaml: git answers
+    `<request> missing` for it, and the request has a space too."""
     work = tmp_path / "work"
     _init(work)
     _put(work, "README.md", "x\n")
-    _commit(work, "init", "README.md")
+    _put(work, f"{ARCS}/my arc/tasks.md", "- [ ] no arc.yaml here\n")
+    _commit(work, "init", "README.md", ARCS)
     _git(work, "checkout", "-q", "-b", "feat/broken")
     _put(work, f"{ARCS}/broken/arc.yaml", "key: [OF\nstatus: open\n")
     _commit(work, "broken", ARCS)
     _git(work, "checkout", "-q", "-b", "feat/latin1", "main")
     _put(work, f"{ARCS}/latin/arc.yaml", "key: LA\ntitle: caf\xe9\n".encode("latin-1"))
     _commit(work, "latin-1", ARCS)
+    _git(work, "checkout", "-q", "-b", "feat/tree", "main")
+    _put(work, f"{ARCS}/dir/arc.yaml/inside.txt", "a folder named arc.yaml\n")
+    _commit(work, "a folder named arc.yaml", ARCS)
     _git(work, "checkout", "-q", "main")
     return work
 
@@ -355,7 +361,8 @@ def test_an_unreadable_arc_yaml_is_reported_by_the_reader_not_raised(broken):
     scan = _scan(broken)
     unreadable = {(item.name, item.file, item.where) for item in scan.unreadable}
     assert unreadable == {("broken", f"{ARCS}/broken/arc.yaml", ("refs/heads/feat/broken",)),
-                          ("latin", f"{ARCS}/latin/arc.yaml", ("refs/heads/feat/latin1",))}
+                          ("latin", f"{ARCS}/latin/arc.yaml", ("refs/heads/feat/latin1",)),
+                          ("dir", f"{ARCS}/dir/arc.yaml", ("refs/heads/feat/tree",))}
     assert scan.arcs == ()
 
 
@@ -368,6 +375,17 @@ def test_an_unreadable_arc_yaml_on_any_ref_refuses_naming_the_ref_and_the_file(b
 def test_a_file_that_is_not_utf_8_is_unreadable_too(broken):
     (latin,) = [item for item in _scan(broken).unreadable if item.name == "latin"]
     assert "UTF-8" in latin.reason
+
+
+def test_an_arc_yaml_that_is_a_folder_is_unreadable(broken):
+    (folder,) = [item for item in _scan(broken).unreadable if item.name == "dir"]
+    assert folder.reason == "it is a tree, not a file"
+
+
+def test_a_folder_name_with_a_space_and_no_arc_yaml_is_a_folder_in_use(broken):
+    folders = {folder.name: folder.where for folder in _scan(broken).folders}
+    assert folders["my arc"] == (WORKING_TREE, "refs/heads/feat/broken", "refs/heads/feat/latin1",
+                                 "refs/heads/feat/tree", "refs/heads/main")
 
 
 def test_an_unreadable_arc_yaml_in_the_working_tree_names_the_working_tree(tmp_path):
@@ -417,3 +435,54 @@ def test_a_tree_is_answered_with_its_type():
 
 def test_no_output_is_no_answers():
     assert parse_cat_file_batch(b"") == []
+
+
+def test_a_missing_request_whose_path_has_a_space_is_none():
+    """An arc folder's name may hold a space; git echoes the request as given."""
+    output = b"refs/heads/main:.tracking/arcs/my arc/arc.yaml missing\n"
+    assert parse_cat_file_batch(output) == [None]
+
+
+@pytest.mark.parametrize("output, says", [
+    (b"f" * 40 + b" blob 5", "ends inside a header at byte 0"),
+    (b"f" * 40 + b" blob 5\nab", "is cut short in the object at byte 48"),
+    (b"f" * 40 + b" blob 2\nabc\n", "is cut short in the object at byte 48"),
+    (b"f" * 40 + b" blob two\nab\n", "not `<oid> <type> <size>`"),
+], ids=["no-newline-after-the-header", "cut-short", "no-newline-after-the-content", "size-not-a-number"])
+def test_output_that_is_not_whole_answers_is_refused(output, says):
+    with pytest.raises(ValueError) as caught:
+        parse_cat_file_batch(output)
+    assert says in str(caught.value)
+
+
+def test_fewer_answers_than_requests_is_refused(monkeypatch, tmp_path):
+    from sessiontracking.handoff import gitio
+    work = tmp_path / "work"
+    _init(work)
+    _put(work, "a.md", "x\n")
+    _commit(work, "one", "a.md")
+    monkeypatch.setattr(gitio, "parse_cat_file_batch", lambda output: [])
+    with pytest.raises(ValueError, match="answered 0 of 1 requests"):
+        SubprocessGit(work).read_objects(["HEAD:a.md"])
+
+
+# ---- the layout, and the schema ---------------------------------------------------------------------
+
+def test_the_arcs_folder_is_the_layouts(tmp_path):
+    """A register whose `layout.arcs` is `work`: an arc there holds its key."""
+    from sessiontracking.register import Layout
+    work = tmp_path / "work"
+    _init(work)
+    _put(work, f"{TRACKING}/work/elsewhere/arc.yaml", _arc_yaml("EW"))
+    _commit(work, "an arc under another arcs folder", TRACKING)
+    register = Register({}, version=2, layout=Layout(arcs="work"))
+    reason = _refused(work, "EW", register=register, refusal=KeyInUseRefusal)
+    assert "key 'EW' is already the key of arc 'elsewhere'" in reason
+
+
+def test_a_schema_1_register_is_refused_as_one(tmp_path):
+    from sessiontracking.register import RegistryError
+    git = SubprocessGit(tmp_path)
+    with pytest.raises(RegistryError, match="arcs need register schema 2; this register is schema 1"):
+        check_new_arc("NEW", "new-arc", register=Register({}, version=1), tracking_root=tmp_path,
+                      store=git, project=git)

@@ -245,6 +245,7 @@ A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A
 # ---- the KEY-N prefix rule (step 1.8, slice A; ARC-D13 (2)): tests/test_live_key_examples.py ----
 LIVE_KEY_TESTS = "test_live_key_examples.py"
 LIVE_KEY_NOT = "test_a_key_continued_on_its_left_or_not_followed_by_a_number_is_not"
+LIVE_KEY_IS = "test_a_key_then_a_hyphen_and_a_digit_is_an_id_prefix"
 # ---- a new arc's key and name (step 1.8, slice A; ARC-D13, AB-D22): tests/test_arc_keys.py ----
 ARC_KEYS = "src/sessiontracking/arcs/keys.py"
 SCAFFOLD = "src/sessiontracking/arcs/scaffold.py"
@@ -271,6 +272,15 @@ K_NAME_FORMAT = _ids("test_a_name_that_is_not_one_folder_is_refused", "parent", 
 K_U_REFUSES = "test_an_unreadable_arc_yaml_on_any_ref_refuses_naming_the_ref_and_the_file"
 K_U_UTF8 = "test_a_file_that_is_not_utf_8_is_unreadable_too"
 K_U_WT = "test_an_unreadable_arc_yaml_in_the_working_tree_names_the_working_tree"
+KR_UNFETCHED = "test_a_ref_only_on_the_unfetched_remote_is_not_seen"
+K_U_REPORTED = "test_an_unreadable_arc_yaml_is_reported_by_the_reader_not_raised"
+K_TREE = "test_an_arc_yaml_that_is_a_folder_is_unreadable"
+K_SPACE = "test_a_folder_name_with_a_space_and_no_arc_yaml_is_a_folder_in_use"
+K_SPACE_MISSING = "test_a_missing_request_whose_path_has_a_space_is_none"
+K_NOT_WHOLE = "test_output_that_is_not_whole_answers_is_refused"
+K_FEWER = "test_fewer_answers_than_requests_is_refused"
+K_LAYOUT = "test_the_arcs_folder_is_the_layouts"
+K_SCHEMA1 = "test_a_schema_1_register_is_refused_as_one"
 # ---- the scaffold (step 1.8, slice A; AB-D22 (2)): tests/test_arc_scaffold.py ----
 ST = "test_arc_scaffold.py"
 S_GOLDEN = "test_the_scaffold_is_arc_yaml_and_one_file_per_arc_file"
@@ -1608,7 +1618,7 @@ MUTATIONS = [
     ("AK3 the working tree's arcs are not read", ARC_KEYS,
      "_sightings_on_refs(git, arcs_folder) + _sightings_in_working_tree(arcs_folder))",
      "_sightings_on_refs(git, arcs_folder))",
-     {KR_EVERY, KR_MANY, KR_WT, KR_BOTH, KR_FOLDERS, K_U_WT} | _ids(K_TAKEN, "working-tree-only")
+     {KR_EVERY, KR_MANY, KR_WT, KR_BOTH, KR_FOLDERS, K_U_WT, K_SPACE} | _ids(K_TAKEN, "working-tree-only")
      | _ids(K_NAME, "working-tree-only"), KT),
     ("AK4 a closed arc's key is free again", ARC_KEYS,
      "        if record.meta.key == key:\n", '        if record.meta.key == key and record.meta.status == "open":\n',
@@ -1619,7 +1629,7 @@ MUTATIONS = [
     ("AK6 a folder without arc.yaml is no name in use", ARC_KEYS,
      "    folders = _grouped((s.name, s.where) for s in sightings)\n",
      "    folders = _grouped((s.name, s.where) for s in sightings if s.meta or s.reason)\n",
-     {KR_STUB, KR_FOLDERS} | _ids(K_NAME, "no-arc-yaml"), KT),
+     {KR_STUB, KR_FOLDERS, K_SPACE} | _ids(K_NAME, "no-arc-yaml"), KT),
     ("AK7 an unreadable arc.yaml is passed over", ARC_KEYS,
      "    for item in scan.unreadable:\n", "    for item in ():\n", {K_U_REFUSES, K_U_WT}, KT),
     ("AK8 the tracked-text rule is not run", ARC_KEYS,
@@ -1635,13 +1645,13 @@ MUTATIONS = [
      K_FORMAT | {K_RES_T}, KT),
     ("AK13 the arc's name is not checked", ARC_KEYS,
      "    refuse_malformed_name(name, register)\n    refuse_reserved_key", "    refuse_reserved_key",
-     K_NAME_FORMAT, KT),
+     K_NAME_FORMAT | {K_SCHEMA1}, KT),  # the schema check lives in the name check
     ("AK14 a blob that is not UTF-8 is read with replacements", ARC_KEYS,
      "        text = content.decode(fileio.ENCODING)\n", '        text = content.decode(fileio.ENCODING, errors="replace")\n',
      {K_U_UTF8}, KT),
     ("AK15 another arc's key is never asked about", ARC_KEYS,
      "    refuse_key_of_another_arc(key, scan)\n", "",
-     _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE}, KT),
+     _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE, K_LAYOUT}, KT),
     ("AK16 a file beside the arc folders is read as one", GITIO,
      ' if info.split()[1] == "tree"]', "]", {KR_FOLDERS}, KT),
     ("AK17 binary files are grepped", GITIO,
@@ -1651,6 +1661,34 @@ MUTATIONS = [
     ("AK19 an ambiguous object is read as a header", GITIO,
      "        if header.rsplit(\" \", 1)[-1] in _NOT_FOUND:\n", '        if header.endswith(" missing"):\n',
      {"test_a_missing_or_ambiguous_object_is_none_and_keeps_its_place"}, KT),
+    # AK20–AK27, LK4: the advisor's review of slice A — predicted before their first run.
+    ("AK20 the scan fetches first (it must read refs as they are)", GITIO,
+     '        listing = self._run(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"])\n',
+     '        self._run(["fetch", "-q", "--all"])\n'
+     '        listing = self._run(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"])\n',
+     # feat/unfetched was born orphan (the bare remote's HEAD names an unborn branch): no oficina on it.
+     {KR_EVERY, KR_UNFETCHED, KR_FOLDERS}, KT),
+    ("LK4 the KEY-N prefix is bounded on the right too, as a task id is", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]+(?![{_ID_INTERNAL}])")\n',
+     _ids(LIVE_KEY_IS, "letter-after", "in-parens"), LIVE_KEY_TESTS),
+    ("AK21 an arc.yaml that is a folder is read as a file", ARC_KEYS,
+     '    if kind != "blob":\n', "    if False:\n", {K_TREE}, KT),
+    ("AK22 the arcs folder is spelled, not the layout's", ARC_KEYS,
+     "Path(tracking_root) / register.layout.arcs)", 'Path(tracking_root) / "arcs")', {K_LAYOUT}, KT),
+    ("AK23 a schema-1 register is refused as a bad name", ARC_KEYS,
+     "    if register.version != 2:\n", "    if False:\n", {K_SCHEMA1}, KT),
+    ("AK24 a missing request is told by its word count (the local model's rule)", GITIO,
+     "        if header.rsplit(\" \", 1)[-1] in _NOT_FOUND:\n", '        if len(header.split(" ")) < 3:\n',
+     {K_SPACE_MISSING, K_U_REPORTED, K_U_REFUSES, K_U_UTF8, K_TREE, K_SPACE}, KT),
+    ("AK25 output that ends inside a header ends the answers", GITIO,
+     '            raise ValueError(f"cat-file --batch output ends inside a header at byte {at}")\n',
+     "            break\n", _ids(K_NOT_WHOLE, "no-newline-after-the-header"), KT),
+    ("AK26 the newline after an object is not checked", GITIO,
+     '        if output[at + size:at + size + 1] != b"\\n":\n', "        if False:\n",
+     _ids(K_NOT_WHOLE, "cut-short", "no-newline-after-the-content"), KT),
+    ("AK27 fewer answers than requests are taken", GITIO,
+     "        if len(answers) != len(specs):\n", "        if False:\n", {K_FEWER}, KT),
     # ---- the scaffold (step 1.8, slice A) — predicted before the first run ----
     ("AS1 the scaffold writes ref: markers in an arc file (the proof refuses its own output)", SCAFFOLD,
      'prefixes = {spec["locator"]["key"]: marker_prefix(spec) for', 'prefixes = {spec["locator"]["key"]: "ref" for',
