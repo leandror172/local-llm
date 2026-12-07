@@ -23,6 +23,11 @@ the amend is taken for a handoff and is the boundary, as it always was.
 **Listing** — ``--first-parent --no-merges`` (AB-D1), after a boundary AND in the fallback (AB-D9):
 a merge, and everything a merge brought in, is not this line of work's. An amend's own commit is
 not listed either: it is dropped by the SHA its classification gave, never by re-reading subjects.
+Nor is a commit ``st-arc`` made (step 1.8): its subject starts ``ARC_COMMAND_PREFIX``. That is the
+legacy listing's only way to know it — it reads no register — and it keeps an adopted arc's first
+harvest, which falls back here, from crediting the adopt as work. A schema-1 repository holds no
+such commit (``st-arc`` refuses schema 1; measured 0 on every ref of the five repositories,
+2026-12-07), so its listings are unchanged.
 
 **Fallback** — no boundary: ``FALLBACK_NOTE`` on stderr, then the last ``FALLBACK_COUNT`` commits.
 
@@ -74,6 +79,10 @@ FALLBACK_NOTE = (
     "falling back to last 20 commits"
 )
 LIST_FLAGS = ("--first-parent", "--no-merges")
+#: The subject of every commit ``st-arc`` makes (``arcs.lifecycle.SUBJECT_PREFIX``). Scaffolding or
+#: binding an arc is not session work, so a legacy listing leaves it out (step 1.8). Kept apart on
+#: purpose, as ``AMEND_TITLE`` is: ``test_arc_engine.py`` makes the writer's drift fail here.
+ARC_COMMAND_PREFIX = "chore(session-arc): "
 
 
 class GitError(Exception):
@@ -163,14 +172,15 @@ def list_subjects(repo_root: Path, boundary: SubjectBoundary) -> List[str]:
 
     - ``boundary.sha`` given: ``git log --first-parent --no-merges <sha>..HEAD``.
     - ``boundary.sha`` is ``None``: ``git log -n 20 --first-parent --no-merges``.
-    An empty range gives ``[]``. A ``GitError`` propagates.
+    Without the commits ``st-arc`` made. An empty range gives ``[]``. A ``GitError`` propagates.
     """
     if boundary.sha:
         args = [*LIST_FLAGS, "--format=%H%x1f%s", f"{boundary.sha}..HEAD"]
     else:
         args = [*LIST_FLAGS, "--format=%H%x1f%s", "-n", str(FALLBACK_COUNT)]
     listed = (line.partition("\x1f") for line in run_git(repo_root, "log", *args).splitlines())
-    return [subject for sha, _, subject in listed if sha not in boundary.amends]
+    return [subject for sha, _, subject in listed
+            if sha not in boundary.amends and not subject.startswith(ARC_COMMAND_PREFIX)]
 
 
 # ---- an arc's own boundary (step 1.6) ------------------------------------------------------------
