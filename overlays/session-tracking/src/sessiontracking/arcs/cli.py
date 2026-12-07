@@ -1,12 +1,15 @@
-"""``st-arc`` — start, adopt, bind and list tracking arcs (session-arcs step 1.8; AB-D2, ARC-D11).
+"""``st-arc`` — start, adopt, bind, close and list tracking arcs (session-arcs step 1.8; AB-D2, ARC-D8,
+ARC-D11).
 
 One command with subcommands (AB-D2). Register schema 2 only: under schema 1 every subcommand
 refuses. ``--repo-root`` names the repository; without it, the top of the work tree the command runs
 in — never the folder it happens to run from.
 
-Output: the writing subcommands (``start``, ``adopt``, ``bind``) print ONE JSON object on stdout, as
-``st-handoff`` does; ``list`` prints a table, or JSON with ``--json``. Every refusal is JSON. Exit
-codes and statuses:
+Output: the writing subcommands (``start``, ``adopt``, ``bind``, ``close``) print ONE JSON object on
+stdout, as ``st-handoff`` does; ``list`` prints a table, or JSON with ``--json``. Every refusal is JSON.
+``close`` also prints what it printed as JSON readably on STDERR — the arc's regions, each with its
+base, and the moved tasks — so a terminal shows the rows to promote while stdout stays one JSON
+object. Exit codes and statuses:
 
 ====  ==========================  =================================================================
 exit  status                      meaning
@@ -25,8 +28,7 @@ exit  status                      meaning
 ====  ==========================  =================================================================
 
 A refusal raised AFTER the command began changing things (the branch point's register, say) keeps its
-own status and adds ``"rolled_back": true``. ``close`` is session-arcs step 1.8 slice C's; until then it
-refuses.
+own status and adds ``"rolled_back": true``.
 """
 
 from __future__ import annotations
@@ -53,12 +55,8 @@ class NotARepository(Exception):
     """``st-arc`` ran outside any git work tree, with no ``--repo-root``."""
 
 
-class NotBuiltYet(Exception):
-    """A subcommand the plan names whose build step has not landed."""
-
-
 def _parse_args(argv) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="st-arc", description="Start, adopt, bind and list tracking arcs.")
+    parser = argparse.ArgumentParser(prog="st-arc", description="Start, adopt, bind, close and list tracking arcs.")
     parser.add_argument("--repo-root", default=None, help="default: the top of the current work tree")
     # Taken after the subcommand too (`st-arc list --repo-root X`); SUPPRESS keeps one given before it.
     common = argparse.ArgumentParser(add_help=False)
@@ -87,7 +85,7 @@ def _parse_args(argv) -> argparse.Namespace:
     listing = add("list", help="every arc on every ref")
     listing.add_argument("--json", action="store_true")
 
-    close = add("close", help="(session-arcs step 1.8, slice C)")
+    close = add("close", help="close an arc on its bound branch: its open tasks move to the shared task file")
     close.add_argument("name")
     return parser.parse_args(argv)
 
@@ -127,9 +125,50 @@ def _list(args, project: Path) -> Tuple[object, int]:
     return as_table(rows, scan.unreadable), 0
 
 
+#: What close says after the regions: picking rows to keep is a handoff, not a flag (AB-D22 (3)).
+PROMOTE = ("Promoting rows is a normal handoff to the shared roles: fetch a shared region with `st-resume "
+           "--region <role>`, add the rows worth keeping, and hand off without --arc. The arc's folder "
+           "stays, and its key stays taken.")
+
+
 def _close(args, project: Path) -> Tuple[dict, int]:
-    lifecycle.open_checkout(project)          # schema 1 is refused as by every subcommand
-    raise NotBuiltYet("`st-arc close` is built in the next slice (session-arcs step 1.8, slice C)")
+    closed = lifecycle.close(project, args.name)
+    sys.stderr.write(_closed_for_a_terminal(closed))
+    return _closed_json(closed), 0
+
+
+def _closed_json(closed: lifecycle.Closed) -> dict:
+    file, role = closed.destination or (None, None)
+    return {
+        "status": "committed", "arc": closed.arc, "key": closed.key, "branch": closed.branch,
+        "commit": closed.commit,
+        "moved": {"count": len(closed.moved), "ids": list(closed.moved_ids), "file": file, "role": role},
+        "regions": [{"role": region.role, "file": region.file, "base": region.base, "interior": region.interior,
+                     "empty": region.interior == "" if region.error is None else None, "error": region.error}
+                    for region in closed.regions],
+        "next": PROMOTE,
+    }
+
+
+def _closed_for_a_terminal(closed: lifecycle.Closed) -> str:
+    lines = [f"closed arc '{closed.arc}' ({closed.key}) on branch '{closed.branch}' — commit {closed.commit[:12]}"]
+    if closed.destination:
+        file, role = closed.destination
+        lines.append(f"moved {len(closed.moved)} open tasks to {file} (role {role}): {', '.join(closed.moved_ids)}")
+    else:
+        lines.append("moved no task: the arc had no open task")
+    for region in closed.regions:
+        lines += ["", _region_heading(region)]
+        if region.interior:
+            lines.append(region.interior.rstrip("\n"))
+    return "\n".join(lines + ["", PROMOTE]) + "\n"
+
+
+def _region_heading(region) -> str:
+    where = f"== {region.role} ({region.file})"
+    if region.error is not None:
+        return f"{where}: not shown — {region.error}"
+    return f"{where} base: {region.base}" + (" (empty)" if region.interior == "" else "")
 
 
 _COMMANDS: Dict[str, Callable] = {"start": _start, "adopt": _adopt, "bind": _bind, "list": _list, "close": _close}
@@ -145,7 +184,7 @@ def _written(outcome: Outcome) -> Tuple[dict, int]:
 
 # ---- refusals -----------------------------------------------------------------------------------------
 
-_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository, NotBuiltYet)
+_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository)
 
 
 def status_of(exc: BaseException) -> Tuple[str, int]:

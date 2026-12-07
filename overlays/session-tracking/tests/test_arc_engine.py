@@ -14,7 +14,7 @@ Harvest and the commits `st-arc` makes (AB-D22 (1)): scaffolding an arc is not s
   2026-12-07: no commit on any ref of the five repositories has that subject, and `st-arc` refuses
   register schema 1, so a schema-1 harvest lists exactly what it did.
 
-Every `st-arc` subcommand refuses under register schema 1; `close` is slice C's. Every command runs
+Every `st-arc` subcommand refuses under register schema 1 (`close` itself: test_arc_close.py). Every command runs
 through its launcher (`conftest.st_engine`) with PATH and cwd pinned, on a scratch copy of a module
 template. Self-contained on purpose — the mutation tool copies one test file plus conftest.py.
 """
@@ -242,12 +242,6 @@ def test_every_subcommand_refuses_a_schema_1_register(scratch, args):
     assert (rc, result["status"]) == (2, "error"), result
     assert SCHEMA_2 in result["reason"]
     assert (scratch.git("for-each-ref"), scratch.git("status", "--porcelain")) == before
-
-
-def test_close_is_the_next_slices(scratch):
-    rc, result = scratch.arc("close", ARC)
-    assert (rc, result["status"]) == (2, "error"), result
-    assert "built in the next slice" in result["reason"]
 
 
 def test_outside_any_repository_st_arc_says_so(scratch):

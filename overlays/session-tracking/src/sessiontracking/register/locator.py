@@ -3,7 +3,7 @@
 import hashlib
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 #: The prefixes of the block markers session-tracking finds and guards: ``<!-- ref:KEY -->`` and
 #: ``<!-- arc:KEY -->`` (session-arcs step 1.3; ARC-D7). A ``ref:`` block is in the repository's ref
@@ -213,6 +213,51 @@ def task_lines(text: str, *, marks: str = OPEN_OR_DONE) -> List["re.Match[str]"]
 def open_task_lines_naming(text: str, task_id: str) -> List["re.Match[str]"]:
     """The OPEN task lines of ``text`` that name ``task_id`` — what a checkoff could flip."""
     return [match for match in task_lines(text, marks=OPEN) if names_task(match.group(), task_id)]
+
+
+# ---- the extent of a task: THE ONE definition (session-arcs step 1.8; AB-D22 (3)) --------------------
+# What `st-arc close` moves when it moves a task. AB-D22 first stated it as "the task line and every
+# following line up to the next top-level checklist line, heading, block marker or the region's end";
+# measured on the five real task files (2026-12-07) that rule swallowed a `---` rule, the NEXT
+# section's opening prose and a `- [~]` task. A task's body is what is INDENTED under it.
+
+#: A line holding a block marker, under any prefix the locator finds. Its own regex, built from the
+#: same tuple: the verifier's lives in the handoff, which this primitive does not import.
+_MARKER_IN_LINE = re.compile(r"<!-- /?(?:%s):[^>]+ -->" % "|".join(re.escape(prefix) for prefix in MARKER_PREFIXES))
+
+
+def open_task_extents(text: str) -> List[Tuple[int, int]]:
+    """``(start, end)`` of each OPEN task of ``text``, in order: its task line (``task_lines``'s rule —
+    ``- [ ]`` at the very start of a line) and the body under it — every following line that is
+    INDENTED, and the blank lines between such lines. It ends before the first non-blank line at
+    column 0 (the next task of any mark, a heading, a rule, prose, a marker), before any line holding
+    a block marker even indented, or at the end of ``text``; blank lines after the body stay behind.
+    ``end`` is past the last line's newline, when it has one."""
+    return [(match.start(), _body_end(text, match.end())) for match in task_lines(text, marks=OPEN)]
+
+
+def _body_end(text: str, after_task_line: int) -> int:
+    end = at = _past_line(text, after_task_line)
+    while at < len(text):
+        line_end = _past_line(text, at)
+        line = text[at:line_end]
+        if line.strip() and not _is_body_line(line):
+            break
+        if line.strip():
+            end = line_end
+        at = line_end
+    return end
+
+
+def _is_body_line(line: str) -> bool:
+    """An indented line that holds no block marker — part of the task above it."""
+    return line[:1] in (" ", "\t") and not _MARKER_IN_LINE.search(line)
+
+
+def _past_line(text: str, at: int) -> int:
+    """The offset past the newline ending the line ``at`` is on — or the end of ``text``."""
+    newline = text.find("\n", at)
+    return len(text) if newline == -1 else newline + 1
 
 
 def _locate_checklist(role: Dict[str, Any], text: str, *, task_id: Optional[str] = None) -> Region:

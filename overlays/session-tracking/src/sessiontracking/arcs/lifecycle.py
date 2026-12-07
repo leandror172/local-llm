@@ -1,5 +1,5 @@
-"""``st-arc start`` / ``adopt`` / ``bind``: each writes ONE commit, or leaves everything as it was
-(session-arcs step 1.8, slice B; ARC-D8, ARC-D11, ARC-D13, AB-D14, AB-D22).
+"""``st-arc start`` / ``adopt`` / ``bind`` / ``close``: each writes ONE commit, or leaves everything as
+it was (session-arcs step 1.8, slices B and C; ARC-D8, ARC-D11, ARC-D13, AB-D14, AB-D22).
 
 **The shape of every writing command** (AB-D22 (1)): every refusal runs before the first change;
 then each change is one git step pushed with its own undo (``_Undo``); any failure unwinds them in
@@ -24,6 +24,13 @@ harvest boundary.
   first harvest falls back to the legacy boundary (step 5.3). Allowed on the remote's default branch,
   with a warning.
 - **bind** — writes only ``branch:``. Already bound here: ``unchanged``, no commit.
+- **close** — on the arc's BOUND branch only (refused detached, elsewhere — saying ``bind`` moves it —
+  and when already closed). Moves the arc's open tasks to the shared task-append region keeping their
+  ids (``closing``: the move, found-by-property destination, and the conservation proof, all run
+  before anything is written), sets ``status: closed`` and nothing else, and commits the files it
+  wrote. Its clean-tree precondition covers exactly those: ``arc.yaml``, and when a task moves, both
+  task files — which therefore are committed, so the undo restores all three from HEAD. What it
+  prints is resolved BEFORE the transaction: nothing may raise after the commit.
 
 Undo order matters and is the stack's: unstage, remove the files, remove the folders this made, then
 switch back (in place) or remove the worktree, then delete the branch — only while it still points at
@@ -37,14 +44,19 @@ import os
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
+from sessiontracking.arcs import closing
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
 from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, check_new_arc, scan_arcs
 from sessiontracking.arcs.scaffold import scaffold_arc
-from sessiontracking.register import Register, RegistryError, arc_folder, arc_metadata_file, load_register
+from sessiontracking.handoff.tasks import TASK_ID_SHAPE
+from sessiontracking.register import (
+    Register, RegistryError, arc_folder, arc_metadata_file, instantiate, load_register,
+)
+from sessiontracking.register.locator import task_ids_on, task_lines
 from sessiontracking.register.schema import ARC_FILE
 from sessiontracking.roots import (
     ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, check_v1_register_fits, read_git_config_root, resolve_roots,
@@ -447,6 +459,191 @@ def _names_branch(ref: str, branch: str) -> bool:
         return True
     parts = ref.split("/", 3)
     return ref.startswith("refs/remotes/") and len(parts) == 4 and parts[3] == branch
+
+
+# ---- close --------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Closed:
+    """What ``close`` did — the CLI prints it as JSON, and readably on stderr."""
+
+    arc: str
+    key: str
+    branch: str
+    commit: str
+    moved: Tuple[str, ...]                    # each moved task's text, in order
+    moved_ids: Tuple[str, ...]
+    destination: Optional[Tuple[str, str]]    # (file, role) the tasks moved to; None when none moved
+    regions: Tuple[closing.ShownRegion, ...]
+
+
+@dataclass(frozen=True)
+class _ClosePlan:
+    """Everything close writes, computed and proved before anything is: ``{path: new text}`` for each
+    task file it changes, and what it moves."""
+
+    texts: Dict[Path, str]
+    moved: Tuple[str, ...]
+    destination: Optional[Tuple[str, str]]
+
+
+def close(project: Path, name: str) -> Closed:
+    """Close arc ``name`` on its bound branch — see the module doc."""
+    here = open_checkout(project)
+    arc_file = _arc_file_to_close(here, name)
+    branch = _branch_to_close_on(here.git)
+    _require_the_arc_here(here, name, arc_file, branch)
+    meta = _readable_to_close(arc_file)
+    _refuse_closing_twice(meta, name, arc_file)
+    _refuse_another_branch(meta, name, branch)
+    own = instantiate(here.register, name)
+    plan = _close_plan(here, own, arc_file)
+    regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
+    message = f"{SUBJECT_PREFIX}close {name} ({meta.key})"
+    commit = _transaction(lambda undo: _commit_close(here, plan, arc_file, replace(meta, status="closed"),
+                                                     message, undo))
+    return Closed(name, meta.key, branch, commit, plan.moved, tuple(closing.task_ids(plan.moved)),
+                  plan.destination, tuple(regions))
+
+
+def _arc_file_to_close(here: Checkout, name: str) -> Path:
+    try:
+        return here.arc_file(name)
+    except RegistryError as exc:
+        raise ArcCommandRefusal(f"{exc} — close takes the arc's FOLDER name.") from exc
+
+
+def _branch_to_close_on(git: ArcGit) -> str:
+    branch = git.current_branch()
+    if branch is None:
+        raise BranchRefusal("this checkout has no branch (a detached HEAD) — `st-arc close` runs on the branch "
+                            "the arc is bound to. Check that branch out, then close.")
+    return branch
+
+
+def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:
+    if here.git.is_committed(arc_file):
+        return
+    places = [where for folder in scan_arcs(here.git, here.arcs_folder).folders if folder.name == name
+              for where in folder.where if where != WORKING_TREE]
+    found = f"it is on {', '.join(places)}" if places else "no branch this clone has holds it"
+    raise ArcCommandRefusal(
+        f"arc '{name}' is not on branch '{branch}' ({arc_file} is not in HEAD) — {found}. close runs on the "
+        f"arc's bound branch, which holds its folder: check that branch out, then close. ({NOT_FETCHED}.)")
+
+
+def _readable_to_close(arc_file: Path) -> ArcMeta:
+    try:
+        return load_arc(arc_file)
+    except ArcError as exc:
+        raise ArcCommandRefusal(f"{exc} — it cannot be read, so the arc cannot be closed. Fix the file and "
+                                f"commit it, then close.") from exc
+
+
+def _refuse_closing_twice(meta: ArcMeta, name: str, arc_file: Path) -> None:
+    if meta.status != "open":
+        raise ArcCommandRefusal(
+            f"arc '{name}' is already closed ({arc_file}) — its open tasks moved to the shared task file "
+            f"when it closed. Nothing to do.")
+
+
+def _refuse_another_branch(meta: ArcMeta, name: str, branch: str) -> None:
+    if meta.branch != branch:
+        raise ArcCommandRefusal(
+            f"arc '{name}' is bound to branch '{meta.branch}', not '{branch}' — close runs on the arc's "
+            f"bound branch, where its tasks and entries are current. Check out '{meta.branch}' and close "
+            f"there; or, if that branch was merged here and the arc lives on here, move it first with "
+            f"`st-arc bind {name}`, then close.")
+
+
+def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
+    """The task files' new texts, refused and proved before anything is written."""
+    task = closing.arc_task_file(own)
+    arc_tasks = here.roots.tracking / task.file if task else None
+    if arc_tasks is None or not arc_tasks.is_file():
+        _require_clean_to_close(here.git, [arc_file])
+        return _ClosePlan({}, (), None)
+    arc_before = fileio.read_text(arc_tasks)
+    arc_after, moved = closing.without_open_tasks(arc_before)
+    if not moved:
+        _require_clean_to_close(here.git, [arc_file])
+        return _ClosePlan({}, (), None)
+    role = _destination(here.register, len(moved))
+    spec = own[role]
+    shared = _shared_task_file(here, spec, role)
+    _require_clean_to_close(here.git, [arc_file, arc_tasks, shared])
+    shared_before = fileio.read_text(shared)
+    _refuse_ids_the_shared_file_holds(moved, shared_before, spec["file"])
+    shared_after = closing.appended_to_region(shared_before, spec, moved)
+    closing.prove_conserved(arc_before, arc_after, shared_before, shared_after, spec)
+    return _ClosePlan({arc_tasks: arc_after, shared: shared_after}, tuple(moved), (spec["file"], role))
+
+
+def _destination(register: Register, count: int) -> str:
+    """THE shared task-append role — the setup's error when there is none, or several."""
+    roles = closing.task_append_destinations(register)
+    if not roles:
+        raise RegistryError(
+            f"the arc has {count} open task(s) to move, but no shared role files tasks — none appends "
+            f"(write_mode append) to the shared task file. Add one to the register, or finish the tasks "
+            f"or remove them first; then close.")
+    if len(roles) > 1:
+        raise RegistryError(
+            f"several shared roles file tasks — {', '.join(map(repr, roles))} all append to the shared task "
+            f"file — so close cannot choose where the arc's open tasks go. Keep one in the register, then "
+            f"close.")
+    return roles[0]
+
+
+def _shared_task_file(here: Checkout, spec: Mapping, role: str) -> Path:
+    path = here.roots.tracking / spec["file"]
+    if not path.is_file():
+        raise RegistryError(
+            f"the shared task file {spec['file']} does not exist (role '{role}') — the arc's open tasks move "
+            f"there. Create it and commit it, then close.")
+    return path
+
+
+def _require_clean_to_close(git: ArcGit, paths: List[Path]) -> None:
+    dirty = [path for path in paths if not git.is_clean([path])]
+    if len(dirty) == 1:
+        raise CheckoutRefusal(f"{dirty[0]} has uncommitted changes — close rewrites it and commits it. Commit "
+                              f"or discard them first.")
+    if dirty:
+        raise CheckoutRefusal(f"{', '.join(map(str, dirty))} have uncommitted changes — close rewrites them and "
+                              f"commits them. Commit or discard them first.")
+
+
+def _refuse_ids_the_shared_file_holds(moved: List[str], shared_text: str, file: str) -> None:
+    """Cannot happen by construction — ids are unique across task files — so a hand edit did it."""
+    held = {task_id for line in task_lines(shared_text) for task_id in task_ids_on(line.group(), TASK_ID_SHAPE)}
+    for task_id in closing.task_ids(moved):
+        if task_id in held:
+            raise ArcCommandRefusal(
+                f"task {task_id} is already on a task line of {file} — moving the arc's open {task_id} there "
+                f"would give one id two tasks. Ids are unique by construction, so a hand edit made this: "
+                f"renumber one of them (commit that), then close.")
+
+
+def _text_to_commit(path: Path, texts: Dict[Path, str]) -> Optional[str]:
+    """The text ``path`` will hold once close commits: its new text, else what it holds now."""
+    if path in texts:
+        return texts[path]
+    return fileio.read_text(path) if path.is_file() else None
+
+
+def _commit_close(here: Checkout, plan: _ClosePlan, arc_file: Path, meta: ArcMeta, message: str,
+                  undo: "_Undo") -> str:
+    """Write the task files and ``arc.yaml`` and commit them alone; undone by restoring them from
+    HEAD (the precondition proved each one committed and clean)."""
+    written = [*plan.texts, arc_file]
+    undo.push(f"restore {', '.join(map(str, written))}", lambda: here.git.restore_head(written))
+    for path, text in plan.texts.items():
+        fileio.write_text(path, text)
+    write_arc(arc_file, meta)
+    here.git.stage(written)
+    here.git.commit_paths(message, written)
+    return here.git.head()
 
 
 # ---- what the commands share ----------------------------------------------------------------------
