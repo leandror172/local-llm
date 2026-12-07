@@ -329,6 +329,18 @@ def test_a_gap_in_the_numbers_is_allowed(tmp_path, capsys):
     repo.hand_off(_arc_tasks("- [ ] P3-50 far ahead"))
 
 
+def test_an_id_is_matched_whole_never_as_a_prefix(tmp_path, capsys):
+    """P3-4 beside P3-40: filed as free, then checked off alone — the locator's boundary rule, which
+    the filing check reads too."""
+    repo = Repo(tmp_path, capsys)
+    repo.tasks(P3).write_text(P3_TASKS.replace("- [ ] P3-3 third\n", "- [ ] P3-3 third\n- [ ] P3-40 forty\n"))
+    repo.commit_all("P3-40")
+    repo.hand_off(_arc_tasks("- [ ] P3-4 four"))
+    repo.hand_off(checkoffs="P3-4", title="Close four")
+    text = repo.tasks(P3).read_text()
+    assert "- [x] P3-4 four\n" in text and "- [ ] P3-40 forty\n" in text and repo.dirty() == ""
+
+
 @pytest.mark.parametrize("sections", [_arc_tasks("- [ ] P3-4 one", "- [ ] P3-4 two"),
                                       _arc_tasks("- [ ] P3-4 one") + _shared_tasks("- [ ] P3-4 two")],
                          ids=["one-block", "two-files"])
@@ -495,6 +507,26 @@ def test_a_missing_shared_task_file_does_not_stop_a_handoff_with_no_task_work(tm
     repo.hand_off()
 
 
+def test_an_arc_filing_to_a_missing_shared_task_file_is_refused_as_the_shared_files(tmp_path, capsys):
+    """The missing file is the SHARED one, so the refusal is not `st-arc start`'s."""
+    repo = Repo(tmp_path, capsys)
+    repo.git("rm", "-q", ".tracking/tasks.md")
+    repo.git("commit", "-q", "-m", "gone")
+    reason = _refused_at_stage(repo, _shared_tasks("- [ ] P3-9 general"), status="tracking_error")
+    assert "the shared task file tasks.md (role 'backlog') does not exist" in reason and "st-arc" not in reason
+
+
+def test_a_repository_with_no_arcs_folder_files_and_checks_off(tmp_path, capsys):
+    """Every repository's first state under schema 2: no arc yet, not even the folder."""
+    repo = Repo(tmp_path, capsys)
+    repo.git("checkout", "-q", "main")
+    repo.git("rm", "-r", "-q", ".tracking/arcs")
+    repo.git("commit", "-q", "-m", "no arcs")
+    repo.hand_off(_shared_tasks("- [ ] T-7 next"), arc=None, checkoffs="T-1")
+    text = repo.tasks().read_text()
+    assert "- [x] T-1 Foo\n" in text and "- [ ] T-7 next\n" in text and repo.dirty() == ""
+
+
 def test_a_shared_task_file_removed_between_stage_and_promote_is_refused_at_promote(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     _, staged = repo.stage(checkoffs="P3-1")
@@ -528,6 +560,18 @@ def test_an_uncommitted_change_to_another_arcs_task_file_refuses_a_checkoff(tmp_
 
     assert (rc, refused["status"]) == (1, "failed") and "precondition" in refused["reason"]
     assert repo.tasks(EX).read_text() == EX_TASKS + "a hand edit\n"
+
+
+def test_an_uncommitted_change_to_another_task_file_refuses_a_filing(tmp_path, capsys):
+    """The uniqueness check reads every task file, so filing alone guards them all."""
+    repo = Repo(tmp_path, capsys)
+    _, staged = repo.stage(_arc_tasks("- [ ] P3-4 mine"))
+    repo.tasks(EX).write_text(EX_TASKS + "a hand edit\n")
+
+    rc, refused = repo.promote(staged["handle"])
+
+    assert (rc, refused["status"]) == (1, "failed") and "precondition" in refused["reason"]
+    assert "P3-4" not in repo.tasks(P3).read_text()
 
 
 def test_an_uncommitted_task_file_does_not_stop_a_handoff_with_no_task_work(tmp_path, capsys):

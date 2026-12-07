@@ -200,6 +200,13 @@ T_TOP_KEY = _ids("test_a_schema_2_register_with_a_top_level_key_nothing_reads_is
 T_EVERY_KEY = "test_every_key_a_schema_2_register_may_carry_loads"
 T_V1_KEYS = "test_schema_1_does_not_read_its_top_level_keys"
 T_CLI_KEY = "test_the_handoff_refuses_the_register_before_anything_else"
+T_NO_TASK_FILE = "test_a_register_with_no_task_file_refuses_a_checkoff"
+T_DIRTY_NO_WORK = "test_an_uncommitted_task_file_does_not_stop_a_handoff_with_no_task_work"
+T_SHARED_NO_WORK = "test_a_missing_shared_task_file_does_not_stop_a_handoff_with_no_task_work"
+T_DIRTY_FILING = "test_an_uncommitted_change_to_another_task_file_refuses_a_filing"
+T_PREFIX = "test_an_id_is_matched_whole_never_as_a_prefix"
+T_NO_ARCS = "test_a_repository_with_no_arcs_folder_files_and_checks_off"
+T_ARC_TO_MISSING_SHARED = "test_an_arc_filing_to_a_missing_shared_task_file_is_refused_as_the_shared_files"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -1230,7 +1237,7 @@ MUTATIONS = [
      "        task = tasks.holder_of(task_id, book[:1], texts, filed)\n",
      _ids(T_FLIP, "own-file", "another-arcs-file") | T_NOWHERE_ALL | T_ROLLBACK
      | {T_NO_ARC_FLIPS, T_TWO_FILES, T_CLOSED_LATE, T_ONE_PASS, T_THREE_FILES, T_ARC_NONE_SHARED, T_SHARED_LATE,
-        T_DIRTY, T_MERGE_CHECKOFF, T_MERGE_ADJACENT, T_STRADDLE}, V2T),
+        T_DIRTY, T_MERGE_CHECKOFF, T_MERGE_ADJACENT, T_STRADDLE, T_PREFIX}, V2T),
     ("C12 a checkoff open in several places takes the first", TASKS_PY, "    if total > 1:\n", "    if False:\n",
      {T_TWO_FILES, T_TWO_LINES}, V2T),
     ("C13 a file counts once however many open lines name the id", TASKS_PY,
@@ -1243,21 +1250,21 @@ MUTATIONS = [
      "    if task_id in {task.task_id for task in filed}:\n", "    if False:\n", {T_FILED_AND_CHECKED}, V2T),
     ("C16 one file's edits are verified one at a time", SCHEMA2,
      "[(region, content) for _, region, content in items])\n",
-     "[(region, content) for _, region, content in items[:1]])\n", {T_ONE_PASS, T_THREE_FILES}, V2T),
+     "[(region, content) for _, region, content in items[:1]])\n", {T_ONE_PASS, T_THREE_FILES, T_NO_ARCS}, V2T),
     # C17 is AB-D21's trap: an append and a checkoff landing in one file, collected apart.
     ("C17 a checkoff's edits replace an append's in the same file", SCHEMA2,
      "    return _grouped([*blocks, *checkoffs]), texts\n", "    return {**_grouped(blocks), **_grouped(checkoffs)}, texts\n",
-     {T_ONE_PASS, T_THREE_FILES}, V2T),
+     {T_ONE_PASS, T_THREE_FILES, T_NO_ARCS}, V2T),
     ("C18 a task file is read without asking whether it is there", SCHEMA2,
      "        if is_task_append(target.register, role):\n            tasks.require_task_file(",
-     "        if False:\n            tasks.require_task_file(", {T_ARC_NONE, T_ARC_FILE_LATE}, V2T),
+     "        if False:\n            tasks.require_task_file(", {T_ARC_NONE, T_ARC_FILE_LATE, T_ARC_TO_MISSING_SHARED}, V2T),
     ("C19 an arc folder with no task file is searched", TASKS_PY,
      "    return [task for task in every if (base / task.file).is_file()]\n", "    return list(every)\n",
      T_TAKEN_ALL | _ids(T_FLIP, "own-file", "shared-file", "another-arcs-file") | T_NOWHERE_ALL | T_ROLLBACK
      | {T_OWN, T_SHARED, T_NO_ARC, T_OTHER_KEY, T_DONE, T_STRADDLE, T_PAST, T_AROUND, T_REPEATS, T_GAP, T_TAKEN_LATE,
         T_NO_ARC_FLIPS, T_TWO_FILES, T_TWO_LINES, T_FILED_AND_CHECKED, T_CLOSED_LATE, T_ONE_PASS, T_THREE_FILES,
         T_ARC_NONE_SHARED, T_ARC_FILE_LATE, T_SHARED_LATE, T_DIRTY, T_MERGE_SHARED, T_MERGE_OWN, T_MERGE_CHECKOFF,
-        T_MERGE_ADJACENT}, V2T),
+        T_MERGE_ADJACENT, T_DIRTY_FILING, T_PREFIX}, V2T),
     ("C20 a missing shared task file is passed over like an arc's", TASKS_PY,
      "        if task.spec[\"scope\"] == \"shared\":\n            require_task_file(",
      "        if False:\n            require_task_file(", T_SHARED_MISSING | {T_SHARED_LATE}, V2T),
@@ -1265,15 +1272,15 @@ MUTATIONS = [
      "    except RegistryError as exc:\n", "    except ZeroDivisionError as exc:\n", {T_ODD_FOLDER}, V2T),
     # C22 and C23 are AB-D21's other trap: touched / guarded / known fixed before the search.
     ("C22 the precondition covers the block files only", SCHEMA2,
-     "    if _works_tasks(target, payload):\n        files |=", "    if False:\n        files |=", {T_DIRTY}, V2T),
+     "    if _works_tasks(target, payload):\n        files |=", "    if False:\n        files |=", {T_DIRTY, T_DIRTY_FILING}, V2T),
     ("C23 the commit and the rollback name the block files only", SCHEMA2,
      "    region_paths = _absolute(target.base, sorted(modified_by_file))\n",
      "    region_paths = _absolute(target.base, sorted({target.register[r][\"file\"] for r in payload.blocks}))\n",
      _ids(T_FLIP, "own-file", "shared-file", "another-arcs-file") | T_ROLLBACK
-     | {T_THREE_FILES, T_MERGE_CHECKOFF, T_MERGE_ADJACENT}, V2T),
+     | {T_THREE_FILES, T_MERGE_CHECKOFF, T_MERGE_ADJACENT, T_PREFIX}, V2T),
     ("C24 a task-files refusal at stage is reported as a tool bug", SCHEMA2,
      "    if isinstance(exc, (TrackingRefusal, tasks.TaskFilesRefusal)):\n", "    if isinstance(exc, TrackingRefusal):\n",
-     {T_ARC_NONE, T_ODD_FOLDER} | T_SHARED_MISSING, V2T),
+     {T_ARC_NONE, T_ODD_FOLDER, T_ARC_TO_MISSING_SHARED} | T_SHARED_MISSING, V2T),
     ("C25 promote does not know the task refusals (they escape the transaction)", SCHEMA2,
      '           tasks.TaskRefusal: "task refused", tasks.TaskFilesRefusal: "task files"}\n', "}\n",
      {T_TAKEN_LATE, T_CLOSED_LATE, T_ARC_FILE_LATE, T_SHARED_LATE}, V2T),
@@ -1301,6 +1308,37 @@ MUTATIONS = [
     ("U5 the keys a register may carry leave out layout and task_key", SCHEMA,
      'REGISTER_KEYS_V2 = ("version", "roles", "layout", "task_key")', 'REGISTER_KEYS_V2 = ("version", "roles")',
      T_TOP_KEY | {T_EVERY_KEY, T_CLI_KEY, T_OTHER_KEY}, V2T),
+    # ---- found by the advisor review after the first commit: guards no row could make fail ----
+    ("C26 an empty set of task files is searched like any other", TASKS_PY, "    if not book:\n", "    if False:\n",
+     {T_NO_TASK_FILE}, V2T),
+    ("C27 every task file is guarded, task work or not", SCHEMA2,
+     "    if _works_tasks(target, payload):\n        files |=", "    if True:\n        files |=",
+     {T_DIRTY_NO_WORK, T_SHARED_NO_WORK}, V2T),
+    ("C28 the task files are listed for every handoff", SCHEMA2,
+     "    book = tasks.existing_task_files(target.base, target.loaded) if filed or payload.checkoffs else []\n",
+     "    book = tasks.existing_task_files(target.base, target.loaded)\n", {T_SHARED_NO_WORK}, V2T),
+    ("C29 a repository with no arcs folder crashes the search", TASKS_PY,
+     "    return sorted(entry.name for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []\n",
+     "    return sorted(entry.name for entry in folder.iterdir() if entry.is_dir())\n", {T_NO_ARCS}, V2T),
+    ("C30 a missing shared task file is blamed on the arc", SCHEMA2,
+     '                                    arc=target.arc if spec["scope"] == "arc" else None)\n',
+     "                                    arc=target.arc)\n", {T_ARC_TO_MISSING_SHARED}, V2T),
+    ("C31 a filing alone guards only its own files", SCHEMA2,
+     "    return bool(payload.checkoffs) or any(is_task_append(target.register, role) for role in payload.blocks)\n",
+     "    return bool(payload.checkoffs)\n", {T_DIRTY_FILING}, V2T),
+    ("I4 an id is matched as a bare substring (the boundary rule gone)", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){pattern}(?![{_ID_INTERNAL}])")\n', "    return re.compile(pattern)\n",
+     {T_PREFIX} | _ids(T_NO_ID, "key-too-long", "dotted"), V2T),
+    ("I5 the same, judged by the locator's own tests", LOCATOR,
+     '    return re.compile(rf"(?<![{_ID_INTERNAL}]){pattern}(?![{_ID_INTERNAL}])")\n', "    return re.compile(pattern)\n",
+     {"test_checklist_word_boundary_no_substring_match"}, "test_locator.py"),
+    ("I6 a checkoff reads the whole line, not the window", LOCATOR,
+     "    return _bounded(re.escape(task_id)).search(line[:TASK_ID_WINDOW]) is not None\n",
+     "    return _bounded(re.escape(task_id)).search(line) is not None\n", {T_STRADDLE}, V2T),
+    ("I7 the same, judged by the locator's own tests", LOCATOR,
+     "    return _bounded(re.escape(task_id)).search(line[:TASK_ID_WINDOW]) is not None\n",
+     "    return _bounded(re.escape(task_id)).search(line) is not None\n",
+     {"test_checklist_id_in_description_of_other_task_not_matched"}, "test_locator.py"),
 ]
 
 
