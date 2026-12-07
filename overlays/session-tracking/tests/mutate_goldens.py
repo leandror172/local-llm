@@ -305,6 +305,71 @@ HA_UNPAIRED = "test_an_amend_no_older_handoff_names_is_the_boundary_as_before"
 HA_SUFFIX = "test_a_title_that_only_ends_in_amend_is_a_title"
 HA_NO_ARC = "test_without_an_arc_work_between_a_handoff_and_its_amend_is_still_listed"
 HA_FALLBACK = "test_on_the_arcs_fallback_work_between_a_handoff_and_its_amend_is_still_listed"
+# ---- st-arc (step 1.8, slice B; AB-D22): tests/test_arc_{start,adopt_bind,list,engine}.py ----
+LIFECYCLE = "src/sessiontracking/arcs/lifecycle.py"
+ARC_GITOPS = "src/sessiontracking/arcs/gitops.py"
+LISTING = "src/sessiontracking/arcs/listing.py"
+ARC_CLI = "src/sessiontracking/arcs/cli.py"
+SST, SAB, SLT, SEN = "test_arc_start.py", "test_arc_adopt_bind.py", "test_arc_list.py", "test_arc_engine.py"
+TS_MAIN = "test_start_branches_from_the_remotes_default_switches_and_commits_the_scaffold"
+TS_FROM = "test_from_branch_and_title_are_taken"
+TS_SUB = "test_start_from_a_subfolder_works_on_the_work_trees_top"
+TS_NODEF = "test_without_a_remote_default_branch_start_asks_for_from"
+TS_AHEAD = "test_a_local_default_branch_ahead_of_the_remote_is_refused_naming_both"
+TS_BEHIND = "test_a_local_default_branch_behind_the_remote_is_no_reason_to_refuse"
+TS_NOREF = "test_from_a_ref_that_names_no_commit_is_refused"
+TS_EXISTS = "test_a_branch_that_exists_is_refused"
+TS_BADNAME = "test_a_branch_name_git_would_refuse_is_refused_first"
+TS_DIRTY = _ids("test_uncommitted_changes_to_tracked_files_are_refused_in_place", "unstaged", "staged")
+TS_UNTRACKED = "test_an_untracked_file_does_not_stop_an_in_place_start"
+TS_KEY = "test_the_key_checks_run_before_anything_is_created"
+TS_TEXT = "test_the_key_checks_run_again_on_the_branch_points_own_text"
+TS_NAME = "test_a_name_in_use_is_refused"
+TS_UNBORN = "test_an_unborn_branch_is_refused_in_place"
+TS_REF1 = "test_a_branch_point_whose_register_is_schema_1_is_refused_and_undone"
+TS_REJECT = "test_a_rejected_commit_leaves_the_checkout_as_it_was"
+TS_REJECTS = _ids(TS_REJECT, "on-a-branch", "detached")
+TS_WT = "test_with_worktree_the_arc_is_committed_inside_a_sibling_worktree"
+TS_WTEXISTS = "test_a_worktree_folder_that_exists_is_refused"
+TS_WTPARENT = "test_a_worktree_whose_parent_folder_is_missing_is_refused"
+TS_WTSHARED = "test_with_worktree_a_tracking_root_every_worktree_shares_is_refused"
+TS_WTREJECT = "test_a_rejected_commit_leaves_no_worktree_and_no_branch"
+TS_MOVED = "test_a_branch_that_moved_during_the_command_is_left_in_place_and_said"
+TS_WTREF1 = "test_with_worktree_a_schema_1_branch_point_is_refused_and_undone"
+A_MAIN = "test_adopt_makes_the_current_branch_an_arc_and_moves_nothing"
+A_DETACHED = "test_adopt_on_a_detached_head_is_refused"
+A_UNBORN = "test_adopt_on_an_unborn_branch_is_refused"
+A_BOUND = "test_adopt_on_a_branch_an_open_arc_is_bound_to_is_refused_naming_it"
+A_CLOSEDOK = "test_a_closed_arc_bound_here_does_not_stop_adopt"
+A_DEFAULT = "test_adopt_on_the_remotes_default_branch_warns"
+A_KEYS = "test_adopt_runs_the_new_arc_checks"
+A_STAGED = "test_a_file_someone_staged_stays_staged_and_out_of_the_adopt_commit"
+A_REJECT = "test_a_rejected_adopt_commit_leaves_everything_as_it_was"
+B_MOVES = "test_bind_moves_the_arc_to_this_branch_writing_only_its_branch"
+B_DETACHED = "test_bind_on_a_detached_head_is_refused"
+B_NOTHERE = "test_bind_an_arc_this_branch_does_not_hold_is_refused_saying_where_it_is"
+B_LOOSE = "test_an_uncommitted_arc_yaml_is_not_on_the_branch_either"
+B_CLOSED = "test_bind_a_closed_arc_is_refused"
+B_ALREADY = "test_bind_an_arc_already_bound_here_changes_nothing"
+B_OTHER = "test_bind_on_a_branch_another_open_arc_is_bound_to_is_refused_naming_it"
+B_UNMERGED = "test_bind_is_refused_while_the_recorded_branch_holds_commits_this_one_lacks"
+B_REMOTE = "test_a_remote_tracking_copy_of_the_recorded_branch_counts_too"
+B_DIRTY = "test_bind_with_uncommitted_changes_to_the_arc_yaml_is_refused"
+B_BADNAME = "test_bind_a_name_that_is_not_one_folder_is_refused"
+B_STAGED = "test_a_file_someone_staged_stays_staged_and_out_of_the_bind_commit"
+B_REJECT = "test_a_rejected_bind_commit_leaves_everything_as_it_was"
+L_DISAGREE = "test_when_refs_disagree_the_later_bind_is_shown_and_the_rest_flagged"
+L_OWN = "test_a_record_on_its_own_branch_outranks_one_elsewhere"
+L_WT = "test_with_no_record_on_its_own_branch_the_working_trees_is_shown"
+L_GONE = "test_a_bound_branch_that_is_gone_is_said_to_be"
+L_FAR = "test_an_arc_on_a_remote_tracking_ref_only_is_listed_its_branch_not_local"
+L_UNREADABLE = "test_an_unreadable_arc_yaml_is_listed_with_its_reason"
+L_HUMAN = "test_the_human_table_has_one_line_per_arc_and_flags_what_it_must"
+L_EMPTY = "test_a_schema_2_repository_with_no_arcs_says_so"
+E_ADOPT_HARVEST = "test_an_adopted_arcs_first_harvest_is_the_work_since_the_last_legacy_handoff"
+E_NOARC_HARVEST = "test_a_harvest_outside_any_arc_does_not_list_an_arc_commands_commit"
+E_SCHEMA1 = "test_every_subcommand_refuses_a_schema_1_register"
+E_SCAFFOLD = _ids("test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_stays", "adopt", "start")
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -1229,8 +1294,8 @@ MUTATIONS = [
     ("HA5 a title that only ends in amend is an amend", HARVEST_PY,
      "if title == AMEND_TITLE and", "if title.endswith(AMEND_TITLE) and", _both(HA_SUFFIX)),
     ("HA6 an amend's own commit is listed as work", HARVEST_PY,
-     "    return [subject for sha, _, subject in listed if sha not in boundary.amends]\n",
-     "    return [subject for sha, _, subject in listed]\n",
+     "            if sha not in boundary.amends and not subject.startswith(ARC_COMMAND_PREFIX)]\n",
+     "            if not subject.startswith(ARC_COMMAND_PREFIX)]\n",  # anchor moved at 1.8 slice B
      _both(HA_BETWEEN) | _both(HA_AT_HEAD) | _both(HA_TWICE) | _both(HA_TITLED)),
     ("HA7 an amend is still the boundary (classified, but not skipped)", HARVEST_PY,
      "    newest = next((sha for sha, _ in handoffs if sha not in amends), None)\n",
@@ -1712,6 +1777,180 @@ MUTATIONS = [
     ("AS7 shared roles are scaffolded too", SCAFFOLD,
      '    return {role: spec for role, spec in own.items() if spec["scope"] == "arc"}\n',
      "    return dict(own)\n", {S_GOLDEN, S_SHARED, S_MARKERS, S_SHARED_ANY}, ST),
+    # ---- st-arc (step 1.8, slice B) — every set predicted BEFORE the first run ----
+    # start (test_arc_start.py)
+    ("SS1 start does not switch to the new branch", LIFECYCLE,
+     "    here.git.switch(plan.branch)\n    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n",
+     "", {TS_MAIN, TS_FROM, TS_BEHIND, TS_REF1, TS_TEXT}, SST),
+    ("SS2 rollback does not switch back", LIFECYCLE,
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n", "",
+     TS_REJECTS | {TS_REF1, TS_TEXT}, SST),
+    ("SS3 rollback leaves the new branch", LIFECYCLE,
+     "    git.delete_branch(branch)\n", "    pass\n", TS_REJECTS | {TS_REF1, TS_WTREJECT, TS_WTREF1, TS_TEXT}, SST),
+    ("SS4 a branch that moved is deleted anyway", LIFECYCLE,
+     "    if tip != commit:\n", "    if False:\n", {TS_MOVED}, SST),
+    ("SS5 rollback leaves the worktree", LIFECYCLE,
+     "    undo.push(f\"remove the worktree {path}\", lambda: here.git.remove_worktree(path))\n", "",
+     {TS_WTREJECT, TS_WTREF1, TS_MOVED}, SST),
+    ("SS6 rollback leaves the new files staged", LIFECYCLE,
+     "    undo.push(\"unstage the new files\", lambda: checkout.git.unstage_new(paths))\n", "", TS_REJECTS, SST),
+    ("SS7 rollback leaves the folders it made", LIFECYCLE,
+     "        undo.push(f\"remove the folder {folder}\", lambda folder=folder: _remove_if_empty(folder))\n", "",
+     TS_REJECTS, SST),
+    ("SS8 the branch point's register is not checked for schema 2", LIFECYCLE,
+     "    if checkout.register.version != 2:\n        raise BranchRefusal(",
+     "    if False:\n        raise BranchRefusal(", {TS_REF1, TS_WTREF1}, SST),
+    ("SS9 the new checkout is not checked again", LIFECYCLE,
+     "    _check_new(there, plan.key, plan.name)\n", "", {TS_TEXT}, SST),
+    ("SS10 uncommitted tracked changes are not refused in place", LIFECYCLE,
+     "        _refuse_tracked_changes(here.git)\n", "", TS_DIRTY, SST),
+    ("SS11 untracked files count as changes", ARC_GITOPS,
+     '"status", "--porcelain", "--untracked-files=no"', '"status", "--porcelain", "--untracked-files=all"',
+     {TS_UNTRACKED} | TS_REJECTS, SST),
+    ("SS12 an unborn branch is not refused in place", LIFECYCLE,
+     "        _refuse_an_unborn_branch(here.git, \"start\")\n", "", {TS_UNBORN}, SST),
+    ("SS13 a local default branch ahead of the remote is not refused", LIFECYCLE,
+     "    if ahead:\n        raise BranchRefusal(", "    if False:\n        raise BranchRefusal(", {TS_AHEAD}, SST),
+    ("SS14 ahead is measured the wrong way round", LIFECYCLE,
+     'git.count_missing(f"refs/heads/{local}", from_=ref)', 'git.count_missing(ref, from_=f"refs/heads/{local}")',
+     {TS_AHEAD, TS_BEHIND}, SST),
+    ("SS15 no remote default branch is not refused", LIFECYCLE,
+     "    if commit is None:\n        raise BranchRefusal(\n            f\"no default branch",
+     "    if False:\n        raise BranchRefusal(\n            f\"no default branch", {TS_NODEF}, SST),
+    ("SS16 --from is ignored", LIFECYCLE,
+     "    if from_ref is not None:\n", "    if False:\n",
+     {TS_FROM, TS_NODEF, TS_AHEAD, TS_NOREF, TS_REF1, TS_WTREF1, TS_TEXT}, SST),
+    ("SS17 a branch that exists is not refused", LIFECYCLE,
+     '    if git.commit_of(f"refs/heads/{branch}") is not None:\n', "    if False:\n", {TS_EXISTS}, SST),
+    ("SS18 branch names are not checked", LIFECYCLE,
+     "    if not git.is_branch_name(branch):\n", "    if False:\n",
+     _ids(TS_BADNAME, "dot-dot", "leading-dash", "lock-suffix", "previous-branch"), SST),
+    ("SS19 a name is checked only as --branch (@{-1} passes)", ARC_GITOPS,
+     ' \\\n            and self._answers(["check-ref-format", f"refs/heads/{name}"]).returncode == 0', "",
+     _ids(TS_BADNAME, "previous-branch"), SST),
+    ("SS20 a name is checked only as a ref (a leading dash passes)", ARC_GITOPS,
+     'return self._answers(["check-ref-format", "--branch", name]).returncode == 0 \\\n            and ',
+     "return ", _ids(TS_BADNAME, "leading-dash"), SST),
+    ("SS21 a worktree folder that exists is not refused", LIFECYCLE,
+     "    if path.exists():\n", "    if False:\n", {TS_WTEXISTS}, SST),
+    ("SS22 a worktree folder's missing parent is not refused", LIFECYCLE,
+     "    if not path.parent.is_dir():\n", "    if False:\n", {TS_WTPARENT}, SST),
+    ("SS23 a shared tracking root is not refused for --worktree", LIFECYCLE,
+     "        _refuse_a_shared_root(project)\n", "        pass\n", _ids(TS_WTSHARED, "git-config", "environment"), SST),
+    ("SS24 a root set in git config is not seen as shared", LIFECYCLE,
+     '    if (read_git_config_root(project) or "").strip():\n', "    if False:\n",
+     _ids(TS_WTSHARED, "git-config"), SST),
+    ("SS25 a root set in the environment is not seen as shared", LIFECYCLE,
+     '    if os.environ.get(ENV_VAR, "").strip():\n', "    if False:\n", _ids(TS_WTSHARED, "environment"), SST),
+    ("SS26 start records no harvest boundary", LIFECYCLE,
+     "                   last_handoff_head=there.git.head())\n", "                   last_handoff_head=None)\n",
+     {TS_MAIN, TS_FROM, TS_WT}, SST),
+    ("SS27 a detached checkout is returned to as a branch", LIFECYCLE,
+     '    return ("branch", branch) if branch else ("detached", git.head())\n', '    return ("branch", branch)\n',
+     _ids(TS_REJECT, "detached"), SST),
+    ("SS28 the checks run only once something was created", LIFECYCLE,
+     "    _check_new(here, key, name)\n    point = branch_point(here.git, from_ref)\n",
+     "    point = branch_point(here.git, from_ref)\n", {TS_KEY, TS_NAME}, SST),
+    ("SS29 the repository is the folder st-arc runs in", ARC_CLI,
+     "    return Path(done.stdout.strip())\n", "    return Path.cwd()\n", {TS_SUB}, SST),
+    # adopt and bind (test_arc_adopt_bind.py)
+    ("SB1 rollback leaves the new files staged (adopt)", LIFECYCLE,
+     "    undo.push(\"unstage the new files\", lambda: checkout.git.unstage_new(paths))\n", "", {A_REJECT}, SAB),
+    ("SB2 rollback leaves the folders it made (adopt)", LIFECYCLE,
+     "        undo.push(f\"remove the folder {folder}\", lambda folder=folder: _remove_if_empty(folder))\n", "",
+     {A_REJECT}, SAB),
+    ("SB3 the commit takes the whole index", ARC_GITOPS,
+     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(["commit", "-q", "-m", message])', {A_STAGED, B_STAGED}, SAB),
+    ("SB4 a detached HEAD is not refused", LIFECYCLE,
+     "    if branch is None:\n        raise BranchRefusal(f\"this checkout has no branch",
+     "    if False:\n        raise BranchRefusal(f\"this checkout has no branch", {A_DETACHED, B_DETACHED}, SAB),
+    ("SB5 adopt on an unborn branch is not refused", LIFECYCLE,
+     "    _refuse_an_unborn_branch(here.git, \"adopt\")\n", "", {A_UNBORN}, SAB),
+    ("SB6 an open arc bound here is not refused", LIFECYCLE,
+     "        if meta.status == \"open\" and meta.branch == branch:\n", "        if False:\n", {A_BOUND, B_OTHER}, SAB),
+    ("SB7 a closed arc bound here refuses too", LIFECYCLE,
+     "        if meta.status == \"open\" and meta.branch == branch:\n", "        if meta.branch == branch:\n",
+     {A_CLOSEDOK}, SAB),
+    ("SB8 adopt on the default branch does not warn", LIFECYCLE,
+     '    if ref is None or ref != f"refs/remotes/{REMOTE}/{branch}":\n', "    if True:\n", {A_DEFAULT}, SAB),
+    ("SB9 adopt warns on any branch", LIFECYCLE,
+     '    if ref is None or ref != f"refs/remotes/{REMOTE}/{branch}":\n', "    if ref is None:\n", {A_MAIN}, SAB),
+    ("SB10 adopt records a harvest boundary (adopt file)", LIFECYCLE,
+     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
+     {A_MAIN}, SAB),
+    ("SB11 bind does not ask whether the arc is committed here", LIFECYCLE,
+     "    if here.git.is_committed(arc_file):\n        return\n", "    if True:\n        return\n",
+     {B_NOTHERE, B_LOOSE}, SAB),
+    ("SB12 bind takes an arc.yaml with uncommitted changes", LIFECYCLE,
+     "    if not git.is_clean([arc_file]):\n", "    if False:\n", {B_DIRTY}, SAB),
+    ("SB13 bind takes a closed arc", LIFECYCLE,
+     "    if meta.status != \"open\":\n        raise ArcCommandRefusal(\n            f\"arc '{name}' is closed",
+     "    if False:\n        raise ArcCommandRefusal(\n            f\"arc '{name}' is closed", {B_CLOSED}, SAB),
+    ("SB14 bind does not notice it is already bound here", LIFECYCLE,
+     "    if meta.branch == branch:\n        return Outcome(\"unchanged\"",
+     "    if False:\n        return Outcome(\"unchanged\"", {B_ALREADY}, SAB),
+    ("SB15 bind ignores an unmerged recorded branch", LIFECYCLE,
+     "    ahead = [(ref, count) for ref, count in ahead if count]\n", "    ahead = []\n", {B_UNMERGED, B_REMOTE}, SAB),
+    ("SB16 a remote-tracking copy of the recorded branch is not looked at", LIFECYCLE,
+     '    return ref.startswith("refs/remotes/") and len(parts) == 4 and parts[3] == branch\n',
+     "    return False\n", {B_REMOTE}, SAB),
+    ("SB17 unmerged is measured the wrong way round", LIFECYCLE,
+     "    ahead = [(ref, git.count_missing(ref)) for ref in", '    ahead = [(ref, git.count_missing("HEAD", from_=ref)) for ref in',
+     {B_MOVES, B_UNMERGED, B_REMOTE}, SAB),
+    ("SB18 bind rewrites more than branch:", LIFECYCLE,
+     "replace(meta, branch=branch),", "replace(meta, branch=branch, phase=None),", {B_MOVES}, SAB),
+    ("SB19 a rejected bind is not restored", LIFECYCLE,
+     "    undo.push(f\"restore {path}\", lambda: checkout.git.restore_head([path]))\n", "", {B_REJECT}, SAB),
+    ("SB20 a bad arc name is the setup's error", LIFECYCLE,
+     "        raise ArcCommandRefusal(f\"{exc} — bind takes the arc's FOLDER name.\") from exc\n",
+     "        raise\n", {B_BADNAME}, SAB),
+    ("SB21 adopt runs no new-arc checks", LIFECYCLE,
+     "    _check_new(here, key, name)\n    _refuse_an_open_arc_bound_here(here, branch)\n",
+     "    _refuse_an_open_arc_bound_here(here, branch)\n", {A_KEYS}, SAB),
+    # list (test_arc_list.py)
+    ("SL1 a later bind does not outrank (rule 2 off)", LISTING,
+     "    latest = [record for record in own\n"
+     "              if all(other is record or contains(_own_ref(other), _own_ref(record)) for other in own)]\n",
+     "    latest = own\n", {L_DISAGREE, L_HUMAN}, SLT),
+    ("SL2 a record anywhere is the arc's own word (rule 1 off)", LISTING,
+     "    own = [record for record in records if _own_ref(record) in record.where]\n", "    own = list(records)\n",
+     {L_OWN}, SLT),
+    ("SL3 the working tree is not preferred (rule 3 off)", LISTING,
+     "    return next((record for record in pool if WORKING_TREE in record.where), pool[0])\n",
+     "    return pool[0]\n", {L_WT}, SLT),
+    ("SL4 every bound branch is said to exist", LISTING,
+     "rows.append(ArcRow(shown, others, shown.meta.branch in local_branches))",
+     "rows.append(ArcRow(shown, others, True))", {L_GONE, L_FAR, L_HUMAN, L_WT}, SLT),
+    ("SL5 the JSON leaves out the unreadable files", ARC_CLI,
+     "        return as_json(rows, scan.unreadable), 0\n", "        return as_json(rows, ()), 0\n", {L_UNREADABLE}, SLT),
+    ("SL6 the table leaves out the unreadable files", ARC_CLI,
+     "    return as_table(rows, scan.unreadable), 0\n", "    return as_table(rows, ()), 0\n", {L_HUMAN}, SLT),
+    ("SL7 an empty listing does not say no arcs", LISTING,
+     '["no arcs" if not unreadable else "no readable arcs"]', '["no readable arcs"]', {L_EMPTY}, SLT),
+    ("SL8 a disagreement is not flagged", LISTING,
+     "        others = tuple(record for record in records if record is not shown)\n", "        others = ()\n",
+     {L_DISAGREE, L_OWN, L_WT, L_HUMAN}, SLT),
+    # the engine after st-arc (test_arc_engine.py)
+    ("SE1 the legacy listing keeps an arc command's commit", HARVEST_PY,
+     "            if sha not in boundary.amends and not subject.startswith(ARC_COMMAND_PREFIX)]\n",
+     "            if sha not in boundary.amends]\n", {E_ADOPT_HARVEST, E_NOARC_HARVEST}, SEN),
+    ("SE2 st-arc words its commits differently from what harvest reads", LIFECYCLE,
+     'SUBJECT_PREFIX = "chore(session-arc): "', 'SUBJECT_PREFIX = "chore(arc): "',
+     {E_ADOPT_HARVEST, E_NOARC_HARVEST}, SEN),
+    ("SE3 st-arc does not check the register's schema itself", LIFECYCLE,
+     "    if register.version != 2:\n        raise RegistryError(\n            f\"arcs need register schema 2;",
+     "    if False:\n        raise RegistryError(\n            f\"arcs need register schema 2;",
+     _ids(E_SCHEMA1, "bind", "list", "list-json", "close"), SEN),  # start/adopt: keys.py refuses it too
+    ("SE4 --repo-root is not taken after the subcommand", ARC_CLI,
+     "commands.add_parser(name, parents=[common], **kw)", "commands.add_parser(name, **kw)",
+     _ids("test_repo_root_names_the_repository_from_anywhere", "after-it"), SEN),
+    ("SE5 a register the scaffold cannot satisfy is a tool bug", ARC_CLI,
+     "_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository, NotBuiltYet)",
+     "_SETUP = (RegistryError, RootError, NotARepository, NotBuiltYet)", E_SCAFFOLD, SEN),
+    ("SE6 adopt records a harvest boundary (its first harvest is not the legacy one)", LIFECYCLE,
+     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
+     {E_ADOPT_HARVEST}, SEN),
 ]
 
 
