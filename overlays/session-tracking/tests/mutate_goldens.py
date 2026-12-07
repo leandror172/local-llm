@@ -207,6 +207,39 @@ T_DIRTY_FILING = "test_an_uncommitted_change_to_another_task_file_refuses_a_fili
 T_PREFIX = "test_an_id_is_matched_whole_never_as_a_prefix"
 T_NO_ARCS = "test_a_repository_with_no_arcs_folder_files_and_checks_off"
 T_ARC_TO_MISSING_SHARED = "test_an_arc_filing_to_a_missing_shared_task_file_is_refused_as_the_shared_files"
+# ---- an amend under schema 2 (step 1.7, slice C; AB-D21 (6)): tests/test_handoff_v2_amend.py ----
+V2A = "test_handoff_v2_amend.py"
+A_WRITES = "test_an_arc_amend_files_and_checks_off_in_one_commit_titled_by_the_newest_entry"
+A_NO_ARC = "test_an_amend_outside_any_arc_is_titled_by_the_entry_latest_names"
+A_HIGHEST = "test_an_amend_is_titled_by_the_arcs_highest_entry"
+A_AT_PROMOTE = "test_the_entry_an_amend_is_titled_by_is_read_at_promote"
+A_NON_TASK = "test_a_non_task_append_is_amended_too"
+A_TWO = "test_two_amends_to_one_entry_both_commit"
+A_REPEATED = "test_a_repeated_amend_promote_reports_its_commit_and_that_it_was_an_amend"
+A_BOUNDARY = "test_an_amend_leaves_the_harvest_boundary_where_the_handoff_put_it"
+A_REPLACE = "test_an_amend_may_not_replace_a_region"
+A_CHECKOFF_BLOCK = "test_an_amend_checks_off_through_checkoffs_not_a_block"
+A_NO_ENTRY_SECTION = "test_an_amend_writes_no_entry"
+A_TITLE = "test_an_amend_has_no_title_of_its_own_and_a_blank_one_is_none"
+A_PHASE = "test_an_amend_does_not_set_a_phase"
+A_NOTHING = _ids("test_an_amend_that_would_change_nothing_is_refused", "empty", "a-blank-block", "empty-checkoffs")
+A_ARC_SCOPED = "test_an_arc_scoped_block_in_an_amend_needs_the_arc"
+A_FLAG = "test_amend_beside_a_handle_is_refused_and_the_run_waits"
+A_GUARDS = "test_an_amend_is_refused_at_stage_where_a_handoff_is"
+A_MOVED = "test_a_branch_change_between_an_amends_stage_and_promote_is_refused_and_the_run_waits"
+A_CLOSED_LATE = "test_an_arc_closed_between_an_amends_stage_and_promote_is_refused"
+A_NO_ENTRY = _ids("test_an_amend_with_no_entry_yet_to_name_is_refused", "arc", "no-arc")
+A_ENTRY_GONE = "test_an_entry_removed_between_an_amends_stage_and_promote_is_refused_at_promote"
+A_STALE = "test_an_amend_refuses_a_stale_latest"
+A_TASK_RULES = "test_an_amend_meets_the_task_rules_of_a_handoff"
+A_BARE = "test_an_amend_filing_to_an_arc_with_no_task_file_is_refused_naming_st_arc_start"
+A_CROSS = "test_an_amend_checks_off_in_another_arcs_file_from_outside_any_arc"
+A_PRECONDITION = "test_an_amend_is_refused_by_the_precondition"
+A_ROLLBACK = _ids("test_a_failed_amend_leaves_the_store_at_head", "before-add", "at-commit")
+#: Every test that promotes an amend through to its commit, or asserts a stage's `amend` — what an
+#: amend run as a handoff breaks (the handoff then builds an entry from a payload that has none).
+A_PROMOTED = ({A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_NON_TASK, A_TWO, A_REPEATED, A_BOUNDARY, A_FLAG,
+               A_ENTRY_GONE, A_CROSS} | _ids(A_TITLE, "blank", "spaces") | A_ROLLBACK)
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -789,9 +822,6 @@ MUTATIONS = [
     ("Y6 a phase is accepted outside an arc", PAYLOAD,
      "    if payload.phase is not None and arc is None:\n", "    if False:\n",
      {"test_a_phase_updates_an_arc_and_is_refused_outside_one"}, "test_payload_v2.py"),
-    ("Y7 an amend runs under schema 2", PAYLOAD,
-     '    if amend:\n        return ["amend is not available', '    if False:\n        return ["amend is not available',
-     {"test_amend_is_not_available_under_schema_2_yet"}, "test_payload_v2.py"),
     ("Y8 a payload is validated whatever schema it was parsed for", PAYLOAD,
      "    if payload.schema != register.version:\n", "    if False:\n",
      {"test_validation_follows_the_registers_schema_not_the_payloads"}, "test_payload_v2.py"),
@@ -1016,7 +1046,7 @@ MUTATIONS = [
      '    if False:\n        print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir)',
      {REPEATED}, "test_handoff_v2.py"),
     ("D19 the commit does not carry its run", SCHEMA2,
-     '\\n\\n{TRAILER}: {handle}\\n")', '")',
+     '\\n\\n{TRAILER}: {handle}\\n"\n', '"\n',
      {ARC_WRITES, REPEATED, "test_the_trailer_holds_the_runs_whole_handle_even_when_id_was_a_prefix"},
      "test_handoff_v2.py"),
     ("D20 the trailer holds whatever --id was given", HANDOFF_CLI,
@@ -1339,6 +1369,127 @@ MUTATIONS = [
      "    return _bounded(re.escape(task_id)).search(line[:TASK_ID_WINDOW]) is not None\n",
      "    return _bounded(re.escape(task_id)).search(line) is not None\n",
      {"test_checklist_id_in_description_of_other_task_not_matched"}, "test_locator.py"),
+    # ---- slice B's tests that only the crash row C19 could fail (added in slice C) ----
+    # C32 is slice B's own hazard: the register as loaded, whose arc files are still templates.
+    ("C32 an arc's block is located through the register as loaded", SCHEMA2,
+     "        spec = target.register[role]\n", "        spec = target.loaded[role]\n",
+     {T_OWN, T_DONE, T_STRADDLE, T_TWO_IDS, T_PAST, T_NO_LINE, T_AROUND, T_GAP, T_PREFIX, T_TAKEN_LATE,
+      T_FILED_AND_CHECKED, T_ONE_PASS, T_THREE_FILES, T_ARC_NONE, T_ARC_FILE_LATE, T_DIRTY_FILING, T_MERGE_OWN,
+      T_MERGE_ADJACENT, T_MERGE_CHECKOFF} | T_NO_ID_ALL | T_TAKEN_ALL | T_ROLLBACK
+     | _ids(T_TWICE, "one-block", "two-files") | _ids("test_a_missing_shared_task_file_is_refused_when_the_handoff_works_tasks", "filing"),
+     V2T),
+    # C33 is the rule AB-D21 (1) rejected: N minted as the next number, so no gaps.
+    ("C33 a new id must be the next number of its key", TASKS_PY,
+     "    for task in filed:\n        holders = [",
+     "    for task in filed:\n"
+     "        key, number = task.task_id.rsplit(\"-\", 1)\n"
+     "        used = [int(n) for held in book for n in __import__(\"re\").findall("
+     "rf\"(?<![A-Za-z0-9]){key}-([0-9]+)\", text_of(held.file))]\n"
+     "        if int(number) > max(used, default=0) + 1:\n"
+     "            raise TaskRefusal(f\"task {task.task_id} leaves a gap\")\n"
+     "        holders = [",
+     {T_GAP, T_MERGE_SHARED, T_MERGE_OWN, T_MERGE_CHECKOFF, T_MERGE_ADJACENT}, V2T),
+    ("C34 every line of a task block is held to the id rule", TASKS_PY,
+     "    lines = [match.group() for match in task_lines(content)]\n",
+     "    lines = [line for line in content.splitlines() if line.strip()]\n", {T_AROUND, T_NO_LINE}, V2T),
+    # C35 is AB-D21's measured reason: llm, expenses and career-search already repeat ids.
+    ("C35 uniqueness is checked over whole files, not over the ids a handoff adds", TASKS_PY,
+     "    for task in filed:\n        holders = [",
+     "    for held in book:\n"
+     "        ids = [i for m in task_lines(text_of(held.file)) for i in task_ids_on(m.group(), TASK_ID_SHAPE)]\n"
+     "        if filed and len(ids) != len(set(ids)):\n"
+     "            raise TaskRefusal(f\"{held.file} repeats an id\")\n"
+     "    for task in filed:\n        holders = [",
+     {T_OWN, T_SHARED, T_NO_ARC, T_OTHER_KEY, T_DONE, T_STRADDLE, T_PAST, T_AROUND, T_REPEATS, T_GAP, T_PREFIX,
+      T_TAKEN_LATE, T_FILED_AND_CHECKED, T_ONE_PASS, T_THREE_FILES, T_ARC_NONE_SHARED, T_ARC_FILE_LATE, T_DIRTY_FILING,
+      T_MERGE_SHARED, T_MERGE_OWN, T_MERGE_CHECKOFF, T_MERGE_ADJACENT, T_NO_ARCS} | T_TAKEN_ALL | T_ROLLBACK, V2T),
+    # ---- an amend under schema 2 (step 1.7, slice C; AB-D21 (6)) — predicted before the first run ----
+    ("Z1 an amend's replace block loses its own refusal", PAYLOAD,
+     '        elif mode == "replace":\n', "        elif False:\n", {A_REPLACE}, V2A),
+    ("Z2 an amend's blocks are checked as a handoff's", PAYLOAD,
+     "    errors = _amend_block_errors(payload, register)\n", "    errors = _role_errors(payload, register)\n",
+     {A_REPLACE, A_CHECKOFF_BLOCK}, V2A),
+    ("Z3 a checkoff written as a block loses its own refusal", PAYLOAD,
+     '        elif mode == "checkoff":\n', "        elif False:\n", {A_CHECKOFF_BLOCK}, V2A),
+    ("Z4 an amend may carry a log-entry", PAYLOAD,
+     "    if payload.entry is not None:\n", "    if False:\n", {A_NO_ENTRY_SECTION}, V2A),
+    ("Z5 an amend may carry a title", PAYLOAD,
+     "    if payload.session_title.strip():\n", "    if False:\n", _ids(A_TITLE, "a-title"), V2A),
+    ("Z6 the session_title KEY is refused, a blank one too", PAYLOAD,
+     "    if payload.session_title.strip():\n", '    if "session_title" in payload.raw:\n',
+     _ids(A_TITLE, "blank", "spaces"), V2A),
+    ("Z7 an amend may carry a phase", PAYLOAD,
+     "    if payload.phase is not None:\n", "    if False:\n", {A_PHASE}, V2A),
+    ("Z8 an amend that changes nothing is staged", PAYLOAD,
+     "    if not payload.checkoffs and not any(", "    if False and not any(", A_NOTHING, V2A),
+    ("Z9 a blank block counts as a change", PAYLOAD,
+     "not any(content.strip() for content in payload.blocks.values())", "not payload.blocks",
+     _ids("test_an_amend_that_would_change_nothing_is_refused", "a-blank-block"), V2A),
+    ("Z10 an amend's arc-scoped block needs no arc", PAYLOAD,
+     "    errors.extend(_arc_role_errors(payload, register, arc))\n    if payload.entry is not None:",
+     "    if payload.entry is not None:", {A_ARC_SCOPED}, V2A),
+    ("Z11 --amend is taken beside --id and --abort", HANDOFF_CLI,
+     "    if args.amend and not args.payload:\n", "    if False:\n", {A_FLAG}, V2A),
+    ("Z12 the stage does not record the mode", HANDOFF_CLI,
+     "        fileio.write_text(run_dir / MODE_FILE, AMEND_MODE)  # and the mode, as schema 1 keeps it\n",
+     "        pass\n", A_PROMOTED | {A_MOVED}, V2A),
+    ("Z13 the promote does not read the mode", HANDOFF_CLI,
+     "    if _staged_as_amend(run_dir):\n        report = schema2.amend(",
+     # A_MOVED's own refusal comes first and holds; its LAST promote runs the amend as a handoff.
+     "    if False:\n        report = schema2.amend(", A_PROMOTED | {A_MOVED}, V2A),
+    # Z14 is the control AB-D21 (6) asks for: an amend that moves the boundary loses the work between.
+    ("Z14 an amend records the arc's boundary, as a handoff does", SCHEMA2,
+     "        _write_all(target.base, modified_by_file)\n        git.add(written)\n",
+     "        _write_all(target.base, modified_by_file)\n"
+     "        if target.arc_file:\n"
+     "            _write_meta(target.arc_file, replace(target.meta, last_handoff_head=git.head()))\n"
+     "            written.append(target.arc_file)\n"
+     "        git.add(written)\n",
+     {A_WRITES, A_NON_TASK, A_BOUNDARY}, V2A),
+    ("Z15 an amend's rollback restores nothing", SCHEMA2,
+     "_roll_back(git, written, [])", "_roll_back(git, [], [])", A_ROLLBACK, V2A),
+    ("Z16 an amend's commit does not carry its run", SCHEMA2,
+     '\\n\\n{TRAILER}: {handle}\\n"\n', '"\n', {A_WRITES, A_TWO, A_REPEATED}, V2A),
+    ("Z17 an amend is titled by the number the next handoff would mint", SCHEMA2,
+     "    number = next_number(target) - 1\n", "    number = next_number(target)\n",
+     {A_WRITES, A_NO_ARC, A_HIGHEST, A_AT_PROMOTE, A_TWO, A_REPEATED, A_ENTRY_GONE} | A_NO_ENTRY, V2A),
+    ("Z18 an amend with no entry to name is not refused", SCHEMA2,
+     "    if number < 1:\n", "    if False:\n", A_NO_ENTRY | {A_ENTRY_GONE}, V2A),
+    ("Z19 nothing to amend is not a tracking refusal", SCHEMA2,
+     "class NothingToAmend(TrackingRefusal):", "class NothingToAmend(Exception):", A_NO_ENTRY | {A_ENTRY_GONE}, V2A),
+    ("Z20 promote does not know nothing-to-amend (it escapes the transaction)", SCHEMA2,
+     ' NothingToAmend: "nothing to amend",', "", {A_ENTRY_GONE}, V2A),
+    # Z21–Z33: the handoff's guards and task rules, shown able to fail an AMEND's tests.
+    ("Z21 the sessions folder is outside an amend's precondition", SCHEMA2,
+     "    guarded = [*_absolute(target.base, sorted(files)), target.sessions]\n",
+     "    guarded = [*_absolute(target.base, sorted(files))]\n", _ids(A_PRECONDITION, "a-stray-entry"), V2A),
+    ("Z22 arc.yaml is outside an amend's precondition", SCHEMA2,
+     "    return guarded + ([target.arc_file] if target.arc_file else [])\n", "    return guarded\n",
+     _ids(A_PRECONDITION, "arc-yaml"), V2A),
+    ("Z23 an amend guards only its block files", SCHEMA2,
+     "    if _works_tasks(target, payload):\n        files |=", "    if False:\n        files |=",
+     _ids(A_PRECONDITION, "another-arcs-task-file"), V2A),
+    ("Z24 an amend runs off its arc's bound branch", SCHEMA2,
+     "    check_bound_branch(meta, branch, arc=arc)\n", "", _ids(A_GUARDS, "off-its-branch") | {A_MOVED}, V2A),
+    ("Z25 a closed arc takes an amend", SCHEMA2, '    if meta.status != "open":\n', "    if False:\n",
+     _ids(A_GUARDS, "closed") | {A_CLOSED_LATE}, V2A),
+    ("Z26 a forgotten --arc is not noticed for an amend", SCHEMA2,
+     "        _refuse_a_forgotten_arc(base, register, branch)\n", "", _ids(A_GUARDS, "forgotten-arc"), V2A),
+    ("Z27 a no-arc amend runs on a detached HEAD", SCHEMA2,
+     "        check_on_a_branch(branch)\n", "", _ids(A_GUARDS, "detached-no-arc"), V2A),
+    ("Z28 an amend trusts a stale LATEST", SCHEMA2, "    if taken >= number:\n", "    if False:\n", {A_STALE}, V2A),
+    ("Z29 an amend's filing key is not checked", TASKS_PY, "    if _key_of(ids[0]) != key:\n", "    if False:\n",
+     _ids(A_TASK_RULES, "wrong-key"), V2A),
+    ("Z30 an amend files an id already taken", TASKS_PY, "        if holders:\n", "        if False:\n",
+     _ids(A_TASK_RULES, "id-taken"), V2A),
+    ("Z31 an amend's checkoff open nowhere is not refused", TASKS_PY, "    if not found:\n", "    if False:\n",
+     _ids(A_TASK_RULES, "checkoff-nowhere"), V2A),
+    ("Z32 an amend reads an arc's task file without asking whether it is there", SCHEMA2,
+     "        if is_task_append(target.register, role):\n            tasks.require_task_file(",
+     "        if False:\n            tasks.require_task_file(", {A_BARE}, V2A),
+    ("Z33 a result never says it was an amend", HANDOFF_CLI,
+     '        "amend": _staged_as_amend(run_dir),\n', '        "amend": False,\n',
+     {A_WRITES, A_NO_ARC, A_REPEATED, A_FLAG, A_MOVED} | A_ROLLBACK, V2A),
 ]
 
 

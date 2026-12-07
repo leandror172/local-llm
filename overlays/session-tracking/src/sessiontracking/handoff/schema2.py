@@ -29,7 +29,16 @@ What differs from schema 1:
   and a checkoff's file is known only after the search: the precondition guards every task file
   when the payload works tasks, and what is committed and rolled back is what was written. An
   append and a checkoff landing in one file are applied and verified in ONE pass.
-- No rotation, no header fields, no amend (step 1.7).
+- **An amend is a regions-only handoff (step 1.7; AB-D21 (6))** — ``check_amend`` / ``amend``,
+  beside ``check`` / ``run``. It files tasks and checks tasks off, and writes nothing else: no entry,
+  no number, no ``LATEST``, and NOT ``arc.yaml`` — the arc's harvest boundary stays where its last
+  handoff put it, so work committed between that handoff and the amend is still the next harvest's.
+  Its commit is titled by the NEWEST entry's handle (``… session P3#3 — amend``), read at promote,
+  and carries the run's trailer like any other; with no entry yet to name, it is refused. It runs
+  where a handoff runs: ``resolve`` and the same precondition, ``sessions/`` and ``arc.yaml``
+  included — the amend reads them for its handle and its filing key. Everything it writes is a file
+  git knows (the precondition proved it clean), so its rollback restores them and removes nothing.
+- No rotation, no header fields.
 """
 
 from __future__ import annotations
@@ -72,6 +81,8 @@ TRAILER = "Handoff-Run"
 SUBJECT_PREFIX = "chore(session-handoff): session "
 LATEST = "LATEST"
 NOT_MINTED = "(minted at promote)"
+#: What an amend's commit says where a handoff's says its title (AB-D21 (6)).
+AMEND_TITLE = "amend"
 
 
 class ArcRefusal(Exception):
@@ -81,6 +92,10 @@ class ArcRefusal(Exception):
 class TrackingRefusal(Exception):
     """The tracking files are in a state no number can be minted from; fix them, then hand off."""
     kind = "tracking"
+
+
+class NothingToAmend(TrackingRefusal):
+    """An amend with no entry for its commit to name: nothing has been handed off here yet."""
 
 
 class EntryDefect(Exception):
@@ -329,10 +344,7 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
         clock: Callable[[], datetime.datetime] = now) -> RunReport:
     """Mint the number, write the region edits, the entry and ``LATEST`` or ``arc.yaml``, and commit
     them with the run's handle as a trailer — or leave the store exactly at HEAD."""
-    try:
-        refusal = _precondition(git, _guarded(target, payload))
-    except tasks.TaskFilesRefusal as exc:
-        refusal = f"[{exc.kind}] {_LABELS[type(exc)]}: {exc}"
+    refusal = _refusal_to_start(git, target, payload)
     if refusal:
         return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
 
@@ -341,8 +353,7 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
         modified_by_file, edits = _regions(target, payload)
         entry_path, entry, text = build_entry(target, payload, number, clock)
     except tuple(_LABELS) as exc:
-        return _fail(run_dir, f"[{getattr(exc, 'kind', 'payload')}] {_LABELS[type(exc)]}: {exc}",
-                     verify_ok=False, edits=[])
+        return _fail(run_dir, _refused(exc), verify_ok=False, edits=[])
     edits = [*edits, RegionEdit("log-entry", "create", "", text)]
     # What was written — no more: a file the precondition guarded and nothing changed stays out.
     region_paths = _absolute(target.base, sorted(modified_by_file))
@@ -370,19 +381,102 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
                 target.meta, last_handoff_head=head, phase=payload.phase or target.meta.phase))
         git.add(commit_paths)
         staged = True
-        git.commit(f"{SUBJECT_PREFIX}{entry.handle} — {entry.title}\n\n{TRAILER}: {handle}\n")
+        git.commit(_commit_message(entry.handle, entry.title, handle))
     except Exception as exc:
         undo_failure = _roll_back(git, commit_paths if staged else known, created)
-        if undo_failure:
-            return _fail(run_dir, f"apply/commit failed: {exc}; ROLLBACK FAILED: {undo_failure} — "
-                                  f"the tracking files may still hold this handoff's edits",
-                         verify_ok=True, edits=edits, rolled_back=False, entry=entry.handle)
-        return _fail(run_dir, f"apply/commit failed: {exc}", verify_ok=True, edits=edits,
-                     entry=entry.handle)
+        return _apply_failed(run_dir, exc, undo_failure, edits=edits, entry=entry.handle)
 
     report = RunReport(number, True, False, "", True, edits, entry=entry.handle)
     write_report(run_dir, report)
     return report
+
+
+# ---- an amend: the regions only (step 1.7; AB-D21 (6)) --------------------------------------------
+
+def newest_entry(target: Target) -> str:
+    """The handle of the newest entry — what an amend's commit is titled by: an arc's highest entry,
+    or outside an arc the one ``LATEST`` names. It is the number before the one the next handoff
+    would mint, so ``LATEST`` is trusted exactly as far as ``next_number`` trusts it. Raises
+    ``NothingToAmend`` when there is no entry yet."""
+    number = next_number(target) - 1
+    if number < 1:
+        raise NothingToAmend(_nothing_to_amend(target))
+    return handle_for(target.meta.key if target.meta else None, number)
+
+
+def _nothing_to_amend(target: Target) -> str:
+    where = (f"arc '{target.arc}' has no session entry yet ({target.sessions})" if target.arc
+             else f"there is no session outside any arc yet ({target.latest} names none)")
+    return (f"{where} — an amend adds to the newest entry's handoff and its commit is titled by that "
+            f"entry's handle, so there is nothing to amend. Hand off without --amend: that handoff "
+            f"writes the first entry.")
+
+
+def check_amend(target: Target, payload: HandoffPayload) -> Tuple[str, List[RegionEdit]]:
+    """An amend's stage: ``(the entry it would be titled by now, its region edits)``, located,
+    checked, applied and verified in memory. Writes nothing. Raises what ``amend`` would report."""
+    newest = newest_entry(target)
+    _, edits = _regions(target, payload)
+    return newest, edits
+
+
+def amend(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: str) -> RunReport:
+    """Write an amend's region edits and commit them, titled by the newest entry's handle and with
+    the run's handle as a trailer — or leave the store exactly at HEAD. No entry, no number, no
+    ``LATEST``; ``arc.yaml`` is not written, so the arc's harvest boundary does not move."""
+    refusal = _refusal_to_start(git, target, payload)
+    if refusal:
+        return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
+
+    try:
+        newest = newest_entry(target)
+        modified_by_file, edits = _regions(target, payload)
+    except tuple(_LABELS) as exc:
+        return _fail(run_dir, _refused(exc), verify_ok=False, edits=[])
+    # Each one a file the precondition proved clean, so git knows it: a restore may name them all.
+    written = _absolute(target.base, sorted(modified_by_file))
+
+    try:
+        _write_all(target.base, modified_by_file)
+        git.add(written)
+        git.commit(_commit_message(newest, AMEND_TITLE, handle))
+    except Exception as exc:
+        return _apply_failed(run_dir, exc, _roll_back(git, written, []), edits=edits, entry=newest)
+
+    report = RunReport(0, True, False, "", True, edits, entry=newest)
+    write_report(run_dir, report)
+    return report
+
+
+# ---- what both transactions share -----------------------------------------------------------------
+
+def _refusal_to_start(git, target: Target, payload: HandoffPayload) -> str:
+    """Why the transaction may not start — the clean-tree precondition, or task files that cannot
+    even be listed — or "" when it may."""
+    try:
+        return _precondition(git, _guarded(target, payload))
+    except tasks.TaskFilesRefusal as exc:
+        return _refused(exc)
+
+
+def _refused(exc: BaseException) -> str:
+    """A refusal as a failed run's reason: ``[kind] label: message`` — the CLI maps the kind."""
+    return f"[{getattr(exc, 'kind', 'payload')}] {_LABELS[type(exc)]}: {exc}"
+
+
+def _commit_message(entry: str, title: str, handle: str) -> str:
+    return f"{SUBJECT_PREFIX}{entry} — {title}\n\n{TRAILER}: {handle}\n"
+
+
+def _apply_failed(run_dir: Path, exc: Exception, undo_failure: str, *, edits: List[RegionEdit],
+                  entry: str) -> RunReport:
+    """The report of a transaction that failed after it began writing; ``undo_failure`` is
+    ``_roll_back``'s answer."""
+    if undo_failure:
+        return _fail(run_dir, f"apply/commit failed: {exc}; ROLLBACK FAILED: {undo_failure} — "
+                              f"the tracking files may still hold this handoff's edits",
+                     verify_ok=True, edits=edits, rolled_back=False, entry=entry)
+    return _fail(run_dir, f"apply/commit failed: {exc}", verify_ok=True, edits=edits, entry=entry)
 
 
 def _guarded(target: Target, payload: HandoffPayload) -> List[Path]:
@@ -404,7 +498,7 @@ def _works_tasks(target: Target, payload: HandoffPayload) -> bool:
 
 
 _LABELS = {LocatorError: "locate failed", StaleBaseError: "stale base", VerifyError: "verify failed",
-           EntryDefect: "entry refused", TrackingRefusal: "no number to mint",
+           EntryDefect: "entry refused", TrackingRefusal: "no number to mint", NothingToAmend: "nothing to amend",
            tasks.TaskRefusal: "task refused", tasks.TaskFilesRefusal: "task files"}
 
 

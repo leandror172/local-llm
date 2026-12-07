@@ -629,14 +629,6 @@ def test_an_arc_on_a_branch_with_no_commit_yet_is_refused_by_the_precondition(tm
 
 # ---- what schema 2 does not run yet ----------------------------------------------------------------
 
-def test_an_amend_is_refused_under_schema_2(tmp_path, capsys):
-    repo = Repo(tmp_path, capsys)
-    repo.payload_path.parent.mkdir(parents=True)
-    repo.payload_path.write_text("---\n---\n## role: tasks-append\n- [ ] (P3-9) later\n")
-    rc, refused = repo.handoff("--payload", str(repo.payload_path), "--amend", "--arc", ARC)
-    assert (rc, refused["status"]) == (2, "validation_failed") and "1.7" in refused["reason"]
-
-
 def test_an_arc_named_with_a_handle_is_refused(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     _, staged = repo.stage(arc=ARC)

@@ -7,7 +7,10 @@
 #
 # The register's schema picks the transaction (session-arcs step 1.6): schema 1 runs the paths
 # below, unchanged; schema 2 runs `_stage_v2` / `_promote_v2` over `handoff/schema2.py`, where
-# `--payload <file> --arc <name>` hands off for an arc and no `--arc` means outside any.
+# `--payload <file> --arc <name>` hands off for an arc and no `--arc` means outside any. Since step
+# 1.7 `--amend` is schema 2's too (`schema2.amend`, regions only): its mode travels in the run
+# directory's `mode` file, as schema 1's does, so a promote is `--id` alone and `--amend` is refused
+# beside `--id` / `--abort` — under schema 2 only; schema 1 still ignores it there.
 
 import argparse
 import datetime
@@ -228,7 +231,12 @@ def _promote_path(args, roots: Roots, register: dict, git) -> int:
 # ---- register schema 2 (session-arcs step 1.6) --------------------------------------------------
 
 def _check_v2_can_run(args, roots: Roots) -> None:
-    """What schema 2 does not run yet fails closed, each with its owner (AB-D19)."""
+    """What schema 2 does not run yet fails closed, each with its owner (AB-D19); and what it does
+    not take is refused. Schema 1's paths are not asked: they accept ``--amend`` beside ``--id``."""
+    if args.amend and not args.payload:
+        raise RegistryError(
+            "--amend goes with --payload: a run is staged as an amend, and its run directory "
+            "remembers it — promote it with `--id <handle>` alone, or abort it with `--abort <handle>`")
     try:
         roots.tracking.resolve().relative_to(roots.project.resolve())
     except ValueError:
@@ -246,6 +254,7 @@ def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=
         "run_dir": str(run_dir),
         "session_number": None,   # schema 2 mints a number per arc, at promote: see `entry`
         "entry": entry,
+        "amend": _staged_as_amend(run_dir),
         "regions": [e.role for e in report.edits] if report else [],
         "report_path": str(run_dir / "report.md"),
         "reason": reason or (report.reason if report else ""),
@@ -280,10 +289,11 @@ def _stage_v2(args, roots: Roots, register, git) -> int:
     write_input(run_dir, payload.raw)
     if args.arc is not None:
         fileio.write_text(run_dir / "arc", args.arc)  # promote reads it: the arc is named once
+    if args.amend:
+        fileio.write_text(run_dir / MODE_FILE, AMEND_MODE)  # and the mode, as schema 1 keeps it
 
     try:
-        edits = schema2.check(target, payload, clock=schema2.now)
-        report = RunReport(0, False, False, "", True, edits, entry=schema2.NOT_MINTED)
+        report = _staged_amend(target, payload) if args.amend else _staged_handoff(target, payload)
         write_report(run_dir, report)
     except Exception as e:
         run_dir = mark_run_failed(run_dir)
@@ -297,6 +307,27 @@ def _stage_v2(args, roots: Roots, register, git) -> int:
     payload_path.unlink()
     print(json.dumps(_result_v2(_handle_from_run_dir(run_dir), "stage_ok", run_dir, roots, report=report)))
     return 0
+
+
+def _staged_handoff(target, payload) -> RunReport:
+    edits = schema2.check(target, payload, clock=schema2.now)
+    return RunReport(0, False, False, "", True, edits, entry=schema2.NOT_MINTED)
+
+
+def _staged_amend(target, payload) -> RunReport:
+    newest, edits = schema2.check_amend(target, payload)
+    return RunReport(0, False, False, "", True, edits, entry=newest)
+
+
+#: The run directory's record of how it was staged — schema 1's file, and its spelling.
+MODE_FILE, AMEND_MODE = "mode", "amend"
+
+
+def _staged_as_amend(run_dir: Path) -> bool:
+    """Whether the run in ``run_dir`` was staged with ``--amend``: its own record, never the commit's
+    subject — an amend and a handoff titled "amend" have the same one."""
+    mode = run_dir / MODE_FILE
+    return mode.is_file() and fileio.read_text(mode).strip() == AMEND_MODE
 
 
 def _promote_v2(args, roots: Roots, register, git) -> int:
@@ -325,7 +356,10 @@ def _promote_v2(args, roots: Roots, register, git) -> int:
         print(json.dumps(_result_v2(handle, schema2.status_of(e), run_dir, roots, reason=str(e))))
         return 1
 
-    report = schema2.run(target, payload, git=git, run_dir=run_dir, handle=handle, clock=schema2.now)
+    if _staged_as_amend(run_dir):
+        report = schema2.amend(target, payload, git=git, run_dir=run_dir, handle=handle)
+    else:
+        report = schema2.run(target, payload, git=git, run_dir=run_dir, handle=handle, clock=schema2.now)
     if report.committed:
         print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots,
                                     report=report, entry=report.entry)))

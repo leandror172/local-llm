@@ -186,7 +186,7 @@ def test_the_title_is_required_because_it_names_the_entry():
     assert len(errors) == 1 and "session_title" in errors[0]
 
 
-# ---- validation: phase, roles, bases, amend ----------------------------------------------------
+# ---- validation: phase, roles, bases (an amend: test_handoff_v2_amend.py) --------------------------
 
 def test_a_phase_updates_an_arc_and_is_refused_outside_one():
     with_phase = "session_title: T\nphase: P3 — criterion 3\n"
@@ -224,13 +224,6 @@ def test_a_base_on_the_entry_is_refused():
     text = _text().replace("## role: log-entry\n", f"## role: log-entry base: {BASE}\n")
     errors = _errors(text)
     assert len(errors) == 1 and "log-entry" in errors[0] and "base" in errors[0]
-
-
-def test_amend_is_not_available_under_schema_2_yet():
-    """Fail closed (AB-D19): what an amend adds to — an entry, or tasks — is step 1.7's."""
-    text = "---\n---\n## role: tasks-append\n- [ ] (P3-9) later\n"
-    errors = validate(parse(text, schema=2), _register(), amend=True, arc=ARC)
-    assert len(errors) == 1 and "amend" in errors[0] and "1.7" in errors[0]
 
 
 def test_validation_follows_the_registers_schema_not_the_payloads():

@@ -19,6 +19,9 @@
 # on a path BESIDE schema 1's (`parse(text, schema=2)`; `validate` follows the register): a required
 # `summary` slot, no `current_layer`, an optional `phase:`, and a `next` slot that an arc's entry may
 # not carry and a no-arc entry must. Schema 1's path does not move — it runs in five repos.
+#
+# Step 1.7 (AB-D21 (6)) — `--amend` under schema 2 is a regions-only handoff: append blocks and
+# `checkoffs:`, and nothing else; each thing it may not carry is refused in its own words.
 
 import re
 from dataclasses import dataclass, field
@@ -238,14 +241,9 @@ def _bullets(lines: List[str]) -> List[str]:
 
 def _validate_v2(payload: HandoffPayload, register, *, amend: bool, arc: Optional[str]) -> List[str]:
     if amend:
-        return ["amend is not available under register schema 2 yet — what an amend adds to is "
-                "decided at session-arcs build step 1.7; hand off without --amend"]
+        return _amend_errors_v2(payload, register, arc)
     errors = _role_errors(payload, register)
-    if arc is None:
-        errors.extend(
-            f"role '{role}' is arc-scoped — one file per tracking arc — and this handoff names no "
-            f"arc: pass `--arc <name>` to st-handoff, or drop the block"
-            for role in payload.blocks if register.get(role, {}).get("scope") == "arc")
+    errors.extend(_arc_role_errors(payload, register, arc))
     if not payload.session_title.strip():
         errors.append("session_title is required because it titles this session's entry")
     errors.extend(_entry_errors(payload.entry, arc))
@@ -257,6 +255,73 @@ def _validate_v2(payload: HandoffPayload, register, *, amend: bool, arc: Optiona
                       "region for a base to vouch for; remove it from the role header")
     errors.extend(_checkoff_errors(payload))
     errors.extend(_base_errors(payload, register))
+    return errors
+
+
+def _arc_role_errors(payload: HandoffPayload, register, arc: Optional[str]) -> List[str]:
+    """A block for an arc-scoped role, in a handoff that names no arc."""
+    if arc is not None:
+        return []
+    return list(f"role '{role}' is arc-scoped — one file per tracking arc — and this handoff names no "
+                f"arc: pass `--arc <name>` to st-handoff, or drop the block"
+                for role in payload.blocks if register.get(role, {}).get("scope") == "arc")
+
+
+# ---- an amend under register schema 2 (step 1.7; AB-D21 (6)) -----------------------------------
+#
+# An amend is a regions-only handoff: it files tasks (append blocks) and checks tasks off
+# (`checkoffs:`), and its commit is titled by the newest entry's handle. So it carries no entry, no
+# title and no phase — each refused in its own words, never ignored: a value nothing reads is a
+# value silently dropped. A BLANK `session_title:` or `phase:` is no value — the parser reads a
+# blank line as an absent one (`phase` already so for a handoff) — so it is not refused.
+
+def _amend_errors_v2(payload: HandoffPayload, register, arc: Optional[str]) -> List[str]:
+    errors = _amend_block_errors(payload, register)
+    errors.extend(_arc_role_errors(payload, register, arc))
+    if payload.entry is not None:
+        errors.append(
+            "an amend writes no session entry — it adds to the newest entry's handoff, and its "
+            "commit is titled by that entry's handle. Drop the `## role: log-entry` section, or "
+            "hand off without --amend to write a new entry")
+    if payload.session_title.strip():
+        errors.append(
+            "session_title: an amend has no title of its own — its commit is titled by the newest "
+            "entry's handle (`session P3#3 — amend`). Drop the line")
+    if payload.phase is not None:
+        errors.append(
+            "phase: an amend does not write arc.yaml — the arc's phase moves with its next handoff, "
+            "and so does its harvest boundary. Drop the line")
+    if not payload.checkoffs and not any(content.strip() for content in payload.blocks.values()):
+        errors.append(
+            "this amend would change nothing — it files no task, appends nothing and checks nothing "
+            "off. Give an append block or `checkoffs: [...]`; with nothing to add there is nothing "
+            "to amend")
+    errors.extend(_checkoff_errors(payload))
+    errors.extend(_base_errors(payload, register))
+    return errors
+
+
+def _amend_block_errors(payload: HandoffPayload, register) -> List[str]:
+    """An amend's blocks are append blocks: a checkoff goes in `checkoffs:`, a region rewrite is the
+    next handoff's."""
+    errors = []
+    for role in payload.blocks:
+        mode = register.get(role, {}).get("write_mode")
+        if role not in register:
+            errors.append(f"unknown role: {role}")
+        elif mode == "replace":
+            errors.append(
+                f"role '{role}' (mode=replace) replaces a region, and an amend only adds to what a "
+                f"handoff wrote — tasks filed (an append block) and tasks checked off "
+                f"(`checkoffs:`). A rewrite is the next handoff's: drop the block, or hand off "
+                f"without --amend")
+        elif mode == "checkoff":
+            errors.append(
+                f"role '{role}' (mode=checkoff) is worked through `checkoffs:`, not a block — list "
+                f"the ids in the frontmatter: `checkoffs: [P3-1, T-4]`")
+        elif mode != "append":
+            errors.append(f"role '{role}' (mode={mode}) is not written by an amend — an amend "
+                          f"takes append blocks and `checkoffs:` only")
     return errors
 
 
