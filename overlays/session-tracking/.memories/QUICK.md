@@ -40,8 +40,12 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 296 across the overlay suite (`make -C overlays test`); 214 in the package
-  (verified 2026-07-21).
+- **Tests:** 1300 in the package, plus 9 ref-indexing and 73 installer
+  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 306 rows
+  (`overlays/scripts/mutate-goldens.sh`). The root `make test-overlays` does NOT forward `ARGS` —
+  narrow with `overlays/scripts/test-session-tracking.sh -k …`.
+- **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
+  `tests/test_register_tasks.py`, `test_handoff_v2_tasks.py`, `test_handoff_v2_amend.py`.
 - **Key files:** `pyproject.toml`, `src/sessiontracking/`, `tests/`, `manifest.yaml`,
   `files/handoff/run-handoff.sh` (shim), `files/registry.yaml`, `files/resume.yaml`,
   `files/resume.sh` (shim), `files/rotate-session-log.sh`,

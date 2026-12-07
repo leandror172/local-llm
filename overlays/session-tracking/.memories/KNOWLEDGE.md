@@ -100,8 +100,38 @@ Around it:
   the guards — a committed run says so wherever the checkout has moved; (5) a branch or arc
   refusal at promote leaves the run `-pending` (its payload is not wrong); (6) the trailer is
   read with git's trailer parser, `--grep` only pre-filters. `st-rotate` refuses a schema-2
-  repository; `--amend` is refused until 1.7; a tracking root outside the project waits for
-  Phase 3.
+  repository; a tracking root outside the project waits for Phase 3.
+- `handoff/schema2.py` `--amend` (step 1.7, AB-D21 (6)) — a regions-only handoff, `check_amend` /
+  `amend` beside `check` / `run`: append blocks and `checkoffs:` only. No entry, number, `LATEST`
+  or `arc.yaml` write, so the arc's harvest boundary does not move. Subject `… session <newest
+  entry's handle> — amend`, read at promote, with the trailer; no entry yet → `NothingToAmend`
+  (`tracking_error`). Same `resolve` and `_guarded` as a handoff. The mode travels in the run
+  directory's `mode` file; `--amend` beside `--id` / `--abort` is refused under schema 2 only; the
+  JSON `amend` comes from that file, never the subject. OUTSIDE an arc, and on `--arc`'s legacy
+  fallback, the amend's commit IS harvest's subject boundary: work between the handoff and the
+  amend drops out (as under schema 1).
+- `register/schema.py` tasks (step 1.7, AB-D21 (2)/(3)) — a schema-2 register states a top-level
+  `task_key:` (default `T`; `[A-Z][A-Z0-9]{0,5}`; stated-but-empty REFUSED; schema 1 never reads
+  it → `Register.task_key is None`), and an unknown top-level key is refused (`task-key:`). A TASK
+  FILE is the file of a `write_mode: checkoff` role — never a role name (schema 1's collector
+  still says `tasks-checkoff`): at most one per scope, locator `checklist`. `task_files(register)`
+  = THIS register's (one arc's: shared + its arc; as loaded: shared only);
+  `every_task_file(register_as_loaded, arc_folders)` = everything a checkoff or uniqueness check
+  must reach (refuses one arc's register); `is_task_append(register, role)`. Paths are compared
+  exactly — not ignoring case.
+- `handoff/tasks.py` (step 1.7) — schema 2's task rules, run inside `schema2._collect` (its OWN
+  collector beside schema 1's `_collect_edits`), at stage and promote. A filed task line carries
+  exactly one `KEY-N` in the first 40 chars, KEY = the arc's key (also for the shared file) or
+  `task_key`, unused on any task line of any task file. Only ids a handoff ADDS are checked — real
+  files already repeat ids and hold lines with 0 or 2 ids in the window. A checkoff's file is
+  known only after the search, so `_guarded` puts EVERY existing task file in the precondition
+  whenever the payload works tasks; commit and rollback name the files actually written.
+  `locator.py` holds THE definition of a task line's id (`TASK_ID_WINDOW`, the boundary, the
+  marks) — the filing check and `_locate_checklist` share it.
+- Mutation table gotchas (step 1.7): rows anchor on exact source lines — adding a keyword to a
+  constructor call made two rows STALE, re-anchor in the same change; a mutation that defaults
+  with `or` also swallows YAML's falsy retypings (`NO` → `False`); pytest's `pythonpath = ["src"]`
+  overrides `PYTHONPATH`, so an old engine under pytest needs `-o pythonpath=`.
 - `handoff/harvest.py` `--arc NAME` (step 1.6) — the boundary is the arc's `last_handoff_head`,
   the commit its last handoff was made ON TOP OF; so the range holds the handoff's own commit,
   dropped for touching only files a HANDOFF WRITES (`written_by_a_handoff`: a shared role's file,
