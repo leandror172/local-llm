@@ -18,7 +18,10 @@ from pathlib import Path
 from typing import Dict, Any, Iterable
 
 # RegistryError lives in `schema` (it raises it too); re-exported here, where callers import it from.
-from .schema import SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, parse_layout, validate_v2
+from .schema import (
+    DEFAULT_TASK_KEY, SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, parse_layout, parse_task_key,
+    validate_v2,
+)
 
 #: The schemas a caller runs unless it says otherwise. NOT the same as SUPPORTED_REGISTER_SCHEMAS:
 #: see "three version facts" in docs/plans/resume-config-steps.md — the installed package is
@@ -105,6 +108,8 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
 
     if version == 2:
         layout = parse_layout(data.get("layout"), source=str(path))  # before the roles: they are judged by it
+        # Absent: the default. Stated with no value (None): refused, not defaulted.
+        task_key = parse_task_key(data.get("task_key", DEFAULT_TASK_KEY), source=str(path))
         validate_v2(data["roles"], source=str(path), layout=layout)
-        return Register(data["roles"], version=version, layout=layout)
-    return Register(data["roles"], version=version)  # schema 1: a `layout:` key is not read
+        return Register(data["roles"], version=version, layout=layout, task_key=task_key)
+    return Register(data["roles"], version=version)  # schema 1: `layout:` and `task_key:` are not read

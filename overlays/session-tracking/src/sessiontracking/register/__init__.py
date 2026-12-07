@@ -19,8 +19,8 @@ from .registry_io import (
     load_register,
 )
 from .schema import (
-    SUPPORTED_REGISTER_SCHEMAS, Layout, Register, arc_folder, arc_metadata_file, arc_sessions_folder,
-    instantiate, shared_sessions_folder,
+    DEFAULT_TASK_KEY, SUPPORTED_REGISTER_SCHEMAS, Layout, Register, TaskFile, arc_folder, arc_metadata_file,
+    arc_sessions_folder, every_task_file, instantiate, is_task_append, shared_sessions_folder, task_files,
 )
 
 __all__ = [
@@ -38,5 +38,10 @@ __all__ = [
     "arc_metadata_file",
     "arc_sessions_folder",
     "shared_sessions_folder",
+    "DEFAULT_TASK_KEY",
+    "TaskFile",
+    "task_files",
+    "every_task_file",
+    "is_task_append",
     "load_register",
 ]

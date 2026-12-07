@@ -117,6 +117,19 @@ LAYOUT_VALUES = _ids("test_a_layout_value_that_is_not_one_folder_name_is_refused
                      "placeholder", "leading-space", "drive", "list", "no-is-bool")
 ROLE_FENCED = "test_a_role_may_not_point_into_what_the_handoff_owns"
 SCHEMA2 = "src/sessiontracking/handoff/schema2.py"
+# ---- tasks in a schema-2 register (step 1.7, slice A): tests/test_register_tasks.py ----
+TASK_KEY_REFUSED = "test_a_key_that_is_not_a_task_key_is_refused_and_says_what_to_write"
+TASK_KEY_NOT_TEXT = ("no-is-bool", "on-is-bool", "a-number", "list", "mapping")
+TASK_KEY_BAD_TEXT = ("leading-digit", "lowercase", "mixed-case", "hyphen", "an-id-not-a-key", "seven", "empty",
+                     "leading-space", "trailing-space", "newline", "not-ascii")
+TASK_KEY_NULL = _ids("test_a_key_stated_with_no_value_is_refused_not_defaulted", "no-value", "tilde", "null")
+TASK_KEY_STATED = "test_the_register_states_the_key"
+TASK_LOCATOR = "test_a_checkoff_role_whose_locator_is_not_a_checklist_is_refused"
+TASK_APPEND = "test_an_append_role_on_a_task_file_files_tasks"
+TASK_ARC_NAME = _ids("test_a_task_file_is_never_derived_from_a_name_that_is_not_one_folder",
+                     "parent", "two-segments", "empty", "here", "placeholder", "leading-space", "none")
+TASK_SCHEMA_1 = _ids("test_schema_1_finds_its_task_file_by_name_not_here",
+                     "task_files", "every_task_file", "is_task_append")
 ROLLBACK = "test_a_failed_handoff_leaves_the_store_at_head"
 ROLLBACK_BEFORE_ADD = _ids(ROLLBACK, "arc-first-before-add", "arc-later-before-add",
                            "no-arc-first-before-add", "no-arc-later-before-add")
@@ -780,8 +793,8 @@ MUTATIONS = [
      "        if not _is_one_folder_name(value):\n", "        if False:\n",
      LAYOUT_VALUES, "test_register_layout.py"),
     ("L10 one arc's register sheds the layout", SCHEMA,
-     "    return Register(roles, version=register.version, layout=register.layout)\n",
-     "    return Register(roles, version=register.version)\n",
+     "    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)\n",
+     "    return Register(roles, version=register.version, task_key=register.task_key)\n",
      {"test_one_arcs_register_keeps_the_layout"}, "test_register_layout.py"),
     # L11 is the silence the rule exists for: a declared role nothing consumes.
     ("L11 a role schema 2 no longer consumes is ignored", SCHEMA,
@@ -789,8 +802,8 @@ MUTATIONS = [
      _ids("test_a_role_schema_2_no_longer_consumes_is_refused_not_ignored",
           "log-entry", "header-current-session", "header-current-layer"), "test_register_layout.py"),
     ("L12 the loader drops the block it parsed", REGISTRY_IO,
-     '        return Register(data["roles"], version=version, layout=layout)\n',
-     '        return Register(data["roles"], version=version)\n',
+     '        return Register(data["roles"], version=version, layout=layout, task_key=task_key)\n',
+     '        return Register(data["roles"], version=version, task_key=task_key)\n',
      {"test_the_block_renames_both_folders", "test_a_key_left_out_keeps_its_default",
       "test_one_arcs_register_keeps_the_layout", "test_the_code_derives_its_paths_from_the_block",
       "test_a_role_and_the_code_agree_on_where_an_arc_is"}, "test_register_layout.py"),
@@ -802,6 +815,96 @@ MUTATIONS = [
      '    _require_arc_name(arc)\n    return f"{layout.arcs}/{arc}"\n', '    return f"{layout.arcs}/{arc}"\n',
      _ids("test_a_path_is_never_derived_from_a_name_that_is_not_one_folder",
           "parent", "two-segments", "empty", "here", "placeholder", "leading-space"), "test_register_layout.py"),
+    # ---- tasks in a schema-2 register (step 1.7, slice A; AB-D21 (2), (3)) — predicted before the first run ----
+    ("J1 the task key is never validated", SCHEMA,
+     "    if type(raw) is str and TASK_KEY_PATTERN.fullmatch(raw):\n", "    if True:\n",
+     _ids(TASK_KEY_REFUSED, *TASK_KEY_NOT_TEXT, *TASK_KEY_BAD_TEXT) | TASK_KEY_NULL
+     | {"test_the_key_refusal_names_the_file"}, "test_register_tasks.py"),
+    ("J2 a task key is any text", SCHEMA,
+     "    if type(raw) is str and TASK_KEY_PATTERN.fullmatch(raw):\n", "    if type(raw) is str:\n",
+     _ids(TASK_KEY_REFUSED, *TASK_KEY_BAD_TEXT) | {"test_the_key_refusal_names_the_file"}, "test_register_tasks.py"),
+    ("J3 a task key is matched as a prefix (match, not fullmatch)", SCHEMA,
+     "TASK_KEY_PATTERN.fullmatch(raw):", "TASK_KEY_PATTERN.match(raw):",
+     _ids(TASK_KEY_REFUSED, "mixed-case", "hyphen", "an-id-not-a-key", "seven", "trailing-space", "newline"),
+     "test_register_tasks.py"),
+    ("J4 a task key may be seven characters", SCHEMA,
+     'TASK_KEY_PATTERN = re.compile(r"[A-Z][A-Z0-9]{0,5}")', 'TASK_KEY_PATTERN = re.compile(r"[A-Z][A-Z0-9]{0,6}")',
+     _ids(TASK_KEY_REFUSED, "seven"), "test_register_tasks.py"),
+    # J5 is the silence AB-D21 (2) would otherwise allow: `task_key:` left empty mints under T. `or`
+    # also swallows every falsy value — `NO` loads as False (missed by the first prediction).
+    ("J5 a task key stated with no value takes the default", REGISTRY_IO,
+     'data.get("task_key", DEFAULT_TASK_KEY)', 'data.get("task_key") or DEFAULT_TASK_KEY',
+     TASK_KEY_NULL | _ids(TASK_KEY_REFUSED, "empty", "no-is-bool"), "test_register_tasks.py"),
+    ("J6 the loader drops the key it parsed", REGISTRY_IO,
+     '        return Register(data["roles"], version=version, layout=layout, task_key=task_key)\n',
+     '        return Register(data["roles"], version=version, layout=layout)\n',
+     _ids(TASK_KEY_STATED, "one-letter", "letters", "a-digit", "six", "quoted")
+     | {"test_one_arcs_register_keeps_the_key"}, "test_register_tasks.py"),
+    ("J7 one arc's register sheds the key", SCHEMA,
+     "    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)\n",
+     "    return Register(roles, version=register.version, layout=register.layout)\n",
+     {"test_one_arcs_register_keeps_the_key"}, "test_register_tasks.py"),
+    ("J8 a schema-1 register has a task key", SCHEMA,
+     "        self.task_key = (DEFAULT_TASK_KEY if task_key is None else task_key) if version == 2 else None\n",
+     "        self.task_key = DEFAULT_TASK_KEY if task_key is None else task_key\n",
+     {"test_schema_1_does_not_read_the_key",
+      "test_a_register_built_in_code_has_the_default_key_under_schema_2_and_none_under_1"}, "test_register_tasks.py"),
+    ("J9 a checkoff role's locator is not checked", SCHEMA,
+     '    if role.get("write_mode") == CHECKOFF and not (isinstance(locator, dict) and locator.get("type") == CHECKLIST):\n',
+     "    if False:\n",
+     _ids(TASK_LOCATOR, "ref-block", "none", "a-word", "no-type", "capitalised", "list"), "test_register_tasks.py"),
+    ("J10 a checkoff role's locator need only be a mapping", SCHEMA,
+     '    if role.get("write_mode") == CHECKOFF and not (isinstance(locator, dict) and locator.get("type") == CHECKLIST):\n',
+     '    if role.get("write_mode") == CHECKOFF and not isinstance(locator, dict):\n',
+     _ids(TASK_LOCATOR, "ref-block", "no-type", "capitalised"), "test_register_tasks.py"),
+    ("J11 a scope may have any number of checkoff roles", SCHEMA,
+     "        if len(names) > 1:\n", "        if False:\n",
+     _ids("test_a_second_checkoff_role_in_a_scope_is_refused", "shared", "arc")
+     | {"test_two_checkoff_roles_on_one_file_are_still_two"}, "test_register_tasks.py"),
+    # J12 is what AB-D21 (3) rules out: a task file found by a role NAME (schema 1's collector).
+    ("J12 the task file is found by a role's name", SCHEMA,
+     'register.items() if role.get("write_mode") == CHECKOFF]', 'register.items() if name == "tasks-checkoff"]',
+     {"test_the_one_per_scope_rule_is_per_scope", "test_a_role_named_like_a_task_role_is_not_one",
+      "test_one_arcs_register_has_the_shared_task_file_and_its_own",
+      "test_a_register_as_loaded_has_only_the_shared_task_file", "test_a_task_file_carries_what_the_locator_takes",
+      "test_a_task_file_is_a_copy", "test_the_shared_task_file_comes_first_whatever_the_registers_order",
+      "test_every_task_file_is_the_shared_one_then_each_arcs_in_the_order_given",
+      "test_every_task_file_with_no_arcs_is_the_shared_one", "test_every_task_file_follows_the_layout",
+      "test_every_task_file_without_an_arc_task_role_is_the_shared_one",
+      "test_every_task_file_refuses_one_arcs_register",
+      "test_one_arcs_register_with_no_arc_task_role_is_not_refused"}
+     | _ids(TASK_APPEND, "as-loaded", "one-arcs"), "test_register_tasks.py"),
+    ("J13 a register as loaded yields its arc task file, {arc} and all", SCHEMA,
+     "_task_roles(register) if not _names_every_arc(role))", "_task_roles(register))",
+     {"test_a_register_as_loaded_has_only_the_shared_task_file"}, "test_register_tasks.py"),
+    ("J14 every_task_file takes one arc's register", SCHEMA,
+     "        _require_every_arc(name, role)\n", "",
+     {"test_every_task_file_refuses_one_arcs_register"}, "test_register_tasks.py"),
+    ("J15 every_task_file takes any arc name", SCHEMA,
+     "    for arc in arcs:\n        _require_arc_name(arc)\n", "",
+     TASK_ARC_NAME, "test_register_tasks.py"),
+    ("J16 the shared task file is not put first", SCHEMA,
+     '    return sorted(roles, key=lambda item: SCOPES.index(item[1]["scope"]))\n', "    return roles\n",
+     {"test_the_shared_task_file_comes_first_whatever_the_registers_order"}, "test_register_tasks.py"),
+    ("J17 a task file hands out the register's own mapping", SCHEMA,
+     "    return tuple(TaskFile(name, dict(role)) for", "    return tuple(TaskFile(name, role) for",
+     {"test_a_task_file_is_a_copy"}, "test_register_tasks.py"),
+    ("J18 every_task_file hands out the register's own shared mapping", SCHEMA,
+     "            tasks.append(TaskFile(name, dict(role)))\n", "            tasks.append(TaskFile(name, role))\n",
+     {"test_a_task_file_is_a_copy"}, "test_register_tasks.py"),
+    ("J19 a task append is any append role", SCHEMA,
+     '    return spec.get("write_mode") == APPEND and spec["file"] in checkoff_files\n',
+     '    return spec.get("write_mode") == APPEND\n',
+     {"test_an_append_role_on_another_file_does_not", "test_with_no_task_file_nothing_files_tasks",
+      "test_a_role_named_like_a_task_role_is_not_one"}, "test_register_tasks.py"),
+    ("J20 a task append is any role on a task file", SCHEMA,
+     '    return spec.get("write_mode") == APPEND and spec["file"] in checkoff_files\n',
+     '    return spec["file"] in checkoff_files\n',
+     {"test_a_role_on_a_task_file_that_does_not_append_does_not"}, "test_register_tasks.py"),
+    ("J21 task files by write_mode under schema 1", SCHEMA,
+     '    if register.version != 2:\n        raise RegistryError(\n            f"task files by write_mode',
+     '    if False:\n        raise RegistryError(\n            f"task files by write_mode',
+     TASK_SCHEMA_1, "test_register_tasks.py"),
     # ---- the schema-2 handoff (step 1.6, slice D): tests/test_handoff_v2.py ----
     ("D1 an arc hands off from any branch (the bound-branch guard is not called)", SCHEMA2,
      "    check_bound_branch(meta, branch, arc=arc)\n", "", {OFF_BRANCH, MOVED_BRANCH}, "test_handoff_v2.py"),

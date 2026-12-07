@@ -38,15 +38,23 @@ empty, ``.`` or ``..`` segment, no backslash and no drive — ``C:/x`` is relati
 on Windows, where joining it would discard the root. Braces appear only as a whole ``{arc}`` segment,
 and the template is filled segment by segment, never with ``str.format``.
 
+**Tasks (step 1.7; AB-D21 (2), (3)).** A schema-2 register states the key of every task id filed
+outside an arc — a top-level ``task_key:``, ``T`` when absent (``parse_task_key``). A task file is
+the file of a role whose ``write_mode`` is ``checkoff`` — found by that property, never by a role
+name: at most one such role per scope (one shared file, one per arc), its locator a ``checklist``.
+``task_files`` gives a register's own, ``every_task_file`` the shared one and each named arc's (the
+caller lists the arcs; nothing here reads the disk), ``is_task_append`` whether a role files tasks.
+
 **Schema 1 gets no new checks** — "a v1 register loads unchanged" (build step 1.2) — except that
 ``version:`` must now be an integer: ``version: true`` loaded as schema 1 because ``True == 1``.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import PureWindowsPath
-from typing import Any, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 #: Every schema this package can PARSE. What a caller can RUN is its own ``schemas=``.
 SUPPORTED_REGISTER_SCHEMAS = (1, 2)
@@ -58,6 +66,13 @@ _NOT_IN_ARC_NAME = frozenset("/\\:{}")
 ARC_FILE = "arc.yaml"
 #: Schema-1 roles schema 2 has no use for: each session is an entry file, and there is no log header.
 RETIRED_ROLES = ("log-entry", "header-current-session", "header-current-layer")
+#: The key of the task ids filed outside any arc when the register states none (AB-D21 (2)).
+DEFAULT_TASK_KEY = "T"
+#: ARC-D13's key format (``arc.KEY_PATTERN``) but one letter is enough: ``T`` and ``L`` are what the
+#: repositories file under today. ASCII by construction; always match with ``fullmatch``.
+TASK_KEY_PATTERN = re.compile(r"[A-Z][A-Z0-9]{0,5}")
+#: The write mode that makes a role's file a task file (AB-D21 (3)), and the locator it needs.
+CHECKOFF, CHECKLIST, APPEND = "checkoff", "checklist", "append"
 
 
 @dataclass(frozen=True)
@@ -88,12 +103,30 @@ class Register(dict):
     default. Equality ignores it too — a ``Register`` equals a ``dict`` with the same roles.
     """
 
-    def __init__(self, roles: Mapping[str, Any], *, version: int, layout: Optional[Layout] = None) -> None:
+    def __init__(self, roles: Mapping[str, Any], *, version: int, layout: Optional[Layout] = None,
+                 task_key: Optional[str] = None) -> None:
         super().__init__(roles)
         self.version = version
         #: Schema 2's folder names (the defaults unless given); ``None`` under schema 1, which has
         #: neither arcs nor entry folders. Shed by a plain copy, exactly as ``.version`` is.
         self.layout = (layout or Layout()) if version == 2 else None
+        #: Schema 2's key of task ids filed outside any arc (``DEFAULT_TASK_KEY`` unless given);
+        #: ``None`` under schema 1, which reads no such key. Shed by a plain copy too.
+        self.task_key = (DEFAULT_TASK_KEY if task_key is None else task_key) if version == 2 else None
+
+
+@dataclass(frozen=True)
+class TaskFile:
+    """One task file: the checkoff role that owns it and that role's mapping with its file filled
+    for one arc — what ``locate(spec, text, task_id=...)`` takes. ``spec`` is a copy."""
+
+    role: str
+    spec: Dict[str, Any]
+
+    @property
+    def file(self) -> str:
+        """The task file, relative to the tracking root."""
+        return self.spec["file"]
 
 
 def parse_layout(raw: object, *, source: str) -> Layout:
@@ -124,6 +157,18 @@ def parse_layout(raw: object, *, source: str) -> Layout:
             f"{layout.sessions!r}; case does not tell folders apart on Windows or macOS) — one "
             f"folder cannot hold both the no-arc entries and every arc")
     return layout
+
+
+def parse_task_key(raw: object, *, source: str) -> str:
+    """The ``task_key:`` of a schema-2 register, as loaded from YAML. The loader passes
+    ``DEFAULT_TASK_KEY`` when the key is absent, so one stated with no value is refused, not
+    defaulted — ids minted under a key nobody chose would be wrong without a word."""
+    if type(raw) is str and TASK_KEY_PATTERN.fullmatch(raw):
+        return raw
+    raise RegistryError(
+        f"{source}: task_key must be an uppercase letter followed by at most five uppercase letters "
+        f"or digits (T, L, OPS2), got {type(raw).__name__} {raw!r} — it is the KEY of every KEY-N "
+        f"task id filed outside an arc; quote it if YAML read it as something else")
 
 
 def validate_v2(roles: Mapping[str, Any], *, source: str, layout: Optional[Layout] = None) -> None:
@@ -161,6 +206,8 @@ def validate_v2(roles: Mapping[str, Any], *, source: str, layout: Optional[Layou
                 f"for every arc; make the role arc-scoped instead"
             )
         _require_in_layout(scope, segments, file, layout, where)
+        _require_checklist_locator(role, where)
+    _require_one_task_file_per_scope(roles, source)
 
 
 def instantiate(register: Register, arc: str) -> Register:
@@ -178,9 +225,89 @@ def instantiate(register: Register, arc: str) -> Register:
         if role["scope"] == "arc":
             # No re-check of the filled path: _require_arc_name refuses everything _segments would
             # (separators, '.', '..', empty, braces), so a re-check could never fire.
-            role["file"] = "/".join(arc if s == ARC_SEGMENT else s for s in role["file"].split("/"))
+            role["file"] = _filled(role["file"], arc)
         roles[name] = role
-    return Register(roles, version=register.version, layout=register.layout)
+    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)
+
+
+# ---- task files (AB-D21 (3)): found by write_mode checkoff, never by a role name -----------------
+
+def task_files(register: Register) -> Tuple[TaskFile, ...]:
+    """The task files THIS register writes to: the shared one, then — for one arc's register
+    (``instantiate``) — that arc's. A register as loaded names no one arc, so its arc task file is
+    not among them: a session outside any arc files to the shared task file."""
+    return tuple(TaskFile(name, dict(role)) for name, role in _task_roles(register) if not _names_every_arc(role))
+
+
+def every_task_file(register: Register, arcs: Iterable[str]) -> Tuple[TaskFile, ...]:
+    """Every task file a checkoff may reach (AB-D21 (4)): the shared one, then each arc's in the order
+    ``arcs`` gives — folder names the CALLER found; nothing here reads the disk. Takes the register
+    AS LOADED: one arc's register has its arc task file filled, and would name it for every arc."""
+    arcs = tuple(arcs)
+    for arc in arcs:
+        _require_arc_name(arc)
+    tasks: List[TaskFile] = []
+    for name, role in _task_roles(register):
+        if role["scope"] == "shared":
+            tasks.append(TaskFile(name, dict(role)))
+            continue
+        _require_every_arc(name, role)
+        tasks.extend(TaskFile(name, {**role, "file": _filled(role["file"], arc)}) for arc in arcs)
+    return tuple(tasks)
+
+
+def is_task_append(register: Register, role: str) -> bool:
+    """Whether ``role`` files new tasks (AB-D21 (1)): it appends, and its file is a task file. A
+    register as loaded and one arc's agree — an append role and its scope's checkoff role are filled
+    alike. ``KeyError`` for a role the register does not have."""
+    checkoff_files = {task["file"] for _, task in _task_roles(register)}
+    spec = register[role]
+    return spec.get("write_mode") == APPEND and spec["file"] in checkoff_files
+
+
+def _task_roles(register: Register) -> List[Tuple[str, Mapping[str, Any]]]:
+    """The register's checkoff roles, the shared one first."""
+    if register.version != 2:
+        raise RegistryError(
+            f"task files by write_mode need register schema 2; this register is schema "
+            f"{register.version}, whose checkoff role is found by its name")
+    roles = [(name, role) for name, role in register.items() if role.get("write_mode") == CHECKOFF]
+    return sorted(roles, key=lambda item: SCOPES.index(item[1]["scope"]))
+
+
+def _names_every_arc(role: Mapping[str, Any]) -> bool:
+    """An arc role as loaded — its file still holds the ``{arc}`` segment ``instantiate`` fills (an
+    arc name cannot be ``{arc}``, so a filled file never does)."""
+    return role["scope"] == "arc" and ARC_SEGMENT in role["file"].split("/")
+
+
+def _require_every_arc(name: str, role: Mapping[str, Any]) -> None:
+    if not _names_every_arc(role):
+        raise RegistryError(
+            f"role {name!r}: its file {role['file']!r} is one arc's already — every_task_file takes "
+            f"the register as loaded, whose arc task file names every arc by {ARC_SEGMENT}")
+
+
+def _require_checklist_locator(role: Mapping[str, Any], where: str) -> None:
+    """A checkoff flips the one ``- [ ]`` line its id names — what a ``checklist`` locator finds."""
+    locator = role.get("locator")
+    if role.get("write_mode") == CHECKOFF and not (isinstance(locator, dict) and locator.get("type") == CHECKLIST):
+        raise RegistryError(
+            f"{where}: write_mode checkoff flips the one task line its id names, so its locator must "
+            f"be {{type: {CHECKLIST}}}, got {locator!r}")
+
+
+def _require_one_task_file_per_scope(roles: Mapping[str, Any], source: str) -> None:
+    """One shared task file and one per arc: code asks for THE task file by write mode, so a second
+    checkoff role in a scope — even on the same file — would make it two."""
+    for scope in SCOPES:
+        names = [name for name, role in roles.items()
+                 if role.get("write_mode") == CHECKOFF and role["scope"] == scope]
+        if len(names) > 1:
+            raise RegistryError(
+                f"{source}: roles {', '.join(map(repr, names))} are all {scope} roles with write_mode "
+                f"{CHECKOFF} — a register has at most one task file per scope (one shared, one per "
+                f"arc), and the handoff finds it by that write mode")
 
 
 # ---- the paths the code derives from the layout (relative to the tracking root) ----------------
@@ -238,6 +365,12 @@ def _require_in_layout(scope: str, segments: List[str], file: str, layout: Layou
             f"{where}: file {file!r} points at what the handoff writes whole — the arc's "
             f"{ARC_FILE}, and its entries under layout.sessions ({layout.sessions}/); a role "
             f"edits a region of a file it shares with nothing else")
+
+
+def _filled(file: str, arc: str) -> str:
+    """``file`` with its ``{arc}`` segment replaced by ``arc`` — segment by segment, never with
+    ``str.format``. The caller has checked ``arc`` is one folder name."""
+    return "/".join(arc if segment == ARC_SEGMENT else segment for segment in file.split("/"))
 
 
 def _segments(file: str, where: str) -> List[str]:
