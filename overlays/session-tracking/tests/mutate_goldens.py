@@ -376,6 +376,45 @@ B_OTHER_UNREADABLE = "test_bind_with_another_arcs_arc_yaml_unreadable_is_refused
 B_UNREADABLE = "test_bind_an_unreadable_arc_yaml_is_refused_with_its_reason"
 E_OUTSIDE_ROOT = _ids("test_a_tracking_root_outside_the_repository_is_refused", "list", "adopt")
 E_SCAFFOLD = _ids("test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_stays", "adopt", "start")
+# ---- st-arc close (step 1.8, slice C; AB-D22 (3)): tests/test_arc_close.py, test_arc_exit.py ----
+CLOSING = "src/sessiontracking/arcs/closing.py"
+TC, TX = "test_arc_close.py", "test_arc_exit.py"
+C_MOVES = "test_close_moves_each_open_task_whole_to_the_shared_backlog_keeping_its_id"
+C_ONE = "test_close_is_one_commit_of_its_own_three_files"
+C_PRINTS = "test_close_prints_every_arc_region_by_scope_with_the_base_a_fetch_gives"
+C_NOFILE = "test_an_arc_with_no_task_file_closes_with_nothing_moved"
+C_NOOPEN = "test_an_arc_with_no_open_task_closes_with_nothing_moved"
+C_NOROLE_OK = "test_with_nothing_to_move_a_register_with_no_shared_task_role_still_closes"
+C_BYPROP = "test_a_shared_append_role_on_another_file_is_not_a_destination"
+C_STAGED = "test_a_staged_file_stays_staged_and_out_of_the_close_commit"
+C_REJECT = "test_a_rejected_close_commit_leaves_both_task_files_and_arc_yaml_as_at_head"
+C_PROOF_CALLED = "test_a_move_that_would_not_conserve_is_refused_as_a_tool_bug_before_anything_is_written"
+C_DETACHED = "test_close_on_a_detached_head_is_refused"
+C_ELSEWHERE = "test_close_on_a_branch_the_arc_is_not_bound_to_is_refused_saying_how_to_move_it"
+C_NOTHERE = "test_close_where_the_arc_is_not_committed_is_refused_saying_where_it_is"
+C_TWICE = "test_closing_a_closed_arc_is_refused"
+C_UNREADABLE = "test_an_unreadable_arc_yaml_is_refused_with_its_reason"
+C_BADNAME = "test_a_name_that_is_not_one_folder_is_refused"
+C_DIRTY = "test_an_uncommitted_change_to_a_file_close_writes_is_refused"
+C_NODEST = "test_open_tasks_and_no_shared_task_append_role_is_refused"
+C_SEVERAL = "test_two_shared_task_append_roles_are_refused_naming_both"
+C_NOSHARED = "test_open_tasks_and_no_shared_task_file_is_refused"
+C_CLASH = "test_a_moved_id_the_shared_file_already_holds_is_refused"
+C_AFTER_ARC = "test_after_a_close_an_arc_handoff_is_refused_by_the_closed_arc_guard"
+C_AFTER_NOARC = "test_after_a_close_a_no_arc_handoff_on_its_branch_is_allowed_and_checks_off_a_moved_task"
+C_LIST = "test_after_a_close_list_shows_it_closed"
+C_KEY = "test_after_a_close_its_key_stays_taken"
+C_REOPEN = "test_a_reopened_arc_hands_off_as_its_next_entry"
+C_EXTENT = "test_a_task_extent_is_its_line_and_the_indented_body_under_it"
+C_FIXTURE = "test_the_extent_rule_on_the_fixture_is_what_close_moves"
+C_REAL = "test_the_real_move_is_conserved"
+C_LEAD = "test_a_region_whose_interior_lacks_its_last_newline_is_appended_on_a_line_of_its_own"
+C_CLAUSE = "test_each_clause_of_the_proof_refuses_a_doctored_move"
+C_DIRTY_ALL = _ids(C_DIRTY, "arc-yaml", "arc-tasks", "shared-tasks")
+#: Every close that MOVES and commits, and every test that needs one to.
+C_MOVING = {C_MOVES, C_ONE, C_PRINTS, C_BYPROP, C_STAGED, C_REJECT, C_AFTER_ARC, C_AFTER_NOARC, C_LIST, C_KEY,
+            C_REOPEN, C_TWICE}
+X_CLOSE = "test_close_after_the_merge_back_takes_a_bind_then_moves_the_open_tasks[shared-filing]"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -1887,8 +1926,11 @@ MUTATIONS = [
     ("SB10 adopt records a harvest boundary (adopt file)", LIFECYCLE,
      "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
      {A_MAIN}, SAB),
-    ("SB11 bind does not ask whether the arc is committed here", LIFECYCLE,
-     "    if here.git.is_committed(arc_file):\n        return\n", "    if True:\n        return\n",
+    ("SB11 bind does not ask whether the arc is committed here", LIFECYCLE,  # re-anchored at slice C: close's twin
+     "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.git.is_committed(arc_file):\n",
+     "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if True:\n",
      {B_NOTHERE, B_LOOSE}, SAB),
     ("SB12 bind takes an arc.yaml with uncommitted changes", LIFECYCLE,
      "    if not git.is_clean([arc_file]):\n", "    if False:\n", {B_DIRTY}, SAB),
@@ -1953,9 +1995,9 @@ MUTATIONS = [
     ("SE4 --repo-root is not taken after the subcommand", ARC_CLI,
      "commands.add_parser(name, parents=[common], **kw)", "commands.add_parser(name, **kw)",
      _ids("test_repo_root_names_the_repository_from_anywhere", "after-it"), SEN),
-    ("SE5 a register the scaffold cannot satisfy is a tool bug", ARC_CLI,
-     "_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository, NotBuiltYet)",
-     "_SETUP = (RegistryError, RootError, NotARepository, NotBuiltYet)", E_SCAFFOLD, SEN),
+    ("SE5 a register the scaffold cannot satisfy is a tool bug", ARC_CLI,  # re-anchored at slice C (NotBuiltYet gone)
+     "_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository)",
+     "_SETUP = (RegistryError, RootError, NotARepository)", E_SCAFFOLD, SEN),
     ("SE6 adopt records a harvest boundary (its first harvest is not the legacy one)", LIFECYCLE,
      "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
      {E_ADOPT_HARVEST}, SEN),
@@ -1999,6 +2041,121 @@ MUTATIONS = [
     ("SE9 outside any repository the cwd is taken for one", ARC_CLI,
      "    if done.returncode != 0:\n        raise NotARepository(", "    if False:\n        raise NotARepository(",
      {"test_outside_any_repository_st_arc_says_so"}, SEN),
+    # ---- st-arc close (step 1.8, slice C) — every set predicted BEFORE the first run ----
+    # the extent (locator.open_task_extents)
+    ("CL1 an indented line is not a task's body", LOCATOR,
+     '    return line[:1] in (" ", "\\t") and not _MARKER_IN_LINE.search(line)\n', "    return False\n",
+     _ids(C_EXTENT, "indented-body-nested-bullet-nested-checklist", "blank-inside-the-body", "trailing-blanks-stay",
+          "marker-line-ends-it", "indented-marker-line-ends-it", "tab-indent", "eof-without-newline-in-the-body")
+     | {C_FIXTURE, C_REAL, C_MOVES, C_PRINTS, C_AFTER_NOARC}, TC),
+    ("CL2 a blank line ends the body", LOCATOR,
+     "        if line.strip() and not _is_body_line(line):\n", "        if not _is_body_line(line):\n",
+     _ids(C_EXTENT, "blank-inside-the-body") | {C_FIXTURE, C_REAL, C_MOVES, C_PRINTS}, TC),
+    ("CL3 trailing blank lines go with the task", LOCATOR,
+     "        if line.strip():\n            end = line_end\n", "        end = line_end\n",
+     _ids(C_EXTENT, "trailing-blanks-stay", "rule-stays") | {C_FIXTURE, C_REAL, C_MOVES, C_PRINTS}, TC),
+    ("CL4 an indented marker line is body", LOCATOR,
+     '    return line[:1] in (" ", "\\t") and not _MARKER_IN_LINE.search(line)\n',
+     '    return line[:1] in (" ", "\\t")\n', _ids(C_EXTENT, "indented-marker-line-ends-it"), TC),
+    ("CL5 AB-D22's rule as first stated: only a task line, heading or marker ends the body", LOCATOR,
+     '    return line[:1] in (" ", "\\t") and not _MARKER_IN_LINE.search(line)\n',
+     '    return not re.match(r"- \\[[ xX]\\]|#", line) and not _MARKER_IN_LINE.search(line)\n',
+     _ids(C_EXTENT, "rule-stays", "prose-at-column-0-ends-it", "plain-bullet-ends-it", "in-progress-neighbour-ends-it")
+     | {C_FIXTURE, C_REAL, C_MOVES, C_PRINTS}, TC),
+    # the move (closing.py)
+    ("CC1 a region's unfinished last line is not finished first", CLOSING,
+     '    lead = "\\n" if region.interior and not region.interior.endswith("\\n") else ""\n', '    lead = ""\n',
+     {C_LEAD}, TC),
+    ("CC2 a task cut at the end of a file is not finished", CLOSING,
+     'chunk if chunk.endswith("\\n") else chunk + "\\n" for chunk in chunks', "chunk for chunk in chunks",
+     {C_LEAD}, TC),
+    ("CC3 any shared append role is a destination (not only a task file's)", CLOSING,
+     '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and is_task_append(register, role)]\n',
+     '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and spec.get("write_mode") == "append"]\n',
+     C_MOVING | C_DIRTY_ALL | {C_CLASH, C_NOSHARED, C_NODEST, C_PROOF_CALLED}, TC),
+    ("CC4 an arc's task append is a destination too (no scope)", CLOSING,
+     '    return [role for role, spec in register.items() if spec.get("scope") == "shared" and is_task_append(register, role)]\n',
+     '    return [role for role, spec in register.items() if is_task_append(register, role)]\n',
+     C_MOVING | C_DIRTY_ALL | {C_CLASH, C_NOSHARED, C_NODEST, C_SEVERAL, C_PROOF_CALLED}, TC),
+    ("CC5 of several destinations the first is taken", LIFECYCLE,
+     "    if len(roles) > 1:\n        raise RegistryError(", "    if False:\n        raise RegistryError(", {C_SEVERAL}, TC),
+    ("CC6 no destination is not refused", LIFECYCLE,
+     "    if not roles:\n        raise RegistryError(", "    if False:\n        raise RegistryError(", {C_NODEST}, TC),
+    ("CC7 a moved id the shared file holds is not refused", LIFECYCLE,
+     "        if task_id in held:\n", "        if False:\n", {C_CLASH}, TC),
+    ("CC8 a missing shared task file is not refused", LIFECYCLE,
+     "    if not path.is_file():\n        raise RegistryError(", "    if False:\n        raise RegistryError(",
+     {C_NOSHARED}, TC),
+    ("CC9 uncommitted changes are not refused", LIFECYCLE,
+     "    if len(dirty) == 1:\n        raise CheckoutRefusal(", "    if False:\n        raise CheckoutRefusal(",
+     C_DIRTY_ALL, TC),
+    ("CC10 the precondition covers arc.yaml only", LIFECYCLE,
+     "    _require_clean_to_close(here.git, [arc_file, arc_tasks, shared])\n",
+     "    _require_clean_to_close(here.git, [arc_file])\n", _ids(C_DIRTY, "arc-tasks", "shared-tasks"), TC),
+    ("CC11 close runs on any branch", LIFECYCLE,
+     "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
+     {C_ELSEWHERE}, TC),
+    ("CC12 a closed arc closes again", LIFECYCLE,
+     "    if meta.status != \"open\":\n        raise ArcCommandRefusal(\n            f\"arc '{name}' is already closed",
+     "    if False:\n        raise ArcCommandRefusal(\n            f\"arc '{name}' is already closed", {C_TWICE}, TC),
+    ("CC13 a detached HEAD is not refused by close itself", LIFECYCLE,
+     '    if branch is None:\n        raise BranchRefusal("this checkout has no branch',
+     '    if False:\n        raise BranchRefusal("this checkout has no branch', {C_DETACHED}, TC),
+    ("CC14 close does not ask whether the arc is committed here", LIFECYCLE,
+     "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.git.is_committed(arc_file):\n",
+     "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if True:\n", {C_NOTHERE}, TC),
+    ("CC15 close's unreadable arc.yaml is a tool bug", LIFECYCLE,
+     '        raise ArcCommandRefusal(f"{exc} — it cannot be read, so the arc cannot be closed.',
+     '        raise\n        raise ArcCommandRefusal(f"{exc} — it cannot be read, so the arc cannot be closed.',
+     {C_UNREADABLE}, TC),
+    ("CC16 close's bad arc name is the setup's error", LIFECYCLE,
+     '        raise ArcCommandRefusal(f"{exc} — close takes the arc\'s FOLDER name.") from exc\n', "        raise\n",
+     {C_BADNAME}, TC),
+    ("CC17 a rejected close is not restored", LIFECYCLE,
+     "    undo.push(f\"restore {', '.join(map(str, written))}\", lambda: here.git.restore_head(written))\n", "",
+     {C_REJECT}, TC),
+    ("CC18 the close commit takes the whole index", ARC_GITOPS,
+     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(["commit", "-q", "-m", message])', {C_STAGED}, TC),
+    ("CC19 close rewrites more of arc.yaml than its status", LIFECYCLE,
+     'replace(meta, status="closed")', 'replace(meta, status="closed", phase=None)', {C_MOVES}, TC),
+    ("CC20 close does not set status: closed", LIFECYCLE,
+     'replace(meta, status="closed")', "meta",
+     {C_MOVES, C_ONE, C_AFTER_ARC, C_AFTER_NOARC, C_LIST, C_REOPEN, C_TWICE, C_NOFILE, C_NOOPEN, C_NOROLE_OK}, TC),
+    ("CC21 close prints shared regions too (not found by scope)", CLOSING,
+     '            if spec.get("scope") == "arc" and (spec.get("locator") or {}).get("type") == REF_BLOCK]\n',
+     '            if (spec.get("locator") or {}).get("type") == REF_BLOCK]\n', {C_PRINTS}, TC),
+    ("CC22 an empty region is not said to be empty", ARC_CLI,
+     '"empty": region.interior == "" if region.error is None else None', '"empty": False', {C_PRINTS, C_NOFILE}, TC),
+    ("CC23 what close prints is read before the move", LIFECYCLE,
+     "    if path in texts:\n        return texts[path]\n", "", {C_PRINTS}, TC),
+    ("CC24 a region whose file is gone is a tool bug", CLOSING,
+     "    if text is None:\n", "    if False:\n", {C_NOFILE}, TC),
+    ("CC25 the proof is never run", LIFECYCLE,
+     "    closing.prove_conserved(arc_before, arc_after, shared_before, shared_after, spec)\n", "",
+     {C_PROOF_CALLED}, TC),
+    # the proof (closing.prove_conserved) — one row per clause
+    ("CP1 the shared file may change anywhere (a)", CLOSING,
+     "    if (after[:now.start] != before[:was.start] or after[now.end:] != before[was.end:]\n"
+     "            or not now.interior.startswith(was.interior)):\n", "    if False:\n",
+     _ids(C_CLAUSE, "a-line-outside-the-region", "a-byte-of-the-old-interior"), TC),
+    ("CP2 the arc file may change more than lose lines (b)", CLOSING,
+     "    if pending is not None:\n", "    if False:\n", _ids(C_CLAUSE, "an-edited-line"), TC),
+    ("CP3 lost and gained lines are not compared (c)", CLOSING,
+     "    if Counter(gained) != Counter(lost):\n", "    if False:\n", _ids(C_CLAUSE, "lost-is-not-gained") | {C_PROOF_CALLED}, TC),
+    ("CP4 markers are not counted (d)", CLOSING,
+     "    if was != now:\n", "    if False:\n", _ids(C_CLAUSE, "a-marker-moved"), TC),
+    ("CP5 an open task may stay behind (e)", CLOSING,
+     "    if left:\n", "    if False:\n", _ids(C_CLAUSE, "nothing-moved"), TC),
+    ("CP6 a done task may move (f)", CLOSING,
+     "    if _done_lines(arc_before) != _done_lines(arc_after):\n", "    if False:\n",
+     _ids(C_CLAUSE, "a-done-task-moved"), TC),
+    # the exit story (one row: each reruns the whole scenario)
+    ("CX1 close runs on any branch (the exit story)", LIFECYCLE,
+     "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
+     {X_CLOSE}, TX),
 ]
 
 

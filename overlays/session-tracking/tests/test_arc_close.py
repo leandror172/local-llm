@@ -381,7 +381,9 @@ def test_an_arc_with_no_task_file_closes_with_nothing_moved(scratch):
     assert (rc, result["status"]) == (0, "committed"), result
     assert result["moved"] == {"count": 0, "ids": [], "file": None, "role": None}
     assert scratch.committed_files() == [ARC_YAML] and scratch.read(SHARED_FILE) == SHARED
-    assert "arc-backlog" in [region["role"] for region in result["regions"]]   # listed, with why it is not shown
+    backlog = next(region for region in result["regions"] if region["role"] == "arc-backlog")
+    assert backlog == {"role": "arc-backlog", "file": f"arcs/{ARC}/tasks.md", "base": None, "interior": None,
+                       "empty": None, "error": f"arcs/{ARC}/tasks.md does not exist"}   # listed, with why
 
 
 def test_an_arc_with_no_open_task_closes_with_nothing_moved(scratch):
@@ -437,6 +439,27 @@ def test_a_rejected_close_commit_leaves_both_task_files_and_arc_yaml_as_at_head(
         assert scratch.read(rel).encode("utf-8") == scratch.git("show", f"HEAD:{rel}").encode("utf-8") + b"\n"
     scratch.allow_commits()
     assert scratch.close()[1]["status"] == "committed"
+
+
+def test_a_move_that_would_not_conserve_is_refused_as_a_tool_bug_before_anything_is_written(
+        scratch, monkeypatch, capsys):
+    """The proof guards the MOVER, so only a broken mover can trip it: here, in process, one that
+    drops the last task on the way. `st-arc`'s own `main` runs, its git under the scratch's env."""
+    from sessiontracking.arcs import cli
+    for name, value in scratch.env.items():
+        if name.startswith("GIT_"):
+            monkeypatch.setenv(name, value)
+    real = closing.appended_to_region
+    monkeypatch.setattr(closing, "appended_to_region", lambda text, spec, chunks: real(text, spec, chunks[:-1]))
+    before = scratch.state()
+
+    code = cli.main(["--repo-root", str(scratch.project), "close", ARC])
+
+    result = json.loads(capsys.readouterr().out)
+    assert (code, result["status"]) == (1, "internal_tool_bug"), result
+    assert "the lines the shared region gains are not the lines the arc's task file lost" in result["reason"]
+    assert "TOOL BUG" in result["reason"]
+    assert scratch.state() == before
 
 
 # ---- what close refuses -------------------------------------------------------------------------
