@@ -91,7 +91,7 @@ FETCH_V2_OK = FETCH_ARC_ROLE | {
     "test_a_schema_2_file_is_joined_to_the_tracking_root_at_the_default_root",
     "test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
     "test_a_schema_2_register_is_read_from_a_root_named_by_git_config",
-    "test_rendering_still_refuses_a_schema_2_register",
+    "test_rendering_runs_a_schema_2_register_since_step_2_1",
     "test_a_shared_role_may_be_fetched_with_an_arc_named",
 }
 #: Every test that fetches from a schema-1 register and expects the region back.
@@ -443,6 +443,16 @@ NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_o
 #: Tests that close alpha on main and are in no set above: with MO3 that close is refused.
 X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
 X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
+TR = "test_resume_arc.py"
+RA_SUMMARY = "test_an_arc_summary_shows_the_shared_regions_and_the_named_arcs_and_no_other_arcs"
+RA_FLAG = "test_the_arc_flag_says_the_same_as_the_positional_name"
+RA_TWO = "test_two_different_arc_names_are_refused"
+RA_NO_ENTRY = "test_an_arc_with_no_entry_yet_prints_the_steps_fallback"
+RA_BROKEN = "test_a_newest_entry_that_cannot_be_read_is_said_in_its_place_and_the_summary_goes_on"
+RA_ABSENT = "test_an_arc_that_is_not_in_this_checkout_is_refused_naming_its_file"
+RA_UNREADABLE = "test_an_arc_whose_record_cannot_be_read_is_refused"
+RA_NO_ARC = {"test_without_an_arc_the_steps_of_arc_roles_are_skipped_whole_and_next_is_the_no_arc_entrys",
+             "test_without_an_arc_and_without_an_entry_outside_any_arc_the_fallback_is_printed"}
 EL_CLOSED = "test_a_ref_that_closed_the_arc_in_a_commit_head_lacks_is_news"
 EL_BOUND = "test_a_ref_that_bound_the_arc_onward_in_a_commit_head_lacks_is_news"
 EL_OLDER = "test_a_differing_record_whose_last_change_is_in_heads_history_is_not_news"
@@ -810,9 +820,9 @@ MUTATIONS = [
     # The fail-closed gate: without it, resume prints the project-root file and the handoff runs.
     ("V2 the fail-closed gate removed (a v2 register reaches v1 consumers)", REGISTRY_IO,
      "    if version not in schemas:", "    if False:",
-     {"test_a_v2_register_is_refused_by_default", "test_the_v2_refusal_is_not_the_unknown_schema_refusal",
-      "test_st_resume_refuses_a_v2_register_and_prints_nothing_from_the_wrong_root"},
-     # st-handoff left this row at step 1.6: it opts into schema 2 (HANDOFF_SCHEMAS).
+     {"test_a_v2_register_is_refused_by_default", "test_the_v2_refusal_is_not_the_unknown_schema_refusal"},
+     # st-handoff left this row at step 1.6: it opts into schema 2 (HANDOFF_SCHEMAS); st-resume's
+     # summary at step 2.1 (SUMMARY_SCHEMAS) — its wrong-root hazard is row B10b's now.
      "test_register_schema.py"),
     ("V3 schema 2 never validated", REGISTRY_IO,
      '        validate_v2(data["roles"], source=str(path), layout=layout)\n', "        pass\n",
@@ -936,16 +946,21 @@ MUTATIONS = [
      "    if register.version == 1:\n        _refuse_unless_default", "    if True:\n        _refuse_unless_default",
      {"test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
       "test_a_schema_2_register_is_read_from_a_root_named_by_git_config"}, "test_region_fetch.py"),
-    ("B10 --arc is accepted without --region", RESUME_CLI,
-     "        if args.arc is not None and args.region is None:\n", "        if False:\n",
-     {"test_an_arc_without_a_region_is_refused"}, "test_region_fetch.py"),
+    # B10 (`--arc` accepted without `--region`) retired at step 2.1: the summary takes an arc. What it
+    # guarded is these two rows now — predicted before their first run.
+    ("B10a an arc named under schema 1 renders the whole project's summary", RESUME_CLI,
+     "        if arc is not None:\n            instantiate(register, arc)  # refuses: arcs need register schema 2\n", "",
+     {"test_an_arc_named_for_the_summary_of_a_schema_1_register_is_refused"}, "test_region_fetch.py"),
+    ("B10b the summary joins a schema-2 file to the project root", RESUME_CLI,
+     "    root = register_root(roots, register)\n", "    root = roots.project\n",
+     {"test_st_resume_runs_a_v2_register_since_step_2_1_and_reads_the_tracking_root"}, "test_register_schema.py"),
     ("B11 a missing file reaches the read", REGION, "    if not target.exists():\n", "    if False:\n",
      {"test_a_missing_file_is_refused_and_named", "test_an_arc_whose_file_is_missing_names_the_file"},
      "test_region_fetch.py"),
     ("B12 the fetch honours resume.yaml (and so its `registry:`)", RESUME_CLI,
      "    registry_path = Path(args.registry) if args.registry else roots.registry\n    return fetch_region(",
      "    registry_path = _resolve_registry(args, roots, load_resume_config(roots.resume_config))\n    return fetch_region(",
-     FETCH_V1_OK | FETCH_V2_OK - {"test_rendering_still_refuses_a_schema_2_register"}
+     FETCH_V1_OK | FETCH_V2_OK - {"test_rendering_runs_a_schema_2_register_since_step_2_1"}
      | {"test_an_arc_role_without_an_arc_says_to_pass_one", "test_an_arc_whose_file_is_missing_names_the_file",
         "test_a_schema_1_register_at_a_non_default_root_is_refused", "test_naming_an_arc_under_a_schema_1_register_is_refused",
         "test_an_unknown_role_is_refused_and_the_roles_are_listed", "test_an_absent_block_is_an_error_here",
@@ -2240,6 +2255,32 @@ MUTATIONS = [
     ("MO12 bind's refusal names no other remedy", LIFECYCLE,
      "`status: open`). {elsewhere.leftover(news)} ({NOT_FETCHED}.)", "`status: open`). ({NOT_FETCHED}.)",
      {NB_REFUSED}, TX),
+    # step 2.1 slice A — the arc's summary (test_resume_arc.py); predicted before their first run
+    ("RA1 the newest entry is the last by NAME", STEPS,
+     "    newest = max(entries)[2]\n", "    newest = max(entries, key=lambda found: found[1])[2]\n", {RA_SUMMARY, RA_BROKEN}, TR),
+    ("RA2 Next runs on to the end of the entry", STEPS,
+     '        if line.startswith("### "):\n            break\n        section.append(line)\n', "        section.append(line)\n",
+     {RA_SUMMARY}, TR),
+    ("RA3 an arc role's step is not skipped when no arc is named", STEPS,
+     '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n", RA_NO_ARC, TR),
+    ("RA4 an arc's Next is read from the sessions outside any arc", RESUME_CLI,
+     "                   sessions=root / arc_sessions_folder(register, arc))\n",
+     "                   sessions=root / shared_sessions_folder(register))\n",
+     {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN}, TR),
+    ("RA5 an entry that cannot be read takes the summary down", STEPS,
+     "    except (EntryError, UnicodeDecodeError) as exc:\n", "    except UnicodeDecodeError as exc:\n", {RA_BROKEN}, TR),
+    ("RA6 the arc's record is not asked for", RESUME_CLI,
+     "    _require_the_arc_here(root / arc_metadata_file(register, arc), arc)\n", "", {RA_ABSENT, RA_UNREADABLE}, TR),
+    ("RA7 two arc names: the positional one wins silently", RESUME_CLI,
+     "and args.arc_name != args.arc:\n", "and False:\n", {RA_TWO}, TR),
+    ("RA8 --arc is not looked at for the summary", RESUME_CLI,
+     "    return args.arc_name if args.arc_name is not None else args.arc\n", "    return args.arc_name\n", {RA_FLAG}, TR),
+    ("RA9 a schema-2 file is joined to the project root", RESUME_CLI,
+     "    root = register_root(roots, register)\n", "    root = roots.project\n",
+     {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN, RA_ABSENT, RA_UNREADABLE} | RA_NO_ARC, TR),
+    ("RA10 any numbered file is an entry", STEPS,
+     'if path.is_file() and path.suffix == ".md" and number_of(path.name)]', "if path.is_file() and number_of(path.name)]",
+     {RA_SUMMARY, RA_BROKEN}, TR),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     ("EL9 the other remedy is worded as an order", ELSEWHERE,
      "That is the user's decision — ask them, and delete nothing without their confirmation.", "Delete it.",

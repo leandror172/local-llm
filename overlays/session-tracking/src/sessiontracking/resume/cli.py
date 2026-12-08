@@ -1,5 +1,12 @@
-"""`st-resume` — render the session-start summary from resume.yaml, or (`--region`) fetch one
-region with its base hash."""
+"""`st-resume [ARC]` — render the session-start summary from resume.yaml, for one arc when one is
+named; or (`--region`) fetch one region with its base hash.
+
+**An arc's summary (session-arcs step 2.1).** The step list is resume.yaml's, unchanged; what a step
+reads follows the register's schema. Under schema 2 a role's file hangs off the TRACKING root, a
+`scope: arc` role reads the named arc's file (and is skipped when no arc is named), and `log_next`
+reads the newest session ENTRY — the arc's, or the one outside any arc. Slice A reads an arc whose
+folder is in this checkout; one that is not is refused.
+"""
 
 import argparse
 import datetime
@@ -8,12 +15,24 @@ import sys
 from pathlib import Path
 
 from sessiontracking.console import use_utf8_output
-from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
-from sessiontracking.register import RegistryError, load_register
+from sessiontracking import fileio
+from sessiontracking.arc import ArcError, parse_arc
+from sessiontracking.roots import Roots, RootError, check_v1_register_fits, register_root, resolve_roots
+from sessiontracking.register import (
+    RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
+)
 
 from .config import ResumeConfigError, load_resume_config
 from .region import RegionFetchError, fetch_region
 from .steps import Context, StepError, render
+
+
+#: The register schemas the summary runs.
+SUMMARY_SCHEMAS = (1, 2)
+
+
+class ArcSummaryRefusal(Exception):
+    """The summary cannot be made for the arc named; the message says what to change."""
 
 
 def _default_repo_root() -> str:
@@ -28,6 +47,8 @@ def _default_repo_root() -> str:
 
 def _parse_args(argv):
     parser = argparse.ArgumentParser(prog="st-resume", description="Session-start summary")
+    parser.add_argument("arc_name", nargs="?", metavar="ARC",
+                        help="the tracking arc (its folder name) the summary is for; none: the project's")
     parser.add_argument("--repo-root")
     parser.add_argument("--registry", help="default: <tracking-root>/handoff/registry.yaml")
     parser.add_argument("--config", help="default: <tracking-root>/resume.yaml")
@@ -35,7 +56,7 @@ def _parse_args(argv):
     parser.add_argument("--region", metavar="ROLE",
                         help="print ONE register role's region: a `base: <hash>` line, then its content")
     parser.add_argument("--arc", metavar="NAME",
-                        help="with --region: the tracking arc (its folder name) an arc-scoped role is read from")
+                        help="the same as ARC; with --region, the arc an arc-scoped role is read from")
     return parser.parse_args(argv)
 
 
@@ -54,11 +75,42 @@ def _resolve_registry(args, roots: Roots, config) -> Path:
     return roots.registry
 
 
-def _build_context(args, roots: Roots, registry_path: Path) -> Context:
+def _arc_named(args):
+    """The arc the command line names — positionally or with ``--arc`` — or ``None``."""
+    if args.arc_name is not None and args.arc is not None and args.arc_name != args.arc:
+        raise ArcSummaryRefusal(
+            f"the command names two arcs: {args.arc_name!r} and --arc {args.arc!r}. Name one.")
+    return args.arc_name if args.arc_name is not None else args.arc
+
+
+def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
     date = args.date or datetime.date.today().isoformat()
-    register = load_register(registry_path)  # schema 1 only: the render path learns 2 at step 2.1
+    register = load_register(registry_path, schemas=SUMMARY_SCHEMAS)
     check_v1_register_fits(roots, register)
-    return Context(roots.project, register, date)
+    if register.version == 1:
+        if arc is not None:
+            instantiate(register, arc)  # refuses: arcs need register schema 2
+        return Context(roots.project, register, date)
+    root = register_root(roots, register)
+    if arc is None:
+        return Context(roots.project, register, date, files_root=root,
+                       sessions=root / shared_sessions_folder(register))
+    own = instantiate(register, arc)  # the arc-name rules, before any path is joined
+    _require_the_arc_here(root / arc_metadata_file(register, arc), arc)
+    return Context(roots.project, own, date, files_root=root, arc=arc,
+                   sessions=root / arc_sessions_folder(register, arc))
+
+
+def _require_the_arc_here(arc_file: Path, arc: str) -> None:
+    if not arc_file.is_file():
+        raise ArcSummaryRefusal(
+            f"arc {arc!r} is not in this checkout: there is no {arc_file}. The summary takes the arc's "
+            f"FOLDER name; its folder is on the arc's own branch (`st-arc list` shows every arc and "
+            f"where it is).")
+    try:
+        parse_arc(fileio.read_text(arc_file), source=str(arc_file))
+    except (ArcError, UnicodeDecodeError) as exc:
+        raise ArcSummaryRefusal(f"arc {arc!r}: its record cannot be read — {exc}") from exc
 
 
 def _render_all(config, ctx: Context) -> str:
@@ -73,27 +125,23 @@ def _fetch(args) -> str:
     resume.yaml's `registry:`, or the base handed out here could be one the handoff cannot reproduce."""
     roots = resolve_roots(Path(args.repo_root or _default_repo_root()))
     registry_path = Path(args.registry) if args.registry else roots.registry
-    return fetch_region(roots, registry_path, args.region, args.arc).render()
+    return fetch_region(roots, registry_path, args.region, _arc_named(args)).render()
 
 
 def _render(args) -> str:
     roots, config_path = _resolve_paths(args)
     config = load_resume_config(config_path)
     registry_path = _resolve_registry(args, roots, config)
-    return _render_all(config, _build_context(args, roots, registry_path)) + "\n"
+    return _render_all(config, _build_context(args, roots, registry_path, _arc_named(args))) + "\n"
 
 
 def main(argv=None) -> int:
     use_utf8_output()
     args = _parse_args(argv)
     try:
-        if args.arc is not None and args.region is None:
-            raise RegionFetchError(
-                "--arc needs --region: the session summary is not arc-aware yet, and would print "
-                "the whole project's as if it were the arc's")
         # write, not print: after its first line a fetch is the region byte for byte.
         sys.stdout.write(_fetch(args) if args.region is not None else _render(args))
-    except (RegistryError, ResumeConfigError, StepError, RootError, RegionFetchError) as e:
+    except (RegistryError, ResumeConfigError, StepError, RootError, RegionFetchError, ArcSummaryRefusal) as e:
         print(f"st-resume: {e}", file=sys.stderr)
         return 2
     return 0

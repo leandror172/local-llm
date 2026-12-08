@@ -251,12 +251,14 @@ def test_rendering_a_schema_1_register_at_a_non_default_root_is_refused_without_
     assert "schema 1" in _refused(capsys, project)
 
 
-def test_rendering_still_refuses_a_schema_2_register(tmp_path, capsys):
-    """Only --region runs schema 2 (the render path learns it at step 2.1)."""
+def test_rendering_runs_a_schema_2_register_since_step_2_1(tmp_path, capsys):
+    """Until step 2.1 only --region ran schema 2 and the summary refused it ("runs schema 1 only").
+    Inverted, not deleted: the summary renders now (tests/test_resume_arc.py), and the fetch beside
+    it still answers."""
     project = tmp_path / "project"
     _v2_tracking(project / ".claude")
     _put(project / ".claude/resume.yaml", "version: 1\nsteps:\n  - kind: text\n    lines: [RENDERED]\n")
-    assert "runs schema 1 only" in _refused(capsys, project)
+    assert _fetch(capsys, project) == (0, "RENDERED\n", "")
     assert _fetch(capsys, project, "--region", "active-decisions")[0] == 0
 
 
@@ -311,11 +313,13 @@ def test_naming_an_arc_under_a_schema_1_register_is_refused(tmp_path, capsys):
     assert "arcs need register schema 2" in message
 
 
-def test_an_arc_without_a_region_is_refused(tmp_path, capsys):
-    """Otherwise `st-resume --arc P3` would render the whole-project summary and look arc-aware."""
+def test_an_arc_named_for_the_summary_of_a_schema_1_register_is_refused(tmp_path, capsys):
+    """Until step 2.1 `--arc` without `--region` was refused outright. The summary takes an arc now —
+    under schema 2. Under schema 1 it is still refused, by the schema: otherwise `st-resume --arc P3`
+    would render the whole-project summary and look arc-aware."""
     project = _v1_project(tmp_path)
     _put(project / ".claude/resume.yaml", "version: 1\nsteps:\n  - kind: text\n    lines: [RENDERED]\n")
-    assert "--arc needs --region" in _refused(capsys, project, "--arc", "P3")
+    assert "arcs need register schema 2" in _refused(capsys, project, "--arc", "P3")
 
 
 # ---- what cannot be fetched -------------------------------------------------------------------

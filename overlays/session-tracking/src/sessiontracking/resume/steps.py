@@ -12,9 +12,10 @@ nothing), unless `omit_if_empty` says the whole section should disappear.
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from sessiontracking import fileio
+from sessiontracking.entry import EntryError, number_of, parse_entry
 from sessiontracking.register import LocatorError, locate
 
 from .config import Step
@@ -86,7 +87,7 @@ def _produce_region(step: Step, ctx: "Context") -> str:
         return ctx.ref_lookup(step.ref_key)
 
     role = _require_role(ctx, step.role)
-    target = ctx.repo_root / role["file"]
+    target = ctx.files_root / role["file"]
     if not target.exists():
         raise StepError(f"role {step.role!r} points at missing file: {target}")
     return _region_interior(role, target)
@@ -128,7 +129,12 @@ def _produce_log_next(step: Step, ctx: "Context") -> str:
 
     A fixed kind, not a `run: awk …`, because the overlay owns session-log.md's
     structure and has already changed it once (latest-only + slugged archive).
+
+    Under register schema 2 there is no session log: the newest ENTRY of ``ctx.sessions`` is read,
+    and the step's ``role:`` is not looked at (step 2.1).
     """
+    if ctx.sessions is not None:
+        return _newest_entry_next(ctx.sessions)
     role = ctx.register.get(step.role or "log-entry")
     if role is None:
         raise StepError("log_next needs a register role naming the session log file")
@@ -174,6 +180,43 @@ def _extract_next_section(text: str) -> str:
     return "\n".join([entry[0]] + _next_block_lines(entry))
 
 
+def _newest_entry_next(sessions: Path) -> str:
+    """One heading line naming the newest entry in ``sessions``, then its ``### Next`` section; ""
+    when the folder holds no entry. Newest is by NUMBER: ``10-…`` is after ``9-…``. An entry that
+    cannot be read is SAID, in the section's place — resume displays, and one broken file must not
+    take the summary down; an older entry is never shown as if it were the newest."""
+    if not sessions.is_dir():
+        return ""
+    entries = [(number_of(path.name), path.name, path) for path in sessions.iterdir()
+               if path.is_file() and path.suffix == ".md" and number_of(path.name)]
+    if not entries:
+        return ""
+    newest = max(entries)[2]
+    try:
+        entry = parse_entry(fileio.read_text(newest), source=str(newest))
+    except (EntryError, UnicodeDecodeError) as exc:
+        return f"(the newest entry, {newest}, cannot be read: {exc.__cause__ or exc})"
+    heading = f"## {entry.written.date().isoformat()} - {entry.handle}: {entry.title}"
+    return "\n".join([heading] + _next_section(entry.body))
+
+
+def _next_section(body: str) -> List[str]:
+    """An entry body's ``### Next`` heading and what is under it, up to the next section; trailing
+    blank lines shed. [] when the entry has no such section."""
+    lines = body.splitlines()
+    if "### Next" not in lines:
+        return []
+    start = lines.index("### Next")
+    section = [lines[start]]
+    for line in lines[start + 1:]:
+        if line.startswith("### "):
+            break
+        section.append(line)
+    while section and not section[-1].strip():
+        section.pop()
+    return section
+
+
 def _produce_git_log(step: Step, ctx: "Context") -> str:
     # Plain `git`, deliberately: `rtk git log` silently drops merge commits.
     return ctx.run_shell(f"git -C {ctx.repo_root} log --oneline -{step.count or 5}")
@@ -199,12 +242,22 @@ PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
 
 
 class Context:
-    """Everything a producer needs: repo root, the register, the date, a shell."""
+    """Everything a producer needs: repo root, the register, the date, a shell.
 
-    def __init__(self, repo_root: Path, register: Dict[str, Any], date: str):
+    Under register schema 2 (step 2.1) also: ``files_root`` — the TRACKING root, which a role's
+    ``file:`` hangs off (schema 1: the project root, the default); ``arc`` — the arc the summary is
+    for, or ``None``; ``sessions`` — the folder whose newest entry ``log_next`` reads (the arc's, or
+    the one for sessions outside any arc). ``register`` is then that arc's own (``instantiate``).
+    """
+
+    def __init__(self, repo_root: Path, register: Dict[str, Any], date: str, *,
+                 files_root: Optional[Path] = None, arc: Optional[str] = None, sessions: Optional[Path] = None):
         self.repo_root = repo_root
         self.register = register
         self.date = date
+        self.files_root = files_root or repo_root
+        self.arc = arc
+        self.sessions = sessions
 
     def run_shell(self, command: str) -> str:
         proc = subprocess.run(
@@ -225,7 +278,16 @@ class Context:
         return self.run_shell(f"{script} {key}")
 
 
+def _is_for_an_arc_not_named(step: Step, ctx: Context) -> bool:
+    if step.kind != "region" or not step.role or ctx.arc is not None:
+        return False
+    return (ctx.register.get(step.role) or {}).get("scope") == "arc"
+
+
 def render(step: Step, ctx: Context) -> List[str]:
-    """Produce a step's text, then present it."""
+    """Produce a step's text, then present it. A step for an arc's role, when no arc is named, is
+    skipped whole — no title, no fallback: there is no arc whose block could be missing."""
+    if _is_for_an_arc_not_named(step, ctx):
+        return []
     raw = PRODUCERS[step.kind](step, ctx)
     return present(step, raw)

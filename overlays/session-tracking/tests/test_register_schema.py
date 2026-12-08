@@ -284,21 +284,34 @@ def _resume(project: Path, tmp_path: Path):
                  "--date", "2026-12-03"]
 
 
-def test_st_resume_refuses_a_v2_register_and_prints_nothing_from_the_wrong_root(tmp_path, capsys):
-    project = _project_with_a_planted_context(tmp_path)
+AT_THE_TRACKING_ROOT = "READ-FROM-THE-TRACKING-ROOT"
+
+
+def _with_a_tracking_context(project: Path) -> Path:
+    tracked = project / ".claude" / "context.md"
+    tracked.parent.mkdir()
+    tracked.write_text(
+        f"<!-- ref:current-status -->\n{AT_THE_TRACKING_ROOT}\n<!-- /ref:current-status -->\n", encoding="utf-8")
+    return project
+
+
+def test_st_resume_runs_a_v2_register_since_step_2_1_and_reads_the_tracking_root(tmp_path, capsys):
+    """Until step 2.1 the summary refused a v2 register ("schema 2"), by the fail-closed gate.
+    Inverted, not deleted: it runs one now, and what the gate guarded against still must not happen —
+    a v2 `file: context.md` is read under the TRACKING root, never the project's file of that name."""
+    project = _with_a_tracking_context(_project_with_a_planted_context(tmp_path))
     cli, argv = _resume(project, tmp_path)
-    assert cli.main(argv) == 2
+    assert cli.main(argv) == 0
     out, err = capsys.readouterr()
-    assert PLANTED not in out
-    assert "schema 2" in err
+    assert (out, err) == (f"{AT_THE_TRACKING_ROOT}\n", "")
 
 
-def test_the_fixture_is_dangerous_without_the_gate(tmp_path, capsys, monkeypatch):
-    """The negative control: let resume load v2, and it reads the PROJECT's context.md — the wrong
-    root. If this ever stops printing PLANTED, the test above proves nothing."""
-    project = _project_with_a_planted_context(tmp_path)
+def test_the_fixture_is_dangerous_when_files_hang_off_the_project_root(tmp_path, capsys, monkeypatch):
+    """The negative control: join a v2 `file:` to the PROJECT root, and resume prints the planted
+    file. If this ever stops printing PLANTED, the test above proves nothing."""
+    project = _with_a_tracking_context(_project_with_a_planted_context(tmp_path))
     cli, argv = _resume(project, tmp_path)
-    monkeypatch.setattr(cli, "load_register", lambda path: load_register(path, schemas=BOTH))
+    monkeypatch.setattr(cli, "register_root", lambda roots, register: roots.project)
     assert cli.main(argv) == 0
     assert PLANTED in capsys.readouterr().out
 
