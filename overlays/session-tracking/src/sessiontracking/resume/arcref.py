@@ -77,7 +77,7 @@ def arc_on_its_branch(project: Path, arc_file: Path, arc: str) -> ArcOnRef:
             f"arc {arc!r} is not in this checkout, and no branch this clone has holds it (there is no "
             f"{arc_file}, here or on any ref). The summary takes the arc's FOLDER name; `st-arc list` "
             f"shows every arc and where it is. ({NOT_FETCHED}.)")
-    own = [(ref, meta) for ref, meta in records if _names_branch(ref, meta.branch)]
+    own = [(ref, meta) for ref, meta in records if names_branch(ref, meta.branch)]
     local = [found for found in own if found[0].startswith(HEADS)]
     chosen = local or own
     if len(chosen) == 1:
@@ -99,7 +99,7 @@ def _records(git: SubprocessGit, arc_file: Path) -> List[Tuple[str, ArcMeta]]:
         return []  # not a git repository, or no git: there is no ref to hold it
 
 
-def _names_branch(ref: str, branch: str) -> bool:
+def names_branch(ref: str, branch: str) -> bool:
     """Whether ``ref`` is the local branch ``branch`` or a remote-tracking copy of it. (A second copy
     of ``arcs.lifecycle._names_branch``: ``resume`` does not import the arc commands.)"""
     if ref == f"{HEADS}{branch}":

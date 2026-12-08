@@ -444,6 +444,18 @@ NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_o
 X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
 X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
 TR = "test_resume_arc.py"
+ARCWHERE, TW = "src/sessiontracking/resume/arcwhere.py", "test_resume_arc_where.py"
+RC_ON = "test_on_the_arcs_bound_branch_the_first_line_says_so_and_nothing_warns"
+RC_OTHER = "test_on_another_branch_bind_is_offered_and_a_merged_previous_branch_warns_nothing"
+RC_AHEAD = "test_a_previous_branch_with_commits_this_one_lacks_is_warned_about_with_their_number"
+RC_REMOTE = "test_a_remote_tracking_copy_of_the_previous_branch_is_counted_too_and_one_commit_is_singular"
+RC_NOT = "test_a_branch_that_is_not_the_arcs_previous_one_is_not_counted"
+RC_DETACHED = "test_on_a_detached_head_it_is_reported_and_the_summary_is_still_printed"
+RC_CLOSED = "test_a_closed_arc_is_said_to_be_closed_and_is_offered_no_bind"
+RC_REF = "test_an_arc_read_from_its_branch_gets_the_line_the_warning_and_then_where_it_was_read"
+#: Every fixture a warning line is expected in.
+RC_WARNED = {RC_AHEAD, RC_REMOTE, RC_DETACHED, RC_REF}
+RC_ALL = RC_WARNED | {RC_ON, RC_OTHER, RC_NOT, RC_CLOSED}
 ARCREF, TF = "src/sessiontracking/resume/arcref.py", "test_resume_arc_ref.py"
 RB_READ = "test_an_arc_not_in_the_working_tree_is_read_from_its_bound_branch_and_says_so"
 RB_REMOTE = "test_with_the_local_branch_gone_its_remote_tracking_copy_is_read"
@@ -2280,14 +2292,17 @@ MUTATIONS = [
     ("RA3 an arc role's step is not skipped when no arc is named", STEPS,
      '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n", RA_NO_ARC, TR),
     ("RA4 an arc's Next is read from the sessions outside any arc", RESUME_CLI,
-     "                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)\n",
-     "                   sessions=root / shared_sessions_folder(register), arc_on_ref=on_ref)\n",
+     "                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)\n",
+     "                  sessions=root / shared_sessions_folder(register), arc_on_ref=on_ref)\n",
      {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN}, TR),
     ("RA5 an entry that cannot be read takes the summary down", STEPS,
      "    except (EntryError, UnicodeDecodeError) as exc:\n", "    except UnicodeDecodeError as exc:\n", {RA_BROKEN}, TR),
     # Re-derived at slice B: an arc that is not here is no longer this guard's — it goes to the refs.
-    ("RA6 the arc's record is not asked for", RESUME_CLI,
-     "        _require_a_readable_record(arc_file, arc)\n", "        pass\n", {RA_UNREADABLE}, TR),
+    # ...and at slice C the record is always read (the first line needs it): the drift left is the
+    # refusal turning into a crash.
+    ("RA6 a record that cannot be read is not refused in the summary's words", RESUME_CLI,
+     "    except (ArcError, UnicodeDecodeError) as exc:\n        raise ArcSummaryRefusal(",
+     "    except UnicodeDecodeError as exc:\n        raise ArcSummaryRefusal(", {RA_UNREADABLE}, TR),
     ("RA7 two arc names: the positional one wins silently", RESUME_CLI,
      "and args.arc_name != args.arc:\n", "and False:\n", {RA_TWO}, TR),
     ("RA8 --arc is not looked at for the summary", RESUME_CLI,
@@ -2300,7 +2315,7 @@ MUTATIONS = [
      {RA_SUMMARY, RA_BROKEN}, TR),
     # step 2.1 slice B — an arc read from its ref (test_resume_arc_ref.py); predicted before their first run
     ("RB1 any ref that holds the arc is read as its branch", ARCREF,
-     "    own = [(ref, meta) for ref, meta in records if _names_branch(ref, meta.branch)]\n", "    own = list(records)\n",
+     "    own = [(ref, meta) for ref, meta in records if names_branch(ref, meta.branch)]\n", "    own = list(records)\n",
      {RB_COPY}, TF),
     ("RB2 a remote-tracking copy counts beside the local branch", ARCREF,
      "    chosen = local or own\n", "    chosen = own\n", {RB_LOCAL}, TF),
@@ -2313,14 +2328,35 @@ MUTATIONS = [
      '    if ctx.arc_on_ref is not None and role.get("scope") == "arc":\n', "    if ctx.arc_on_ref is not None:\n",
      {RB_READ}, TF),
     ("RB6 the refs are asked even when the arc is in the working tree", RESUME_CLI,
-     "    if arc_file.is_file():\n        _require_a_readable_record(arc_file, arc)\n",
-     "    if False:\n        _require_a_readable_record(arc_file, arc)\n", {RB_HERE}, TF),
+     "    if arc_file.is_file():\n        meta = _record(fileio.read_text,", "    if False:\n        meta = _record(fileio.read_text,",
+     {RB_HERE}, TF),
     ("RB7 the summary does not say it was read from a ref", RESUME_CLI,
      "    if ctx.arc_on_ref is not None:\n        lines.append(", "    if False:\n        lines.append(",
      {RB_READ, RB_REMOTE, RB_LOCAL}, TF),
     ("RB8 the working tree's entries are listed, not the ref's", STEPS,
      "    names = on_ref.files_in(sessions) if on_ref is not None else _files_in(sessions)\n",
      "    names = _files_in(sessions)\n", {RB_READ, RB_REMOTE, RB_LOCAL, RB_BROKEN}, TF),
+    # step 2.1 slice C — which arc, and where this checkout stands (test_resume_arc_where.py);
+    # predicted before their first run
+    ("RC1 a closed arc is described like an open one", ARCWHERE,
+     '    if meta.status != "open":\n', "    if False:\n", {RC_CLOSED}, TW),
+    ("RC2 the arc's own branch is not recognised", ARCWHERE,
+     "    if branch == meta.branch:\n", "    if False:\n", {RC_ON}, TW),
+    ("RC3 a detached HEAD is described as a branch", ARCWHERE,
+     "    if branch is None:\n", "    if False:\n", {RC_DETACHED}, TW),
+    ("RC4 nothing warns of commits left behind", ARCWHERE,
+     "    return [here] + _commits_left_behind(git, meta.branch)\n", "    return [here]\n", RC_WARNED, TW),
+    ("RC5 every branch is counted, not the arc's", ARCWHERE,
+     "        if not names_branch(ref, branch):\n            continue\n", "", {RC_NOT}, TW),
+    ("RC6 the commits are counted the wrong way round", ARCWHERE,
+     'f"HEAD..{ref}"', 'f"{ref}..HEAD"', RC_WARNED, TW),
+    ("RC7 a branch with nothing to leave behind warns too", ARCWHERE,
+     "        if count:\n", "        if True:\n", {RC_OTHER, RC_NOT, RC_REMOTE}, TW),
+    ("RC8 one commit is said as `1 commits`", ARCWHERE,
+     'commits = "1 commit" if count == 1 else f"{count} commits"', 'commits = f"{count} commits"',
+     {RC_REMOTE, RC_DETACHED, RC_REF}, TW),
+    ("RC9 the summary does not open with the arc", RESUME_CLI,
+     "    lines = list(ctx.header)\n", "    lines = []\n", RC_ALL, TW),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,

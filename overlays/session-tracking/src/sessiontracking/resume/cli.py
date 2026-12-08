@@ -6,8 +6,8 @@ reads follows the register's schema. Under schema 2 a role's file hangs off the 
 `scope: arc` role reads the named arc's file (and is skipped when no arc is named), and `log_next`
 reads the newest session ENTRY — the arc's, or the one outside any arc. An arc whose folder is in
 this checkout is read from the working tree (slice A); one that is not, from the ref that names
-itself as its branch (slice B, ``arcref``) — said in the summary's first line, or refused when no
-single ref does.
+itself as its branch (slice B, ``arcref``) — said in the summary, or refused when no single ref does.
+The summary opens with the arc and where this checkout stands to it (slice C, ``arcwhere``).
 """
 
 import argparse
@@ -25,6 +25,7 @@ from sessiontracking.register import (
 )
 
 from .arcref import ArcRefRefusal, arc_on_its_branch
+from .arcwhere import where_lines
 from .config import ResumeConfigError, load_resume_config
 from .region import RegionFetchError, fetch_region
 from .steps import Context, StepError, render
@@ -102,22 +103,26 @@ def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
     arc_file = root / arc_metadata_file(register, arc)
     on_ref = None
     if arc_file.is_file():
-        _require_a_readable_record(arc_file, arc)
+        meta = _record(fileio.read_text, arc_file, str(arc_file), arc)
     else:
         on_ref = arc_on_its_branch(roots.project, arc_file, arc)
-    return Context(roots.project, own, date, files_root=root, arc=arc,
-                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
+        meta = _record(on_ref.read, arc_file, on_ref.name(arc_file), arc)
+    ctx = Context(roots.project, own, date, files_root=root, arc=arc,
+                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
+    ctx.header = where_lines(roots.project, arc, meta)
+    return ctx
 
 
-def _require_a_readable_record(arc_file: Path, arc: str) -> None:
+def _record(read, arc_file: Path, shown: str, arc: str):
+    """The arc's record, read with ``read`` (the working tree's reader, or a ref's)."""
     try:
-        parse_arc(fileio.read_text(arc_file), source=str(arc_file))
+        return parse_arc(read(arc_file), source=shown)
     except (ArcError, UnicodeDecodeError) as exc:
         raise ArcSummaryRefusal(f"arc {arc!r}: its record cannot be read — {exc}") from exc
 
 
 def _render_all(config, ctx: Context) -> str:
-    lines = []
+    lines = list(ctx.header)
     if ctx.arc_on_ref is not None:
         lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
                      f"is — nothing was fetched)")

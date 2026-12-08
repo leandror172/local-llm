@@ -61,6 +61,10 @@ TRACK = ".claude"
 ARC_DIR = f"{TRACK}/arcs/alpha"
 ARC_FILE = f"{ARC_DIR}/arc.yaml"
 READ_FROM = "(arc 'alpha' is not in this checkout: read from {ref}, as that ref is — nothing was fetched)"
+ON_MAIN = ("arc 'alpha' (ZA): open, bound to branch 'alpha' — this checkout is on 'main'. A handoff for the arc is "
+           "refused here: switch to 'alpha', or move the arc here with `st-arc bind alpha`.")
+AHEAD = ("! refs/heads/alpha holds 1 commit this branch lacks: bound here, the arc would leave them behind — merge "
+         "it first. (Refs are read as they are; nothing was fetched.)")
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -148,6 +152,7 @@ def test_an_arc_not_in_the_working_tree_is_read_from_its_bound_branch_and_says_s
 
     assert (rc, err) == (0, "")
     assert out.splitlines() == [
+        ON_MAIN, AHEAD,                                         # slice C: tests/test_resume_arc_where.py
         READ_FROM.format(ref="refs/heads/alpha"),
         "-- shared --", "shared, as main has it",               # shared: this checkout's own, never the ref's
         "-- arc status --", "alpha status, on alpha",
@@ -163,7 +168,7 @@ def test_with_the_local_branch_gone_its_remote_tracking_copy_is_read(repo, capsy
     rc, out, _ = _run(repo, "alpha", capsys=capsys)
 
     assert rc == 0
-    assert out.splitlines()[0] == READ_FROM.format(ref="refs/remotes/origin/alpha")
+    assert out.splitlines()[2] == READ_FROM.format(ref="refs/remotes/origin/alpha")
     assert "alpha status, on alpha" in out and "- alpha goes on" in out
 
 
@@ -178,7 +183,7 @@ def test_the_local_branch_is_read_before_its_remote_tracking_copy(repo, capsys):
     rc, out, _ = _run(repo, "alpha", capsys=capsys)
 
     assert rc == 0
-    assert out.splitlines()[0] == READ_FROM.format(ref="refs/heads/alpha")
+    assert READ_FROM.format(ref="refs/heads/alpha") in out.splitlines()
     assert "alpha status, LOCAL and newer" in out and "ZA#1001: Local" in out
 
 

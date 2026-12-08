@@ -9,7 +9,9 @@ resume.yaml v2 is step 2.3). Under a schema-2 register:
 - `log_next` reads session ENTRIES, not session-log.md: the newest entry of the arc (by NUMBER —
   1000 is after 999 — and only `.md` files), or with no arc named the newest entry outside any arc. It prints one heading line,
   then the entry's `### Next` section and nothing after it;
-- the arc is named positionally (`st-resume alpha`); `--arc alpha` says the same.
+- the arc is named positionally (`st-resume alpha`); `--arc alpha` says the same;
+- the summary opens with a line naming the arc (slice C — where the checkout stands to it is
+  tests/test_resume_arc_where.py; these folders are no repository, so the line says nothing of it).
 
 Slice A reads an arc whose files are in the working tree. An arc that is not there is refused here;
 reading it from its bound branch is slice B.
@@ -133,6 +135,7 @@ def test_an_arc_summary_shows_the_shared_regions_and_the_named_arcs_and_no_other
 
     assert (rc, err) == (0, "")
     assert out.splitlines() == [
+        "arc 'alpha' (ZA): open, bound to branch 'alpha'.",     # no repository here: nothing about the checkout
         "-- shared --", "shared status line",
         "-- arc status --", "alpha status line",
         "-- last session --", "## 2026-12-06 - ZA#1000: Newest", "### Next", "", "- alpha goes on", "- then this",

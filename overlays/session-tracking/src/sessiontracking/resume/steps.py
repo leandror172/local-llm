@@ -278,6 +278,8 @@ class Context:
         self.arc = arc
         self.sessions = sessions
         self.arc_on_ref = arc_on_ref
+        #: Lines printed before the first step (slice C): which arc, and where this checkout stands.
+        self.header: List[str] = []
 
     def run_shell(self, command: str) -> str:
         proc = subprocess.run(
