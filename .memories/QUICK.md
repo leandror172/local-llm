@@ -185,6 +185,19 @@ as fragments). **The plan's predicted `_UNIT_NODES` was written, measured redund
 it blocked nothing the dispatch did not and made the rule untestable. Suite 955→**1009**. PR #94.
 *(T-132 now FIVE sessions behind; `benchmarks/.memories/QUICK.md` is 69 lines against its own 30.)*
 
+Session 148 (2026-12-08): **Session-arcs: T-154 (a)(b)(c) closed and step 2.1 BUILT** on
+`feat/session-arcs`. `st-arc close` / `bind` make the handoff's moved-on check, which now reads ONE
+file per ref (1.4 s → 0.27 s on 34 refs) from a shared `arcs/elsewhere.py`. **AB-D24 (user):** a
+ref left behind by a rebase or squash-merge is not news — the record's TEXT decides what a commit id
+cannot; an undo (bind away and back) still refuses. Measured first on a scratch repo for the user's
+two rebase habits: only land-by-rebase-then-bind fired the false alarm. **`st-resume <arc>`** in
+three slices: from the working tree, from the arc's own branch (`git show`, the self-consistent
+ref), and an opening line saying where the checkout stands. Overlays suite 1590 → **1646**; mutation
+table 472 → **518**, all caught. **Carried:** twice a test added to an existing file reddened older
+mutation rows that had not been re-derived; and three new suites passed on their first run, so each
+was shown red against the previous engine (`git archive HEAD` on `PYTHONPATH`) before it was
+trusted. Next: step 2.2 (generated views, the open-arc list). *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```

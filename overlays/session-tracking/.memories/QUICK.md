@@ -40,16 +40,26 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1590 in the package (16 skipped), plus 9 ref-indexing and 73 installer
-  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 472 rows
+- **Tests:** 1646 in the package (21 skipped), plus 9 ref-indexing and 73 installer
+  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 518 rows
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
 - **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
   `tests/test_register_tasks.py`, `test_handoff_v2_tasks.py`, `test_handoff_v2_amend.py`.
-- **Since AB-D23 a schema-2 arc handoff reads every ref** (`scan_arcs`, never fetched) and refuses
-  an arc that has moved on elsewhere (closed or bound onward by a commit HEAD lacks). A leftover
-  branch after a rebase or squash-merge is a false alarm until it is deleted.
+- **An arc that has moved on elsewhere is refused (AB-D23)** — by a schema-2 arc handoff and, since
+  T-154 (a), by `st-arc close` and `bind`: another ref closed or re-bound it in a commit HEAD lacks.
+  The rule is `arcs/elsewhere.py` (`news_elsewhere`): the arc's ONE file read on every ref in two
+  git processes, never fetched (0.27 s on 34 refs; `scan_arcs` took 1.4 s). **A leftover of a
+  rebase or squash-merge is NOT news (AB-D24):** its record's text is in HEAD's history of the file
+  and it never saw a later state; a ref that undid a move (bind away and back) still is.
+- **`st-resume ARC` exists since step 2.1** (`resume/cli.py`, `steps.py`, `arcref.py`,
+  `arcwhere.py`): resume.yaml's v1 step list under a schema-2 register — a `scope: arc` role reads
+  the named arc's file (skipped when no arc is named), `log_next` reads the newest session ENTRY.
+  An arc not in the working tree is read from the ref that names itself as its branch (local
+  before remote-tracking; none or several is refused). The summary opens with the arc and where
+  the checkout stands, plus a `!` line per ref of the arc's branch holding commits HEAD lacks.
+  `resume/arcref.py` imports `handoff.gitio` — a known layering exception.
 - **`st-arc` is complete since step 1.8** (`src/sessiontracking/arcs/`, AB-D22): `start
   [--worktree]`, `adopt`, `bind`, `close`, `list`, schema 2 only, each writing subcommand ONE
   commit or nothing. Its launcher is on PATH only after `uv tool install --editable` is re-run.
