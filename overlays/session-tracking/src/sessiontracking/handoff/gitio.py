@@ -184,6 +184,23 @@ class SubprocessGit:
         listing = self._run(["--literal-pathspecs", "log", "-1", "--format=%H", ref, "--", spec])
         return listing.stdout.strip() or None
 
+    def file_states(self, ref: str, path) -> List[str]:
+        """Every content the ABSOLUTE ``path`` has held in ``ref``'s history, as blob ids, NEWEST FIRST,
+        each once (at its most recent appearance). A merge is compared with each parent (``-m``), so
+        a state a merge itself wrote is among them; a deletion is no state. Empty when no commit
+        there touched the path."""
+        (spec,) = self._pathspecs([path])
+        listing = self._run(["--literal-pathspecs", "log", "-m", "--no-renames", "--format=", "--raw", "--no-abbrev",
+                             ref, "--", spec])
+        states: List[str] = []
+        for line in listing.stdout.split("\n"):
+            if not line.startswith(":"):
+                continue
+            blob = line.split()[3]
+            if blob.strip("0") and blob not in states:
+                states.append(blob)
+        return states
+
     def contains(self, ancestor: str, descendant: str) -> bool:
         """Whether ``descendant`` holds every commit of ``ancestor`` — ``False`` when either names no
         commit (a branch with no commit yet holds nothing)."""

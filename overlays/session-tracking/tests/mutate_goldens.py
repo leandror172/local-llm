@@ -462,7 +462,12 @@ EL_JUNK = _ids("test_a_record_that_cannot_be_read_on_another_ref_is_not_news", "
 EL_ORDER = "test_news_is_listed_in_ref_order_one_row_per_ref"
 EL_TWO = _ids("test_with_no_differing_record_it_starts_two_git_processes_however_many_refs",
               "one-ref-beside", "twelve-refs-beside")
-EL_TWO_MORE = "test_each_differing_ref_costs_two_more_and_an_equal_one_none"
+EL_TWO_MORE = "test_each_ref_that_is_news_costs_three_more_plus_one_read_of_heads_history"
+# T-154 (b), AB-D24: a leftover is not news; an undo is
+EL_REBASE = "test_the_pre_rebase_copy_of_a_branch_landed_by_rebase_is_not_news"
+EL_SQUASH = "test_the_branch_a_squash_merge_left_behind_is_not_news"
+EL_UNDO = "test_a_ref_that_saw_the_bind_and_bound_the_arc_back_is_news"
+EL_OWN_UNDO = "test_a_ref_holding_the_state_head_itself_left_and_came_back_from_is_not_news"
 EL_SAYS = "test_says_names_each_ref_and_where_its_record_puts_the_arc"
 #: Its fixture is a ref that CLOSED the arc: with no news there is no ref to name (EL2, EL3).
 EL_LEFTOVER = "test_leftover_names_the_first_ref_and_leaves_the_deleting_to_the_user"
@@ -2229,13 +2234,15 @@ MUTATIONS = [
      "    return theirs.branch != ours.branch\n", {MO_FETCHED}, TX),
     ("MO3 the ancestor test is inverted", ELSEWHERE,
      '    return last is None or not git.contains(last, "HEAD")\n', '    return last is None or git.contains(last, "HEAD")\n',
-     MO_REFUSED | {MO_REOPENED} | MO_OLDER | NC_REFUSED | {NB_REFUSED, NB_CONTROL, NB_UNCHANGED}
-     | {X_CLOSE, X_AFTER, X_MERGED}, TX),
+     # Re-derived at AB-D24: an older differing record that the inverted test lets through is then a
+     # LEFTOVER by its text, so the controls stay green; only real news goes unseen.
+     MO_REFUSED | NC_REFUSED | {NB_REFUSED}, TX),
     ("MO4 a record that differs in nothing is news too", ELSEWHERE,
-     "            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
-     "            if _is_news(git, ref, arc_file)]\n", MO_FIELDS, TX),
-    ("MO5 the ref's tip is asked about, not the record's last change", ELSEWHERE,
-     "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", MO_OLDER, TX),
+     "              if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
+     "              if _is_news(git, ref, arc_file)]\n", MO_FIELDS, TX),
+    # MO5 (the ref's tip asked about, not the record's last change) retired from this file at AB-D24:
+    # the busy sibling it reddened is a leftover by its text now. The distinction is EL5's, whose
+    # witness is HEAD's own undo.
     ("MO6 the handoff never asks", SCHEMA2,
      "    _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)\n", "", MO_REFUSED, TX),
     # T-154 (a) — predicted before their first run
@@ -2282,23 +2289,35 @@ MUTATIONS = [
      'if path.is_file() and path.suffix == ".md" and number_of(path.name)]', "if path.is_file() and number_of(path.name)]",
      {RA_SUMMARY, RA_BROKEN}, TR),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
+    # T-154 (b), AB-D24 — predicted before their first run
+    ("EL10 a leftover is never recognised", ELSEWHERE,
+     "    return [(ref, theirs) for ref, theirs in unseen if not _is_a_leftover(git.file_states(ref, arc_file), ours)]\n",
+     "    return unseen\n", {EL_REBASE, EL_SQUASH, EL_TWO_MORE}, TE),
+    ("EL11 a ref that undid a move is a leftover too", ELSEWHERE,
+     "    return not any(state in theirs for state in later)\n", "    return True\n", {EL_UNDO}, TE),
+    ("EL12 every state HEAD has held counts as later", ELSEWHERE,
+     "    later = ours[:ours.index(theirs[0])]\n", "    later = ours\n", {EL_REBASE, EL_SQUASH}, TE),
+    ("EL13 the commit test is dropped: the text alone decides", ELSEWHERE,
+     "              if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n    if not unseen:",
+     "              if _moves_the_arc(theirs, meta)]\n    if not unseen:", {EL_OWN_UNDO, EL_TWO_MORE}, TE),
     ("EL9 the other remedy is worded as an order", ELSEWHERE,
      "That is the user's decision — ask them, and delete nothing without their confirmation.", "Delete it.",
      {EL_LEFTOVER}, TE),
     ("EL1 only the status is compared", ELSEWHERE,
      "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
-     "    return theirs.status != ours.status\n", {EL_BOUND, EL_ORDER, EL_TWO_MORE, EL_SAYS}, TE),
+     "    return theirs.status != ours.status\n", {EL_BOUND, EL_UNDO, EL_ORDER, EL_TWO_MORE, EL_SAYS}, TE),
     ("EL2 only the branch is compared", ELSEWHERE,
      "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
      "    return theirs.branch != ours.branch\n", {EL_CLOSED, EL_ORDER, EL_TWO_MORE, EL_SAYS, EL_LEFTOVER}, TE),
     ("EL3 the ancestor test is inverted", ELSEWHERE,
      '    return last is None or not git.contains(last, "HEAD")\n', '    return last is None or git.contains(last, "HEAD")\n',
-     {EL_CLOSED, EL_BOUND, EL_OLDER, EL_BUSY, EL_ORDER, EL_TWO_MORE, EL_SAYS, EL_LEFTOVER}, TE),
+     # Re-derived at AB-D24: EL_OLDER and EL_BUSY left — let through, they are leftovers by their text.
+     {EL_CLOSED, EL_BOUND, EL_UNDO, EL_OWN_UNDO, EL_ORDER, EL_TWO_MORE, EL_SAYS, EL_LEFTOVER}, TE),
     ("EL4 a record that differs in nothing is news too", ELSEWHERE,
-     "            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
-     "            if _is_news(git, ref, arc_file)]\n", {EL_FIELDS, EL_TWO_MORE} | EL_TWO, TE),
+     "              if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
+     "              if _is_news(git, ref, arc_file)]\n", {EL_FIELDS, EL_TWO_MORE} | EL_TWO, TE),
     ("EL5 the ref's tip is asked about, not the record's last change", ELSEWHERE,
-     "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", {EL_BUSY, EL_TWO_MORE}, TE),
+     "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", {EL_OWN_UNDO, EL_TWO_MORE}, TE),
     ("EL6 a record that is not one is not caught", ELSEWHERE,
      "    except (UnicodeDecodeError, ArcError):\n", "    except UnicodeDecodeError:\n", EL_JUNK, TE),
     ("EL7 one cat-file per ref", ELSEWHERE,

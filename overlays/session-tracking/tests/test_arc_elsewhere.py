@@ -159,6 +159,75 @@ def test_news_is_listed_in_ref_order_one_row_per_ref(repo):
     assert [ref for ref, _ in _news(repo)] == ["refs/heads/beta", "refs/heads/gamma", "refs/heads/zeta"]
 
 
+# ---- a leftover is not news (T-154 (b)) ----------------------------------------------------------
+#
+# A rebase or a squash-merge lands a branch's work under OTHER commits, so the commit that last
+# changed the record on the leftover ref is never in HEAD's history. What survives both is the
+# record's TEXT. A differing record is the arc's past when its text is in HEAD's history of the file
+# AND that ref's own history of the file holds none of the states HEAD reached after it: a leftover
+# never saw what came next; a ref that undid a move did, and went back.
+
+def _land_alpha_on_main_by_rebase(repo: Path) -> None:
+    """main moves on; alpha — pushed before, so `origin/alpha` keeps the pre-rebase commits — is
+    rebased on it and main fast-forwards. Ends on main, the record still saying `branch: alpha`."""
+    _git(repo, "update-ref", "refs/remotes/origin/alpha", "alpha")
+    _git(repo, "switch", "-q", "main")
+    _commit(repo, "main.txt", "main moves\n", "main moves on")
+    _git(repo, "switch", "-q", "alpha")
+    _git(repo, "rebase", "-q", "main")
+    _git(repo, "switch", "-q", "main")
+    _git(repo, "merge", "-q", "--ff-only", "alpha")
+
+
+def test_the_pre_rebase_copy_of_a_branch_landed_by_rebase_is_not_news(repo):
+    _land_alpha_on_main_by_rebase(repo)
+    _commit(repo, ARC_FILE, _record(branch="main"), "bind alpha to main")
+    assert _git(repo, "rev-list", "--count", "HEAD..alpha") == "0"                       # the rebased copy
+    assert _git(repo, "rev-list", "--count", "HEAD..refs/remotes/origin/alpha") == "1"   # the old one
+
+    assert _news(repo) == []
+
+
+def test_the_branch_a_squash_merge_left_behind_is_not_news(repo):
+    """The squash holds only the branch's FINAL record: the states before it never reach main."""
+    _commit(repo, ARC_FILE, _record(phase="second"), "alpha's second state")
+    _git(repo, "switch", "-q", "main")
+    _git(repo, "merge", "-q", "--squash", "alpha")
+    _git(repo, "commit", "-q", "-m", "alpha, squashed")
+    _commit(repo, ARC_FILE, _record(branch="main", phase="second"), "bind alpha to main")
+    assert _git(repo, "rev-list", "--count", "HEAD..alpha") == "2"
+
+    assert _news(repo) == []
+
+
+def test_a_ref_that_saw_the_bind_and_bound_the_arc_back_is_news(repo):
+    """The undo: alpha's record is, byte for byte, the one main's history holds from BEFORE its bind —
+    and alpha's own history holds main's bind. It did not miss the move; it reversed it."""
+    _git(repo, "switch", "-q", "main")
+    _git(repo, "merge", "-q", "--ff-only", "alpha")
+    _commit(repo, ARC_FILE, _record(branch="main"), "bind alpha to main")
+    _git(repo, "switch", "-q", "alpha")
+    _git(repo, "merge", "-q", "--ff-only", "main")
+    _commit(repo, ARC_FILE, OPEN_ON_ALPHA, "bind alpha back to alpha")
+    _git(repo, "switch", "-q", "main")
+    assert _git(repo, "rev-parse", f"alpha:{ARC_FILE}") == _git(repo, "rev-parse", f"HEAD~1:{ARC_FILE}")
+
+    assert [(ref, meta.branch) for ref, meta in _news(repo)] == [("refs/heads/alpha", "alpha")]
+
+
+def test_a_ref_holding_the_state_head_itself_left_and_came_back_from_is_not_news(repo):
+    """HEAD bound the arc to main and back. `mid` holds the state in between, in a commit HEAD has —
+    HEAD's own past, though `mid` has since gone on, and though HEAD's current text is in `mid`'s history."""
+    _commit(repo, ARC_FILE, _record(branch="main"), "bind alpha to main")
+    _git(repo, "switch", "-q", "-c", "mid")
+    _commit(repo, "mid.txt", "work\n", "mid works on")
+    _git(repo, "switch", "-q", "alpha")
+    _commit(repo, ARC_FILE, OPEN_ON_ALPHA, "bind alpha back")
+    assert _git(repo, "rev-list", "--count", "alpha..mid") == "1"
+
+    assert _news(repo) == []
+
+
 # ---- what it costs (T-154 (c)) -------------------------------------------------------------------
 
 @pytest.mark.parametrize("branches", [1, 12], ids=["one-ref-beside", "twelve-refs-beside"])
@@ -172,7 +241,10 @@ def test_with_no_differing_record_it_starts_two_git_processes_however_many_refs(
     assert [call[1] for call in git_calls] == ["for-each-ref", "cat-file"], git_calls
 
 
-def test_each_differing_ref_costs_two_more_and_an_equal_one_none(repo, git_calls):
+def test_each_ref_that_is_news_costs_three_more_plus_one_read_of_heads_history(repo, git_calls):
+    """Per ref whose record differs: its last change (`log -1`), whether HEAD holds it (`merge-base`),
+    and — only when it does not — that ref's history of the file. HEAD's own is read once for them all.
+    A ref whose record is equal costs nothing."""
     _branch_with(repo, "onward", _record(branch="onward"))
     _branch_with(repo, "closer", _record(status="closed"))
     _git(repo, "branch", "same", "alpha")
@@ -180,7 +252,7 @@ def test_each_differing_ref_costs_two_more_and_an_equal_one_none(repo, git_calls
 
     assert len(_news(repo)) == 2
 
-    assert len(git_calls) == 2 + 2 * 2, git_calls
+    assert len(git_calls) == 2 + 2 * 3 + 1, git_calls
 
 
 # ---- the words every caller shares ---------------------------------------------------------------
