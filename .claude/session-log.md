@@ -1,53 +1,47 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 in progress on feat/session-arcs (1.1–1.6 built, unpushed), 1.7 next on the user's go-ahead (AB-D20 decided); oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-12-06 — Session 146: Session-arcs v12 Phase 1 — step 1.6 built: session entries, the layout block, the handoff and harvest on schema 2; AB-D20
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 built and pushed on feat/session-arcs (steps 1.1–1.8, AB-D23); Phase 2 (the read side) waits for the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-07 — Session 147: Session-arcs v12 Phase 1 BUILT — step 1.7 (per-arc tasks, the schema-2 amend), step 1.8 (st-arc, the exit test); AB-D21, AB-D22, AB-D23
 
 ---
-## 2026-12-06 - Session 146: Session-arcs v12 Phase 1 — step 1.6 built: session entries, the layout block, the handoff and harvest on schema 2; AB-D20
+## 2026-12-07 - Session 147: Session-arcs v12 Phase 1 BUILT — step 1.7 (per-arc tasks, the schema-2 amend), step 1.8 (st-arc, the exit test); AB-D21, AB-D22, AB-D23
 
 ### Context
 
-Continued the session-arcs v12 build on `feat/session-arcs` at step 1.6, the largest of Phase 1. The user answered four open choices before any code, redirected a fifth mid-turn (the entry folders), and decided a sixth on a measurement at the end. The advisor reviewed the plan before the transaction slice and the finished step after it.
+Resumed at step 1.7. The user took all six leans for it, asked that Opus subagents do the coding from scoped briefs and return memory suggestions, then had the amend boundary fixed, went ahead with 1.8, and agreed a guard for a stale arc branch.
 
 ### What Was Done
 
-- docs(session-arcs): AB-D20 decided — the entry file's frontmatter, an arc's number, a closed arc, the run id, the layout block; later a sixth choice, harvest's drop rule
-- step 1.6 slices A–C — run identity (a random suffix on run directories; a run is renamed, never moved inside another), `sessiontracking/entry.py`, and payload v2 on a path beside schema 1's
-- step 1.6 — the register's `layout:` block: one spelling for the arc folder, a fence around what the handoff writes whole, and the three retired roles refused under schema 2
-- step 1.6 slice D — `handoff/schema2.py`: `st-handoff --arc`, the branch guards called at stage and promote, the entry numbered at promote, `arc.yaml`'s boundary and phase, one commit with a `Handoff-Run:` trailer, a rollback that knows which files git has seen
-- step 1.6 slice E — `st-harvest --arc` from the arc's recorded boundary, with the ancestry test and the legacy fallback; the step's Done note
-- fix — four guards no test could make fail (from the second advisor review), and the claims the step had made false in code, memory and the design doc
-- step 1.6 — harvest drops only what a handoff writes (AB-D20 (6)), re-measured 159 → 81 on the five repos
-- Not a commit: three proofs that schema 1 did not move — session 145's real handoff replayed on two scratch repositories under both engines (same git tree), 272 retained payloads parsed under both parsers (0 differing), and resume plus `--verify` across the five repos
-- Not a commit: the installed `st-resume --region`, `st-handoff --arc` and `st-harvest --arc` run end to end on a scratch schema-2 repository; the repo-wide suite run at the end, 1915 passing in six suites
+- Step 1.7 in three slices: the register's task key and task files by property; the id check on filed tasks and the checkoff across every task file; the schema-2 amend
+- Harvest no longer takes an amend's commit as its boundary — on every path, schema 1 included
+- Step 1.8 in three slices: the key checks and the register-derived arc folder; `st-arc start`, `adopt`, `bind`, `list`; `close` and Phase 1's exit test
+- AB-D23: a schema-2 handoff reads the other refs and refuses an arc closed or bound onward by a commit HEAD lacks
+- The live key's example ids renamed to a key no arc will take, pinned by a test
+- The uv tool reinstalled — `st-arc` and `st-rotate` are now on PATH; the gitignored context copy re-synced
+- Measured by the main session: overlays suite 1202 to 1672 (16 skipped), mutation table 204 to 466 re-run whole (472 after AB-D23 is the subagent's run), schema 1 unchanged across the five repos — resume, harvest, the checkoff locator on 631 real ids
 
 ### Decisions Made
 
-- AB-D20 (1): an entry's frontmatter is `handle`, `title`, `written` with its UTC offset, `summary` — a date alone leaves same-day entries of different arcs unordered
-- AB-D20 (2): an arc's number is its highest entry file plus one — nothing stored that the folder tells; a per-arc `LATEST` would guard a merge an arc cannot have
-- AB-D20 (3): a handoff to a closed arc is refused
-- AB-D20 (4): the run id is a `Handoff-Run:` trailer on schema-2 commits only; schema 1's title match stays as it is in the five repos, and its defect is filed (T-148)
-- AB-D20 (5): the entry folders are named by a `layout:` block in the schema-2 register — the user's choice over folders fixed in code, which was Claude's first proposal
-- AB-D20 (6): harvest drops a commit that touches only files a handoff writes, not everything under the tracking root — decided on the count of 159 commits, and built the same day
-- The slug rule was Claude's to write (the user declined to code it): accents fold, any other run becomes one dash, cut at 40 with no dash left on the cut
-- Recorded as Claude's choices, open to revisit: an unreadable `arc.yaml` anywhere refuses a no-arc handoff; `phase:` outside an arc is refused; `st-rotate` refuses a schema-2 repository for good
+- AB-D21 (user, six choices): the author writes the task id and the pipeline checks it; the key outside an arc is the register's; a task file is a checkoff role's file; a checkoff reaches every task file; an arc with no task file refuses a filing; amend is a regions-only handoff
+- AB-D22 (user, five choices): every writing `st-arc` subcommand makes one commit; the arc folder is derived from the register; `close` closes and then prints; a worktree defaults to a sibling folder; examples that use a live key are renamed
+- AB-D23 (user): the handoff consults the other refs — the rule's wording is Claude's
+- Left open by the user: whether closing after a merge-back should take one command
+- Claude's build choices are listed in each Done note and in AB-D22 — they were not put to the user as questions
 
 ### Next
 
-- Session-arcs step 1.7 — per-arc tasks, on the user's go-ahead; read the 1.7 row, the 1.6 Done note and AB-D20 first
-- 1.7 inherits two things: `--amend` is refused under schema 2 until it says what an amend adds to, and `tasks-checkoff` is still a role name inside schema 1's collector
-- Nothing is pushed — 44 commits on feat/session-arcs; P3 stays parked on feat/p3-d10-freeze
+- Phase 2, the read side — only on the user's go-ahead; read the 1.7 and 1.8 Done notes first
+- Before it: T-154 (the stale `st-arc close`, the rebase false alarm, the scan's cost) and the one-command close
+- The branch is pushed with this handoff; no PR is open; P3 stays parked on feat/p3-d10-freeze
 
 ### Gotchas
 
-- A new suite that passes on its first run has proved nothing — 46 of 46 did, holding four guards no test could make fail; the mutation rows and the second review found them
-- Adding a test to a file changes what the older mutation rows of that file should predict — three went stale that way; re-derive the file's rows, not only the new ones
-- A test that asserts a refusal by a prefix or one word is satisfied by a different refusal of the same input — three instances this session; assert the refusal's own words
-- The exclusive create could not fire in any test because the number check refuses first — a last line of defence needs a fixture built around the moment it is for
-- A rule measured at one tracking root was wrong at another — "touches only the tracking root" is right at `.tracking/` and drops a fifth of llm's commits at `.claude/`
-- `harvest.main` binds its output streams at import, so `capsys` captures nothing — pass `out=` and `err=`
-- A command given no `--repo-root` must resolve the work tree's top, not the current folder — the shell's cwd drifted into a subfolder several times this session
-- PyYAML reads `handle: P3 #3` as `P3` (a comment) and writes a datetime with a space — the entry module checks the handle's pattern and has its own timestamp representer
-- `expenses` keeps its tracking under `expenses/code` — a glob over repo roots found 201 retained payloads where there are 272
-- The repo's hook blocks `git add .` even inside a scratch repository under the scratchpad — name the paths
+- A design rule about real files must be measured before it is worded — the task extent was worded first and was wrong on 6 real tasks
+- Examples written to test an id scheme used the one live key, so the key no longer passed its own scan
+- With a failing post-checkout hook, `git switch` and `git worktree add` take effect and still exit 1 — register the undo before the step and judge by state
+- A subagent's test count is a claim — re-run the suite and the mutation table yourself; the table now takes about 20 minutes and must run alone in the background
+- A status check that filters out untracked lines cannot see what an agent left behind
+- An agent that stops "waiting on its own background work" may still be running a mutation table — do not start the next slice until it reports
+- A verdict written inside a subagent's report is not captured — repeat the block in the main session's final message
+- `rtk` distorts git counts — use `command git` for any measurement
+- The mutation tool copies `src/` per row but its pytest reads the live `tests/` — no edits there while it runs
