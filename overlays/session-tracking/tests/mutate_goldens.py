@@ -444,6 +444,14 @@ NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_o
 X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
 X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
 TR = "test_resume_arc.py"
+ARCREF, TF = "src/sessiontracking/resume/arcref.py", "test_resume_arc_ref.py"
+RB_READ = "test_an_arc_not_in_the_working_tree_is_read_from_its_bound_branch_and_says_so"
+RB_REMOTE = "test_with_the_local_branch_gone_its_remote_tracking_copy_is_read"
+RB_LOCAL = "test_the_local_branch_is_read_before_its_remote_tracking_copy"
+RB_COPY = "test_a_ref_holding_the_arc_under_another_branchs_name_is_not_read"
+RB_TWO = "test_two_branches_each_naming_itself_are_both_said_and_neither_is_read"
+RB_HERE = "test_an_arc_in_the_working_tree_is_read_from_there_whatever_other_refs_hold"
+RB_BROKEN = "test_a_newest_entry_on_the_ref_that_cannot_be_read_is_said_and_the_summary_goes_on"
 RA_SUMMARY = "test_an_arc_summary_shows_the_shared_regions_and_the_named_arcs_and_no_other_arcs"
 RA_FLAG = "test_the_arc_flag_says_the_same_as_the_positional_name"
 RA_TWO = "test_two_different_arc_names_are_refused"
@@ -2264,20 +2272,22 @@ MUTATIONS = [
      {NB_REFUSED}, TX),
     # step 2.1 slice A — the arc's summary (test_resume_arc.py); predicted before their first run
     ("RA1 the newest entry is the last by NAME", STEPS,
-     "    newest = max(entries)[2]\n", "    newest = max(entries, key=lambda found: found[1])[2]\n", {RA_SUMMARY, RA_BROKEN}, TR),
+     "    newest = sessions / max(entries)[1]\n", "    newest = sessions / max(name for _, name in entries)\n",
+     {RA_SUMMARY, RA_BROKEN}, TR),
     ("RA2 Next runs on to the end of the entry", STEPS,
      '        if line.startswith("### "):\n            break\n        section.append(line)\n', "        section.append(line)\n",
      {RA_SUMMARY}, TR),
     ("RA3 an arc role's step is not skipped when no arc is named", STEPS,
      '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n", RA_NO_ARC, TR),
     ("RA4 an arc's Next is read from the sessions outside any arc", RESUME_CLI,
-     "                   sessions=root / arc_sessions_folder(register, arc))\n",
-     "                   sessions=root / shared_sessions_folder(register))\n",
+     "                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)\n",
+     "                   sessions=root / shared_sessions_folder(register), arc_on_ref=on_ref)\n",
      {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN}, TR),
     ("RA5 an entry that cannot be read takes the summary down", STEPS,
      "    except (EntryError, UnicodeDecodeError) as exc:\n", "    except UnicodeDecodeError as exc:\n", {RA_BROKEN}, TR),
+    # Re-derived at slice B: an arc that is not here is no longer this guard's — it goes to the refs.
     ("RA6 the arc's record is not asked for", RESUME_CLI,
-     "    _require_the_arc_here(root / arc_metadata_file(register, arc), arc)\n", "", {RA_ABSENT, RA_UNREADABLE}, TR),
+     "        _require_a_readable_record(arc_file, arc)\n", "        pass\n", {RA_UNREADABLE}, TR),
     ("RA7 two arc names: the positional one wins silently", RESUME_CLI,
      "and args.arc_name != args.arc:\n", "and False:\n", {RA_TWO}, TR),
     ("RA8 --arc is not looked at for the summary", RESUME_CLI,
@@ -2286,8 +2296,31 @@ MUTATIONS = [
      "    root = register_root(roots, register)\n", "    root = roots.project\n",
      {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN, RA_ABSENT, RA_UNREADABLE} | RA_NO_ARC, TR),
     ("RA10 any numbered file is an entry", STEPS,
-     'if path.is_file() and path.suffix == ".md" and number_of(path.name)]', "if path.is_file() and number_of(path.name)]",
+     'if name.endswith(".md") and number_of(name)]', "if number_of(name)]",
      {RA_SUMMARY, RA_BROKEN}, TR),
+    # step 2.1 slice B — an arc read from its ref (test_resume_arc_ref.py); predicted before their first run
+    ("RB1 any ref that holds the arc is read as its branch", ARCREF,
+     "    own = [(ref, meta) for ref, meta in records if _names_branch(ref, meta.branch)]\n", "    own = list(records)\n",
+     {RB_COPY}, TF),
+    ("RB2 a remote-tracking copy counts beside the local branch", ARCREF,
+     "    chosen = local or own\n", "    chosen = own\n", {RB_LOCAL}, TF),
+    ("RB3 of several refs the first is read", ARCREF,
+     "    if len(chosen) == 1:\n", "    if chosen:\n", {RB_TWO}, TF),
+    ("RB4 a remote-tracking copy is not the branch", ARCREF,
+     '    return ref.startswith("refs/remotes/") and len(parts) == 4 and parts[3] == branch\n', "    return False\n",
+     {RB_REMOTE}, TF),
+    ("RB5 shared regions are read from the ref too", STEPS,
+     '    if ctx.arc_on_ref is not None and role.get("scope") == "arc":\n', "    if ctx.arc_on_ref is not None:\n",
+     {RB_READ}, TF),
+    ("RB6 the refs are asked even when the arc is in the working tree", RESUME_CLI,
+     "    if arc_file.is_file():\n        _require_a_readable_record(arc_file, arc)\n",
+     "    if False:\n        _require_a_readable_record(arc_file, arc)\n", {RB_HERE}, TF),
+    ("RB7 the summary does not say it was read from a ref", RESUME_CLI,
+     "    if ctx.arc_on_ref is not None:\n        lines.append(", "    if False:\n        lines.append(",
+     {RB_READ, RB_REMOTE, RB_LOCAL}, TF),
+    ("RB8 the working tree's entries are listed, not the ref's", STEPS,
+     "    names = on_ref.files_in(sessions) if on_ref is not None else _files_in(sessions)\n",
+     "    names = _files_in(sessions)\n", {RB_READ, RB_REMOTE, RB_LOCAL, RB_BROKEN}, TF),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,

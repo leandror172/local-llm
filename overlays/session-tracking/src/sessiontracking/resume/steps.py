@@ -88,6 +88,12 @@ def _produce_region(step: Step, ctx: "Context") -> str:
 
     role = _require_role(ctx, step.role)
     target = ctx.files_root / role["file"]
+    if ctx.arc_on_ref is not None and role.get("scope") == "arc":
+        text = ctx.arc_on_ref.read(target)
+        if text is None:
+            raise StepError(f"role {step.role!r} points at a file {ctx.arc_on_ref.ref} does not hold: "
+                            f"{ctx.arc_on_ref.name(target).partition(':')[2]}")
+        return _interior_of(role, text)
     if not target.exists():
         raise StepError(f"role {step.role!r} points at missing file: {target}")
     return _region_interior(role, target)
@@ -118,8 +124,12 @@ def _region_interior(role: Dict[str, Any], target: Path) -> str:
     step's fallback, and a repo may simply not have written that block yet. A missing
     *file* is different — that is a wrong path in the register.
     """
+    return _interior_of(role, fileio.read_text(target))
+
+
+def _interior_of(role: Dict[str, Any], text: str) -> str:
     try:
-        return locate(role, fileio.read_text(target)).interior
+        return locate(role, text).interior
     except LocatorError:
         return ""
 
@@ -134,7 +144,7 @@ def _produce_log_next(step: Step, ctx: "Context") -> str:
     and the step's ``role:`` is not looked at (step 2.1).
     """
     if ctx.sessions is not None:
-        return _newest_entry_next(ctx.sessions)
+        return _newest_entry_next(ctx.sessions, ctx.arc_on_ref)
     role = ctx.register.get(step.role or "log-entry")
     if role is None:
         raise StepError("log_next needs a register role naming the session log file")
@@ -180,24 +190,30 @@ def _extract_next_section(text: str) -> str:
     return "\n".join([entry[0]] + _next_block_lines(entry))
 
 
-def _newest_entry_next(sessions: Path) -> str:
+def _newest_entry_next(sessions: Path, on_ref=None) -> str:
     """One heading line naming the newest entry in ``sessions``, then its ``### Next`` section; ""
     when the folder holds no entry. Newest is by NUMBER: ``10-…`` is after ``9-…``. An entry that
     cannot be read is SAID, in the section's place — resume displays, and one broken file must not
-    take the summary down; an older entry is never shown as if it were the newest."""
-    if not sessions.is_dir():
-        return ""
-    entries = [(number_of(path.name), path.name, path) for path in sessions.iterdir()
-               if path.is_file() and path.suffix == ".md" and number_of(path.name)]
+    take the summary down; an older entry is never shown as if it were the newest.
+
+    With ``on_ref`` (``arcref.ArcOnRef``) the folder is the one that ref holds, not the working tree's."""
+    names = on_ref.files_in(sessions) if on_ref is not None else _files_in(sessions)
+    entries = [(number_of(name), name) for name in names if name.endswith(".md") and number_of(name)]
     if not entries:
         return ""
-    newest = max(entries)[2]
+    newest = sessions / max(entries)[1]
+    shown = on_ref.name(newest) if on_ref is not None else str(newest)
     try:
-        entry = parse_entry(fileio.read_text(newest), source=str(newest))
+        text = on_ref.read(newest) if on_ref is not None else fileio.read_text(newest)
+        entry = parse_entry(text, source=shown)
     except (EntryError, UnicodeDecodeError) as exc:
-        return f"(the newest entry, {newest}, cannot be read: {exc.__cause__ or exc})"
+        return f"(the newest entry, {shown}, cannot be read: {exc.__cause__ or exc})"
     heading = f"## {entry.written.date().isoformat()} - {entry.handle}: {entry.title}"
     return "\n".join([heading] + _next_section(entry.body))
+
+
+def _files_in(folder: Path) -> List[str]:
+    return [path.name for path in folder.iterdir() if path.is_file()] if folder.is_dir() else []
 
 
 def _next_section(body: str) -> List[str]:
@@ -248,16 +264,20 @@ class Context:
     ``file:`` hangs off (schema 1: the project root, the default); ``arc`` — the arc the summary is
     for, or ``None``; ``sessions`` — the folder whose newest entry ``log_next`` reads (the arc's, or
     the one for sessions outside any arc). ``register`` is then that arc's own (``instantiate``).
+    ``arc_on_ref`` (slice B; ``arcref.ArcOnRef``): set when the arc's folder is not in the working
+    tree — its ``scope: arc`` regions and its entries are then read from that ref.
     """
 
     def __init__(self, repo_root: Path, register: Dict[str, Any], date: str, *,
-                 files_root: Optional[Path] = None, arc: Optional[str] = None, sessions: Optional[Path] = None):
+                 files_root: Optional[Path] = None, arc: Optional[str] = None, sessions: Optional[Path] = None,
+                 arc_on_ref=None):
         self.repo_root = repo_root
         self.register = register
         self.date = date
         self.files_root = files_root or repo_root
         self.arc = arc
         self.sessions = sessions
+        self.arc_on_ref = arc_on_ref
 
     def run_shell(self, command: str) -> str:
         proc = subprocess.run(

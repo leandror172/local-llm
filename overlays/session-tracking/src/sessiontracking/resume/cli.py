@@ -4,8 +4,10 @@ named; or (`--region`) fetch one region with its base hash.
 **An arc's summary (session-arcs step 2.1).** The step list is resume.yaml's, unchanged; what a step
 reads follows the register's schema. Under schema 2 a role's file hangs off the TRACKING root, a
 `scope: arc` role reads the named arc's file (and is skipped when no arc is named), and `log_next`
-reads the newest session ENTRY — the arc's, or the one outside any arc. Slice A reads an arc whose
-folder is in this checkout; one that is not is refused.
+reads the newest session ENTRY — the arc's, or the one outside any arc. An arc whose folder is in
+this checkout is read from the working tree (slice A); one that is not, from the ref that names
+itself as its branch (slice B, ``arcref``) — said in the summary's first line, or refused when no
+single ref does.
 """
 
 import argparse
@@ -22,6 +24,7 @@ from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
 )
 
+from .arcref import ArcRefRefusal, arc_on_its_branch
 from .config import ResumeConfigError, load_resume_config
 from .region import RegionFetchError, fetch_region
 from .steps import Context, StepError, render
@@ -96,17 +99,17 @@ def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
         return Context(roots.project, register, date, files_root=root,
                        sessions=root / shared_sessions_folder(register))
     own = instantiate(register, arc)  # the arc-name rules, before any path is joined
-    _require_the_arc_here(root / arc_metadata_file(register, arc), arc)
+    arc_file = root / arc_metadata_file(register, arc)
+    on_ref = None
+    if arc_file.is_file():
+        _require_a_readable_record(arc_file, arc)
+    else:
+        on_ref = arc_on_its_branch(roots.project, arc_file, arc)
     return Context(roots.project, own, date, files_root=root, arc=arc,
-                   sessions=root / arc_sessions_folder(register, arc))
+                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
 
 
-def _require_the_arc_here(arc_file: Path, arc: str) -> None:
-    if not arc_file.is_file():
-        raise ArcSummaryRefusal(
-            f"arc {arc!r} is not in this checkout: there is no {arc_file}. The summary takes the arc's "
-            f"FOLDER name; its folder is on the arc's own branch (`st-arc list` shows every arc and "
-            f"where it is).")
+def _require_a_readable_record(arc_file: Path, arc: str) -> None:
     try:
         parse_arc(fileio.read_text(arc_file), source=str(arc_file))
     except (ArcError, UnicodeDecodeError) as exc:
@@ -115,6 +118,9 @@ def _require_the_arc_here(arc_file: Path, arc: str) -> None:
 
 def _render_all(config, ctx: Context) -> str:
     lines = []
+    if ctx.arc_on_ref is not None:
+        lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
+                     f"is — nothing was fetched)")
     for step in config.steps:
         lines.extend(render(step, ctx))
     return "\n".join(lines)
@@ -141,7 +147,8 @@ def main(argv=None) -> int:
     try:
         # write, not print: after its first line a fetch is the region byte for byte.
         sys.stdout.write(_fetch(args) if args.region is not None else _render(args))
-    except (RegistryError, ResumeConfigError, StepError, RootError, RegionFetchError, ArcSummaryRefusal) as e:
+    except (RegistryError, ResumeConfigError, StepError, RootError, RegionFetchError, ArcSummaryRefusal,
+            ArcRefRefusal) as e:
         print(f"st-resume: {e}", file=sys.stderr)
         return 2
     return 0
