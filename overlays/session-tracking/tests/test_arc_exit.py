@@ -115,6 +115,11 @@ BOUND_TO_MAIN = MOVED_ON + "refs/heads/main says it is bound to branch 'main'"
 CLOSED_ON_ORIGIN = MOVED_ON + "refs/remotes/origin/alpha says it is closed, on branch 'alpha'"
 MERGE_MAIN = "Merge `main` into this branch"
 CLOSED_HERE = "arc 'alpha' is closed ("
+CLOSE_WOULD = "Closing here would move tasks from files the arc has left"
+BIND_WOULD = "Bound here too, two branches would each say the arc is theirs"
+LEFTOVER = ("If `main`'s work already landed here another way (a squash-merge, a rebase), it is a leftover and "
+            "merging it is the wrong remedy: deleting that branch clears this refusal. That is the user's "
+            "decision — ask them, and delete nothing without their confirmation.")
 ALPHA_FILE = f"{TRACK}/arcs/{ALPHA}/arc.yaml"
 
 
@@ -498,6 +503,7 @@ def test_the_stale_worktree_of_a_closed_arc_is_refused_naming_the_ref_that_close
 
     assert refused["status"] == "arc_error", refused
     assert CLOSED_ON_MAIN in refused["reason"] and MERGE_MAIN in refused["reason"]
+    assert LEFTOVER in refused["reason"]
     assert "nothing was fetched" in refused["reason"]
     assert after.git("rev-parse", "HEAD", cwd=cwd) == head
 
@@ -640,3 +646,71 @@ def test_a_record_of_the_arc_that_cannot_be_read_on_another_ref_refuses_nothing(
     staged = after.stage_arc(ALPHA, "Unbothered", after.tree(ALPHA))
 
     assert staged["status"] == "stage_ok", staged
+
+
+# ---- T-154 (a): `close` and `bind` make the handoff's check ------------------------------------------
+
+def test_close_on_the_stale_branch_of_an_arc_closed_elsewhere_is_refused_and_commits_nothing(after):
+    """The arc's old worktree still says `open`, `branch: alpha` — its own record passes every other
+    guard of `close`. Committed, it moved tasks main had already moved, and the merge back conflicted."""
+    _close_alpha_on_main(after)
+    cwd = after.tree(ALPHA)
+    head = after.git("rev-parse", "HEAD", cwd=cwd)
+
+    rc, refused = after.arc("close", ALPHA, cwd=cwd)
+
+    assert (rc, refused["status"]) == (1, "arc_error"), refused
+    assert CLOSED_ON_MAIN in refused["reason"] and MERGE_MAIN in refused["reason"]
+    assert CLOSE_WOULD in refused["reason"] and "nothing was fetched" in refused["reason"]
+    assert LEFTOVER in refused["reason"]
+    assert after.git("rev-parse", "HEAD", cwd=cwd) == head
+    assert after.git("status", "--porcelain", "--untracked-files=no", cwd=cwd) == ""
+
+
+def test_close_on_the_stale_branch_of_an_arc_bound_onward_is_refused(after):
+    assert after.arc("bind", ALPHA)[1]["status"] == "committed"
+
+    rc, refused = after.arc("close", ALPHA, cwd=after.tree(ALPHA))
+
+    assert (rc, refused["status"]) == (1, "arc_error"), refused
+    assert BOUND_TO_MAIN in refused["reason"] and CLOSE_WOULD in refused["reason"]
+
+
+def test_bind_on_a_branch_that_lacks_the_bind_made_elsewhere_is_refused_and_commits_nothing(after):
+    """`side` leaves main one commit before main's bind: its record still says `branch: alpha`, alpha
+    holds nothing `side` lacks, and so every other guard of `bind` passes. Bound there too, two
+    branches would each say the arc is theirs."""
+    assert after.arc("bind", ALPHA)[1]["status"] == "committed"
+    after.git("switch", "-q", "-c", "side", "main~1")
+    assert "branch: alpha" in after.read(ALPHA_FILE)
+    assert after.git("rev-list", "--count", f"side..{ALPHA}") == "0"
+    head = after.git("rev-parse", "HEAD")
+
+    rc, refused = after.arc("bind", ALPHA)
+
+    assert (rc, refused["status"]) == (1, "arc_error"), refused
+    assert BOUND_TO_MAIN in refused["reason"] and MERGE_MAIN in refused["reason"]
+    assert BIND_WOULD in refused["reason"] and LEFTOVER in refused["reason"]
+    assert after.git("rev-parse", "HEAD") == head
+
+
+def test_bind_after_merging_the_bind_made_elsewhere_moves_the_arc_on(after):
+    """The control: with main's bind in its history, `side` binds — main's record is its own past."""
+    assert after.arc("bind", ALPHA)[1]["status"] == "committed"
+    after.git("switch", "-q", "-c", "side", "main~1")
+    after.merge("main")
+    assert "branch: main" in after.read(ALPHA_FILE)
+
+    rc, bound = after.arc("bind", ALPHA)
+
+    assert (rc, bound["status"]) == (0, "committed"), bound
+    assert "branch: side" in after.read(ALPHA_FILE)
+
+
+def test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_other_refs_say(after):
+    """`unchanged` writes nothing, so it asks nothing of the other refs: the next handoff does."""
+    _close_alpha_on_main(after)
+
+    rc, same = after.arc("bind", ALPHA, cwd=after.tree(ALPHA))
+
+    assert (rc, same["status"]) == (0, "unchanged"), same

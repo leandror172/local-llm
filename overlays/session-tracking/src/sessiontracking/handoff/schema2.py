@@ -13,7 +13,8 @@ What differs from schema 1:
   arc's ``arc.yaml`` is read: on a detached checkout the file may not be there, and "no such file"
   would hide the cause. **An arc that has moved on elsewhere is refused last (AB-D23)** — this
   checkout's ``arc.yaml`` can say open and bound here long after a ``bind`` or ``close`` on another
-  branch, so the other refs are read (``arcs.keys.scan_arcs``, ``st-arc``'s reader — never fetched).
+  branch, so the other refs are read (``arcs.elsewhere`` — the arc's one file on every ref, never
+  fetched; ``st-arc close`` and ``bind`` ask the same question).
 - **The session entry is a NEW FILE**, where schema 1 prepends to ``session-log.md``. So it passes
   through no locate / apply / verify: this module checks its text for block markers itself, creates
   it exclusively, and removes it on rollback — ``restore_head`` aborts on a path git does not know.
@@ -52,8 +53,10 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
-# `arcs.keys` imports nothing from `handoff`: no cycle (`arcs.lifecycle`, which does, is not imported).
-from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, scan_arcs
+# `arcs.elsewhere` and `arcs.keys` import nothing from `handoff`: no cycle (`arcs.lifecycle`, which
+# does, is not imported).
+from sessiontracking.arcs.elsewhere import leftover, news_elsewhere, says, short
+from sessiontracking.arcs.keys import NOT_FETCHED
 from sessiontracking.entry import (
     Entry, EntryError, dump_entry, entry_stem, handle_for, highest_number, latest_number, render_body,
 )
@@ -159,65 +162,25 @@ def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Option
             f"arc '{arc}' is closed ({arc_file}). Closing moved its open tasks to the shared file; "
             f"if the arc really continues, set `status: open` there and commit it, then hand off again.")
     check_bound_branch(meta, branch, arc=arc)
-    _refuse_an_arc_moved_on_elsewhere(git, base / register.layout.arcs, arc, meta, arc_file)
+    _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)
     return Target(arc, meta, own, base, sessions, arc_file, register)
 
 
-def _refuse_an_arc_moved_on_elsewhere(git, arcs: Path, arc: str, meta: ArcMeta, arc_file: Path) -> None:
-    """AB-D23: refuse when some ref holds a record of THIS arc (same folder name) that differs from
-    this checkout's in ``status`` or ``branch`` AND is news here — the commit that last changed that
-    ``arc.yaml`` on that ref is not in HEAD's history. A differing record whose last change IS in
-    HEAD's history is merely older and refuses nothing: the branch a ``bind`` left, a sibling that
-    synced it, an arc reopened by hand after its close.
-
-    Refs are local branches and remote-tracking refs AS THEY ARE: nothing is fetched, so a close
-    pushed from another clone counts once ``git fetch`` has brought it. A record that cannot be read
-    is not looked at: ``bind`` and ``close`` write every record they move an arc with, so an
-    unreadable one is hand-made junk, and a junk ref must not block the arc (``st-arc list`` shows it).
-    ``last_handoff_head``, ``phase`` and ``title`` are not compared: they move with every handoff."""
-    news = [(ref, theirs) for ref, theirs in _records_on_refs(scan_arcs(git, arcs), arc)
-            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]
+def _refuse_an_arc_moved_on_elsewhere(git, arc: str, meta: ArcMeta, arc_file: Path) -> None:
+    """AB-D23: refuse when some ref holds a record of THIS arc that is news here — it differs from
+    this checkout's in ``status`` or ``branch``, in a commit HEAD's history lacks. The rule, what it
+    reads and what it costs are ``arcs.elsewhere``'s; ``st-arc close`` and ``bind`` ask the same."""
+    news = news_elsewhere(git, arc_file, meta)
     if news:
         raise ArcRefusal(_moved_on(arc, news))
 
 
-def _records_on_refs(scan, arc: str) -> List[Tuple[str, ArcMeta]]:
-    """``(ref, record)`` for every ref that holds a readable record of ``arc`` — the working tree,
-    which is this checkout's own record, left out."""
-    return [(ref, record.meta) for record in scan.arcs if record.name == arc
-            for ref in record.where if ref != WORKING_TREE]
-
-
-def _moves_the_arc(theirs: ArcMeta, ours: ArcMeta) -> bool:
-    """Whether a record says something else about where the arc is: its status or its branch."""
-    return (theirs.status, theirs.branch) != (ours.status, ours.branch)
-
-
-def _is_news(git, ref: str, arc_file: Path) -> bool:
-    """Whether the change that put ``ref``'s record there is missing from HEAD's history."""
-    last = git.last_commit_changing(ref, arc_file)
-    return last is None or not git.contains(last, "HEAD")
-
-
-def _moved_on(arc: str, news: List[Tuple[str, ArcMeta]]) -> str:
-    says = "; ".join(f"{ref} says it is {_where_it_is(theirs)}" for ref, theirs in news)
-    return (f"arc '{arc}' has moved on elsewhere: {says} — a change this branch's history lacks. A "
+def _moved_on(arc: str, news) -> str:
+    return (f"arc '{arc}' has moved on elsewhere: {says(news)} — a change this branch's history lacks. A "
             f"handoff here would mint the arc's next entry on a branch it has left. Merge "
-            f"`{_short(news[0][0])}` into this branch first, then hand off from where the arc is; if "
+            f"`{short(news[0][0])}` into this branch first, then hand off from where the arc is; if "
             f"the arc really continues here, bind it here after that merge (`st-arc bind {arc}`; a "
-            f"closed arc is first reopened, `status: open`). ({NOT_FETCHED}.)")
-
-
-def _where_it_is(meta: ArcMeta) -> str:
-    return f"closed, on branch '{meta.branch}'" if meta.status == "closed" else f"bound to branch '{meta.branch}'"
-
-
-def _short(ref: str) -> str:
-    """A branch's name as ``git merge`` takes it: ``main``, ``origin/main``."""
-    for prefix in ("refs/heads/", "refs/remotes/"):
-        if ref.startswith(prefix):
-            return ref[len(prefix):]
-    return ref
+            f"closed arc is first reopened, `status: open`). {leftover(news)} ({NOT_FETCHED}.)")
 
 
 def _refuse_a_forgotten_arc(base: Path, register: Register, branch: str) -> None:

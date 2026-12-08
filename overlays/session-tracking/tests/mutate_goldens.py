@@ -431,6 +431,31 @@ MO_FIELDS = _ids("test_news_that_changes_neither_status_nor_branch_refuses_nothi
                  "shared-filing-title", "shared-filing-phase", "shared-filing-last-handoff-head")
 #: Every fixture the guard must refuse.
 MO_REFUSED = {MO_CLOSED, MO_BOUND, MO_FETCHED, MO_PROMOTE, MO_AMEND}
+# ---- T-154 (a): `close` and `bind` ask too (test_arc_exit.py); (c): the reader (test_arc_elsewhere.py) ----
+ELSEWHERE, TE = "src/sessiontracking/arcs/elsewhere.py", "test_arc_elsewhere.py"
+NC_CLOSED = ("test_close_on_the_stale_branch_of_an_arc_closed_elsewhere_is_refused_and_commits_nothing"
+             "[shared-filing]")
+NC_BOUND = "test_close_on_the_stale_branch_of_an_arc_bound_onward_is_refused[shared-filing]"
+NC_REFUSED = {NC_CLOSED, NC_BOUND}
+NB_REFUSED = "test_bind_on_a_branch_that_lacks_the_bind_made_elsewhere_is_refused_and_commits_nothing[shared-filing]"
+NB_CONTROL = "test_bind_after_merging_the_bind_made_elsewhere_moves_the_arc_on[shared-filing]"
+NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_other_refs_say[shared-filing]"
+#: Tests that close alpha on main and are in no set above: with MO3 that close is refused.
+X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
+X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
+EL_CLOSED = "test_a_ref_that_closed_the_arc_in_a_commit_head_lacks_is_news"
+EL_BOUND = "test_a_ref_that_bound_the_arc_onward_in_a_commit_head_lacks_is_news"
+EL_OLDER = "test_a_differing_record_whose_last_change_is_in_heads_history_is_not_news"
+EL_BUSY = "test_a_ref_with_commits_head_lacks_but_an_older_record_is_not_news"
+EL_FIELDS = "test_news_that_changes_neither_status_nor_branch_is_not_news"
+EL_JUNK = _ids("test_a_record_that_cannot_be_read_on_another_ref_is_not_news", "not-yaml", "not-a-record")
+EL_ORDER = "test_news_is_listed_in_ref_order_one_row_per_ref"
+EL_TWO = _ids("test_with_no_differing_record_it_starts_two_git_processes_however_many_refs",
+              "one-ref-beside", "twelve-refs-beside")
+EL_TWO_MORE = "test_each_differing_ref_costs_two_more_and_an_equal_one_none"
+EL_SAYS = "test_says_names_each_ref_and_where_its_record_puts_the_arc"
+#: Its fixture is a ref that CLOSED the arc: with no news there is no ref to name (EL2, EL3).
+EL_LEFTOVER = "test_leftover_names_the_first_ref_and_leaves_the_deleting_to_the_user"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -2178,24 +2203,70 @@ MUTATIONS = [
      "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
      {X_CLOSE}, TX),
     # AB-D23 — one row per part of the rule; predicted before their first run. (2) is the
-    # branch-only witness, the fetched close on alpha itself the status-only one.
-    ("MO1 only the status is compared", SCHEMA2,
+    # branch-only witness, the fetched close on alpha itself the status-only one. Since T-154 (a) the
+    # rule is `arcs/elsewhere.py`'s and `close` and `bind` ask it too, so a drift in the rule reddens
+    # their fixtures as well — MO3 most of all: every close on main then meets alpha's older record.
+    ("MO1 only the status is compared", ELSEWHERE,
      "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
-     "    return theirs.status != ours.status\n", {MO_BOUND}, TX),
-    ("MO2 only the branch is compared", SCHEMA2,
+     "    return theirs.status != ours.status\n", {MO_BOUND, NC_BOUND, NB_REFUSED}, TX),
+    ("MO2 only the branch is compared", ELSEWHERE,
      "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
      "    return theirs.branch != ours.branch\n", {MO_FETCHED}, TX),
-    ("MO3 the ancestor test is inverted", SCHEMA2,
+    ("MO3 the ancestor test is inverted", ELSEWHERE,
      '    return last is None or not git.contains(last, "HEAD")\n', '    return last is None or git.contains(last, "HEAD")\n',
-     MO_REFUSED | {MO_REOPENED} | MO_OLDER, TX),
-    ("MO4 a record that differs in nothing is news too", SCHEMA2,
+     MO_REFUSED | {MO_REOPENED} | MO_OLDER | NC_REFUSED | {NB_REFUSED, NB_CONTROL, NB_UNCHANGED}
+     | {X_CLOSE, X_AFTER, X_MERGED}, TX),
+    ("MO4 a record that differs in nothing is news too", ELSEWHERE,
      "            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
      "            if _is_news(git, ref, arc_file)]\n", MO_FIELDS, TX),
-    ("MO5 the ref's tip is asked about, not the record's last change", SCHEMA2,
+    ("MO5 the ref's tip is asked about, not the record's last change", ELSEWHERE,
      "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", MO_OLDER, TX),
-    ("MO6 the guard is never called", SCHEMA2,
-     "    _refuse_an_arc_moved_on_elsewhere(git, base / register.layout.arcs, arc, meta, arc_file)\n", "",
-     MO_REFUSED, TX),
+    ("MO6 the handoff never asks", SCHEMA2,
+     "    _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)\n", "", MO_REFUSED, TX),
+    # T-154 (a) — predicted before their first run
+    ("MO7 close never asks", LIFECYCLE,
+     "    _refuse_closing_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n", "", NC_REFUSED, TX),
+    ("MO8 bind never asks", LIFECYCLE,
+     "    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n", "", {NB_REFUSED}, TX),
+    ("MO9 bind asks before it answers `unchanged`", LIFECYCLE,
+     "    if meta.branch == branch:\n",
+     "    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n    if meta.branch == branch:\n",
+     {NB_UNCHANGED}, TX),
+    ("MO10 the handoff's refusal names no other remedy", SCHEMA2,
+     " {leftover(news)} ({NOT_FETCHED}.)", " ({NOT_FETCHED}.)", {MO_CLOSED}, TX),
+    ("MO11 close's refusal names no other remedy", LIFECYCLE,
+     'or bound to the branch to close it on. {elsewhere.leftover(news)} "', 'or bound to the branch to close it on. "',
+     {NC_CLOSED}, TX),
+    ("MO12 bind's refusal names no other remedy", LIFECYCLE,
+     "`status: open`). {elsewhere.leftover(news)} ({NOT_FETCHED}.)", "`status: open`). ({NOT_FETCHED}.)",
+     {NB_REFUSED}, TX),
+    # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
+    ("EL9 the other remedy is worded as an order", ELSEWHERE,
+     "That is the user's decision — ask them, and delete nothing without their confirmation.", "Delete it.",
+     {EL_LEFTOVER}, TE),
+    ("EL1 only the status is compared", ELSEWHERE,
+     "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
+     "    return theirs.status != ours.status\n", {EL_BOUND, EL_ORDER, EL_TWO_MORE, EL_SAYS}, TE),
+    ("EL2 only the branch is compared", ELSEWHERE,
+     "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
+     "    return theirs.branch != ours.branch\n", {EL_CLOSED, EL_ORDER, EL_TWO_MORE, EL_SAYS, EL_LEFTOVER}, TE),
+    ("EL3 the ancestor test is inverted", ELSEWHERE,
+     '    return last is None or not git.contains(last, "HEAD")\n', '    return last is None or git.contains(last, "HEAD")\n',
+     {EL_CLOSED, EL_BOUND, EL_OLDER, EL_BUSY, EL_ORDER, EL_TWO_MORE, EL_SAYS, EL_LEFTOVER}, TE),
+    ("EL4 a record that differs in nothing is news too", ELSEWHERE,
+     "            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
+     "            if _is_news(git, ref, arc_file)]\n", {EL_FIELDS, EL_TWO_MORE} | EL_TWO, TE),
+    ("EL5 the ref's tip is asked about, not the record's last change", ELSEWHERE,
+     "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", {EL_BUSY, EL_TWO_MORE}, TE),
+    ("EL6 a record that is not one is not caught", ELSEWHERE,
+     "    except (UnicodeDecodeError, ArcError):\n", "    except UnicodeDecodeError:\n", EL_JUNK, TE),
+    ("EL7 one cat-file per ref", ELSEWHERE,
+     '    for ref, answer in zip(refs, git.read_objects([f"{ref}:{spec}" for ref in refs])):\n',
+     '    for ref, answer in zip(refs, [git.read_objects([f"{ref}:{spec}"])[0] for ref in refs]):\n',
+     EL_TWO | {EL_TWO_MORE}, TE),
+    ("EL8 a remote-tracking ref keeps its full name", ELSEWHERE,
+     '    for prefix in ("refs/heads/", "refs/remotes/"):\n', '    for prefix in ("refs/heads/",):\n',
+     {"test_short_is_the_name_git_merge_takes[refs/remotes/origin/feat/x-origin/feat/x]"}, TE),
 ]
 
 

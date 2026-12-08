@@ -23,9 +23,12 @@ harvest boundary.
 - **adopt** — the current branch becomes the arc; nothing moves. No ``last_handoff_head``: the
   first harvest falls back to the legacy boundary (step 5.3). Allowed on the remote's default branch,
   with a warning.
-- **bind** — writes only ``branch:``. Already bound here: ``unchanged``, no commit.
+- **bind** — writes only ``branch:``. Already bound here: ``unchanged``, no commit — and no look at
+  the other refs. Refused when another ref moved the arc in a commit this branch lacks (AB-D23's
+  check, ``arcs.elsewhere``; T-154 (a)).
 - **close** — on the arc's BOUND branch only (refused detached, elsewhere — saying ``bind`` moves it —
-  and when already closed). Moves the arc's open tasks to the shared task-append region keeping their
+  when already closed, and when another ref moved the arc in a commit this branch lacks: AB-D23's
+  check, made before the plan). Moves the arc's open tasks to the shared task-append region keeping their
   ids (``closing``: the move, found-by-property destination, and the conservation proof, all run
   before anything is written), sets ``status: closed`` and nothing else, and commits the files it
   wrote. Its clean-tree precondition covers exactly those: ``arc.yaml``, and when a task moves, both
@@ -48,7 +51,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
-from sessiontracking.arcs import closing
+from sessiontracking.arcs import closing, elsewhere
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
 from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, check_new_arc, scan_arcs
 from sessiontracking.arcs.scaffold import scaffold_arc
@@ -393,6 +396,7 @@ def bind(project: Path, name: str) -> Outcome:
                        reason=f"arc '{name}' is already bound to branch '{branch}' — nothing to do.")
     _refuse_an_open_arc_bound_here(here, branch)
     _refuse_an_unmerged_branch(here.git, name, meta.branch, branch)
+    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)
     message = f"{SUBJECT_PREFIX}bind {name} ({meta.key}) to {branch}"
     return _transaction(lambda undo: Outcome(
         "committed", name, meta.key, branch, _commit_rewrite(here, arc_file, replace(meta, branch=branch),
@@ -453,6 +457,18 @@ def _refuse_an_unmerged_branch(git: ArcGit, name: str, old: str, branch: str) ->
             f"bind. ({NOT_FETCHED}.)")
 
 
+def _refuse_binding_an_arc_moved_on_elsewhere(git: ArcGit, name: str, meta: ArcMeta, arc_file: Path) -> None:
+    """AB-D23's check, for ``bind`` (T-154 (a)): another ref bound or closed the arc in a commit this
+    branch lacks, so this checkout's record — the one ``bind`` would rewrite — is not the arc's latest."""
+    news = elsewhere.news_elsewhere(git, arc_file, meta)
+    if news:
+        raise ArcCommandRefusal(
+            f"arc '{name}' has moved on elsewhere: {elsewhere.says(news)} — a change this branch's "
+            f"history lacks. Bound here too, two branches would each say the arc is theirs. Merge "
+            f"`{elsewhere.short(news[0][0])}` into this branch first, then bind (a closed arc is first "
+            f"reopened, `status: open`). {elsewhere.leftover(news)} ({NOT_FETCHED}.)")
+
+
 def _names_branch(ref: str, branch: str) -> bool:
     """Whether ``ref`` is the local branch ``branch`` or a remote-tracking copy of it."""
     if ref == f"refs/heads/{branch}":
@@ -497,6 +513,7 @@ def close(project: Path, name: str) -> Closed:
     _refuse_closing_twice(meta, name, arc_file)
     _refuse_another_branch(meta, name, branch)
     _require_clean_to_close(here.git, [arc_file])
+    _refuse_closing_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)
     own = instantiate(here.register, name)
     plan = _close_plan(here, own, arc_file)
     regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
@@ -555,6 +572,20 @@ def _refuse_another_branch(meta: ArcMeta, name: str, branch: str) -> None:
             f"bound branch, where its tasks and entries are current. Check out '{meta.branch}' and close "
             f"there; or, if that branch was merged here and the arc lives on here, move it first with "
             f"`st-arc bind {name}`, then close.")
+
+
+def _refuse_closing_an_arc_moved_on_elsewhere(git: ArcGit, name: str, meta: ArcMeta, arc_file: Path) -> None:
+    """AB-D23's check, for ``close`` (T-154 (a)): this checkout's record says open and bound here, and
+    another ref bound or closed the arc in a commit this branch lacks. Asked BEFORE the plan: the plan
+    would be made from task files the arc has left."""
+    news = elsewhere.news_elsewhere(git, arc_file, meta)
+    if news:
+        raise ArcCommandRefusal(
+            f"arc '{name}' has moved on elsewhere: {elsewhere.says(news)} — a change this branch's "
+            f"history lacks. Closing here would move tasks from files the arc has left, and the merge "
+            f"back would conflict. Merge `{elsewhere.short(news[0][0])}` into this branch first: the "
+            f"arc is then closed here too, or bound to the branch to close it on. {elsewhere.leftover(news)} "
+            f"({NOT_FETCHED}.)")
 
 
 def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
