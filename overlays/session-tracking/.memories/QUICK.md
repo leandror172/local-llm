@@ -40,13 +40,16 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1578 in the package (6 skipped), plus 9 ref-indexing and 73 installer
-  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 466 rows
+- **Tests:** 1590 in the package (16 skipped), plus 9 ref-indexing and 73 installer
+  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-07); mutation table 472 rows
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
 - **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
   `tests/test_register_tasks.py`, `test_handoff_v2_tasks.py`, `test_handoff_v2_amend.py`.
+- **Since AB-D23 a schema-2 arc handoff reads every ref** (`scan_arcs`, never fetched) and refuses
+  an arc that has moved on elsewhere (closed or bound onward by a commit HEAD lacks). A leftover
+  branch after a rebase or squash-merge is a false alarm until it is deleted.
 - **`st-arc` is complete since step 1.8** (`src/sessiontracking/arcs/`, AB-D22): `start
   [--worktree]`, `adopt`, `bind`, `close`, `list`, schema 2 only, each writing subcommand ONE
   commit or nothing. Its launcher is on PATH only after `uv tool install --editable` is re-run.
