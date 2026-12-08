@@ -174,6 +174,22 @@ class SubprocessGit:
         hits = (line.split("\0", 2) for line in result.stdout.decode("utf-8", errors="replace").split("\n") if line)
         return [(path, int(number), text) for path, number, text in hits]
 
+    # ---- whether a ref's record is news (AB-D23): read-only, never fetches ------------------------
+
+    def last_commit_changing(self, ref: str, path) -> Optional[str]:
+        """The full id of the commit that last changed the ABSOLUTE ``path`` in ``ref``'s history —
+        git's default history simplification: a merge that took the file from one parent unchanged
+        leads to that parent's change — or ``None`` when no commit there touched it."""
+        (spec,) = self._pathspecs([path])
+        listing = self._run(["--literal-pathspecs", "log", "-1", "--format=%H", ref, "--", spec])
+        return listing.stdout.strip() or None
+
+    def contains(self, ancestor: str, descendant: str) -> bool:
+        """Whether ``descendant`` holds every commit of ``ancestor`` — ``False`` when either names no
+        commit (a branch with no commit yet holds nothing)."""
+        return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
+                              cwd=self.repo_root, capture_output=True).returncode == 0
+
 
 #: The words ``git cat-file --batch`` ends a line with for an object it cannot give.
 _NOT_FOUND = ("missing", "ambiguous")

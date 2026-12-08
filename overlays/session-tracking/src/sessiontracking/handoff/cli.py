@@ -276,7 +276,7 @@ def _stage_v2(args, roots: Roots, register, git) -> int:
         print(json.dumps({"status": "validation_failed", "reason": "; ".join(errors)}))
         return 2
     try:
-        target = schema2.resolve(roots, register, args.arc, git.current_branch())
+        target = schema2.resolve(roots, register, args.arc, git.current_branch(), git=git)
     except (BranchError, schema2.ArcRefusal) as e:
         print(json.dumps({"status": schema2.status_of(e), "reason": str(e)}))
         return 1
@@ -349,7 +349,7 @@ def _promote_v2(args, roots: Roots, register, git) -> int:
         return 0
 
     try:
-        target = schema2.resolve(roots, register, arc, git.current_branch())
+        target = schema2.resolve(roots, register, arc, git.current_branch(), git=git)
     except (BranchError, schema2.ArcRefusal) as e:
         # The run stays -pending: its payload is not wrong and its original file is gone — switch
         # branch (or fix the arc) and promote again.

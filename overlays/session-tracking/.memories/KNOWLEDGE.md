@@ -492,9 +492,16 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 <!-- ref:session-tracking-hazards -->
 ## Operational hazards
 
-- **A closed arc's OLD branch or worktree still says `status: open`**, so a handoff there is
-  accepted (pinned in `tests/test_arc_exit.py`, step 1.8). Merged is not closed, and closed on the
-  default branch does not reach the other branches.
+- **A closed (or re-bound) arc's OLD branch or worktree still says `status: open`, bound there.**
+  Since AB-D23 (2026-12-07) its HANDOFF is refused (`arc_error`, stage and promote, `--amend` too):
+  `schema2.resolve` reads every local branch and remote-tracking ref with `st-arc`'s reader —
+  never fetched, so a close pushed from another clone counts only after `git fetch` — and refuses
+  when a record of the arc there differs in `status` or `branch` and its last change is not in
+  HEAD's history. Still open: **`st-arc close` on that stale branch succeeds** (its own record says
+  it is the bound branch), moving tasks the default branch already moved or checked off — the
+  merge back conflicts in three files (probed, not fixed); a branch cut BEFORE a rebase or squash
+  of the arc's branch keeps a record whose last change HEAD never gets, so after a later `bind`
+  every handoff is refused naming it until it is deleted (probed, not fixed).
 
 - **Reinstall blast radius (shared engine, per-repo writes).** Running the installer with
   `--target <llm-repo> --install-level user` to "just refresh the engine" ALSO reconciles

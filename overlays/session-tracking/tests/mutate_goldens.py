@@ -418,6 +418,19 @@ C_NOREGION = "test_a_shared_task_file_without_the_append_region_is_refused_in_cl
 C_MOVING = {C_MOVES, C_ONE, C_PRINTS, C_BYPROP, C_STAGED, C_REJECT, C_AFTER_ARC, C_AFTER_NOARC, C_LIST, C_KEY,
             C_REOPEN, C_TWICE}
 X_CLOSE = "test_close_after_the_merge_back_takes_a_bind_then_moves_the_open_tasks[shared-filing]"
+# ---- AB-D23: a handoff refuses an arc that has moved on elsewhere (test_arc_exit.py) ----
+MO_CLOSED = "test_the_stale_worktree_of_a_closed_arc_is_refused_naming_the_ref_that_closed_it[shared-filing]"
+MO_BOUND = "test_the_stale_worktree_of_an_arc_bound_onward_is_refused[shared-filing]"
+MO_REOPENED = "test_an_arc_reopened_by_hand_on_a_branch_holding_its_close_takes_a_handoff[shared-filing]"
+MO_OLDER = _ids("test_after_a_bind_the_older_records_on_the_branches_it_left_refuse_nothing",
+                "shared-filing", "own-files-only")
+MO_FETCHED = "test_news_on_a_remote_counts_only_once_it_is_fetched[shared-filing]"
+MO_PROMOTE = "test_a_run_staged_before_the_close_landed_is_refused_at_promote_and_waits[shared-filing]"
+MO_AMEND = "test_an_amend_from_the_stale_worktree_is_refused_too[shared-filing]"
+MO_FIELDS = _ids("test_news_that_changes_neither_status_nor_branch_refuses_nothing",
+                 "shared-filing-title", "shared-filing-phase", "shared-filing-last-handoff-head")
+#: Every fixture the guard must refuse.
+MO_REFUSED = {MO_CLOSED, MO_BOUND, MO_FETCHED, MO_PROMOTE, MO_AMEND}
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -2164,6 +2177,25 @@ MUTATIONS = [
     ("CX1 close runs on any branch (the exit story)", LIFECYCLE,
      "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
      {X_CLOSE}, TX),
+    # AB-D23 — one row per part of the rule; predicted before their first run. (2) is the
+    # branch-only witness, the fetched close on alpha itself the status-only one.
+    ("MO1 only the status is compared", SCHEMA2,
+     "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
+     "    return theirs.status != ours.status\n", {MO_BOUND}, TX),
+    ("MO2 only the branch is compared", SCHEMA2,
+     "    return (theirs.status, theirs.branch) != (ours.status, ours.branch)\n",
+     "    return theirs.branch != ours.branch\n", {MO_FETCHED}, TX),
+    ("MO3 the ancestor test is inverted", SCHEMA2,
+     '    return last is None or not git.contains(last, "HEAD")\n', '    return last is None or git.contains(last, "HEAD")\n',
+     MO_REFUSED | {MO_REOPENED} | MO_OLDER, TX),
+    ("MO4 a record that differs in nothing is news too", SCHEMA2,
+     "            if _moves_the_arc(theirs, meta) and _is_news(git, ref, arc_file)]\n",
+     "            if _is_news(git, ref, arc_file)]\n", MO_FIELDS, TX),
+    ("MO5 the ref's tip is asked about, not the record's last change", SCHEMA2,
+     "    last = git.last_commit_changing(ref, arc_file)\n", "    last = ref\n", MO_OLDER, TX),
+    ("MO6 the guard is never called", SCHEMA2,
+     "    _refuse_an_arc_moved_on_elsewhere(git, base / register.layout.arcs, arc, meta, arc_file)\n", "",
+     MO_REFUSED, TX),
 ]
 
 

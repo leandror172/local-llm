@@ -31,6 +31,14 @@ scratch repository with a local bare remote:
 Then the merged tree is read. The rest of the story (a key refused, a handoff from the wrong branch
 and from a detached HEAD, `close` after the merge-back) runs on a COPY of the merged repository per
 test (`git worktree repair` re-links the copied worktrees), so no test depends on another's writes.
+
+**AB-D23 — an arc that has moved on elsewhere.** After `bind` (or `close`) on main, alpha's OLD
+worktree still holds `status: open, branch: alpha`. Its handoff reads the other refs (`st-arc`'s
+reader: local branches and remote-tracking refs as they are, never fetched) and is refused when one
+of them holds a record of alpha that differs in `status` or `branch` AND is news to this checkout —
+the commit that last changed that `arc.yaml` there is not in HEAD's history. A record that is merely
+older — a sibling that synced main, the branch a bind left — refuses nothing (the control runs in
+both variants); nor does news that changes neither field, nor a record that cannot be read.
 Self-contained on purpose — the mutation tool copies one test file plus conftest.py.
 """
 
@@ -40,11 +48,13 @@ import re
 import shutil
 import subprocess
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 import yaml
 
+from sessiontracking.arc import dump_arc, parse_arc
 from sessiontracking.handoff.verifier import block_markers
 from sessiontracking.register.locator import task_ids_on, task_lines
 
@@ -99,6 +109,13 @@ KEY_IN_TEXT = "already occurs as a `GPT-<number>` prefix on 1 tracked line: READ
 WRONG_BRANCH = "arc 'alpha' is bound to branch 'alpha', and this checkout is on 'main'"
 DETACHED = "this worktree has no branch (a detached HEAD)"
 CLOSE_ELSEWHERE = "arc 'alpha' is bound to branch 'alpha', not 'main' — close runs on the arc's bound branch"
+MOVED_ON = "arc 'alpha' has moved on elsewhere: "
+CLOSED_ON_MAIN = MOVED_ON + "refs/heads/main says it is closed, on branch 'main'"
+BOUND_TO_MAIN = MOVED_ON + "refs/heads/main says it is bound to branch 'main'"
+CLOSED_ON_ORIGIN = MOVED_ON + "refs/remotes/origin/alpha says it is closed, on branch 'alpha'"
+MERGE_MAIN = "Merge `main` into this branch"
+CLOSED_HERE = "arc 'alpha' is closed ("
+ALPHA_FILE = f"{TRACK}/arcs/{ALPHA}/arc.yaml"
 
 
 def _env(engine: Path) -> dict:
@@ -169,6 +186,24 @@ class Story:
         done = json.loads(self.run("st-handoff", "--id", staged["handle"], cwd=cwd).stdout)
         assert done["status"] == "committed", done
         return done
+
+    def stage_arc(self, arc: str, title: str, cwd: Path, *args: str) -> dict:
+        """Stage (only) an arc handoff from ``cwd`` that replaces the arc's status."""
+        sections = f"## role: arc-status base: {self.base_of('arc-status', arc, cwd)}\n{title}\n"
+        return self.stage(_payload(title, sections), "--arc", arc, *args, cwd=cwd)
+
+    def promote(self, handle: str, cwd: Path) -> dict:
+        return json.loads(self.run("st-handoff", "--id", handle, cwd=cwd).stdout)
+
+    def abort(self, handle: str, cwd: Path) -> None:
+        assert json.loads(self.run("st-handoff", "--abort", handle, cwd=cwd).stdout)["status"] == "aborted"
+
+    def rewrite_arc(self, arc: str, cwd: Path, message: str, **changes) -> None:
+        """Commit, in ``cwd``, the arc's ``arc.yaml`` with ``changes`` — a hand edit."""
+        rel = f"{TRACK}/arcs/{arc}/arc.yaml"
+        _write(cwd / rel, dump_arc(replace(parse_arc(self.read(rel, cwd), source=rel), **changes)))
+        self.git("add", rel, cwd=cwd)
+        self.git("commit", "-q", "-m", message, cwd=cwd)
 
     def merge(self, branch: str, cwd: Path = None, label: str = "") -> None:
         """`git merge --no-ff`; a conflict is recorded under ``label`` and resolved as a user would:
@@ -444,13 +479,164 @@ def test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_tas
     assert "- [x] ZA-2 second\n" in after.read(SHARED_TASKS)
 
 
-def test_the_stale_worktree_of_a_closed_arc_still_takes_a_handoff(after):
-    """A HAZARD, pinned so it is seen (not a design): the arc's old branch still holds `status: open`,
-    `branch: alpha` — nothing tells that checkout the arc closed on main. Its handoff is accepted at
-    stage; promoted, it would mint ZA#3 on a branch the arc has left."""
-    after.arc("bind", ALPHA)
-    assert after.arc("close", ALPHA)[1]["status"] == "committed"
+def _close_alpha_on_main(story: Story) -> None:
+    assert story.arc("bind", ALPHA)[1]["status"] == "committed"
+    assert story.arc("close", ALPHA)[1]["status"] == "committed"
+
+
+# ---- AB-D23: a handoff from a branch the arc has left ------------------------------------------------
+
+def test_the_stale_worktree_of_a_closed_arc_is_refused_naming_the_ref_that_closed_it(after):
+    """Pinned as a hazard at 1.8, refused since AB-D23: the arc's old branch still holds `status:
+    open`, `branch: alpha`, but main holds the close and alpha's history lacks it. Promoted, the
+    handoff would have minted ZA#3 on a branch the arc has left."""
+    _close_alpha_on_main(after)
     cwd = after.tree(ALPHA)
-    sections = f"## role: arc-status base: {after.base_of('arc-status', ALPHA, cwd)}\nstale\n"
-    staged = after.stage(_payload("Stale", sections), "--arc", ALPHA, cwd=cwd)
+    head = after.git("rev-parse", "HEAD", cwd=cwd)
+
+    refused = after.stage_arc(ALPHA, "Stale", cwd)
+
+    assert refused["status"] == "arc_error", refused
+    assert CLOSED_ON_MAIN in refused["reason"] and MERGE_MAIN in refused["reason"]
+    assert "nothing was fetched" in refused["reason"]
+    assert after.git("rev-parse", "HEAD", cwd=cwd) == head
+
+
+def test_the_stale_worktree_of_an_arc_bound_onward_is_refused(after):
+    """Bound to main, not closed: the record differs in `branch` only."""
+    assert after.arc("bind", ALPHA)[1]["status"] == "committed"
+
+    refused = after.stage_arc(ALPHA, "Stale", after.tree(ALPHA))
+
+    assert refused["status"] == "arc_error", refused
+    assert BOUND_TO_MAIN in refused["reason"] and MERGE_MAIN in refused["reason"]
+
+
+def test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs(after):
+    """The old branch merges main: its own record now says closed, and that refusal speaks."""
+    _close_alpha_on_main(after)
+    cwd = after.tree(ALPHA)
+    after.merge("main", cwd=cwd)
+    assert "status: closed" in after.read(ALPHA_FILE, cwd)
+
+    refused = after.stage_arc(ALPHA, "Merged", cwd)
+
+    assert refused["status"] == "arc_error", refused
+    assert CLOSED_HERE in refused["reason"] and MOVED_ON not in refused["reason"]
+
+
+def test_an_arc_reopened_by_hand_on_a_branch_holding_its_close_takes_a_handoff(after):
+    """main still says closed, but its close is in this branch's history: the arc's own past."""
+    _close_alpha_on_main(after)
+    after.git("switch", "-q", "-c", "revive")
+    after.rewrite_arc(ALPHA, after.main, "reopen alpha on revive", status="open", branch="revive")
+    assert "status: closed" in after.git("show", f"main:{ALPHA_FILE}")
+
+    staged = after.stage_arc(ALPHA, "Revived", after.main)
+    assert staged["status"] == "stage_ok", staged
+    done = after.promote(staged["handle"], after.main)
+
+    assert (done["status"], done["entry"]) == ("committed", "ZA#3"), done
+
+
+@pytest.fixture
+def copied(story, tmp_path) -> Story:
+    """A copy of the story in BOTH variants."""
+    return story.copy(tmp_path)
+
+
+def test_after_a_bind_the_older_records_on_the_branches_it_left_refuse_nothing(copied):
+    """The false-alarm control, in both variants. After `bind` on main, alpha's own branch and beta —
+    which synced main before the bind — still say `branch: alpha`, but each last wrote that file in a
+    commit main holds. beta has moved on since (a commit main lacks): what is asked about is the
+    record's last change, not the ref's tip."""
+    assert copied.arc("bind", ALPHA)[1]["status"] == "committed"
+    copied.work(BETA, "beta work 4")
+    for ref in (ALPHA, BETA):
+        assert "branch: alpha" in copied.git("show", f"{ref}:{ALPHA_FILE}")
+    assert copied.git("rev-list", "--count", f"main..{BETA}") == "1"
+
+    staged = copied.stage_arc(ALPHA, "On main", copied.main)
+    assert staged["status"] == "stage_ok", staged
+    done = copied.promote(staged["handle"], copied.main)
+
+    assert (done["status"], done["entry"]) == ("committed", "ZA#3"), done
+
+
+def test_news_on_a_remote_counts_only_once_it_is_fetched(after):
+    """Another clone closes alpha on alpha itself and pushes: the record differs in `status` only.
+    Nothing is fetched by the handoff — until `git fetch`, the checkout cannot know."""
+    alpha = after.tree(ALPHA)
+    after.git("push", "-q", "origin", ALPHA, cwd=alpha)
+    elsewhere = after.base / "elsewhere"
+    after.git("clone", "-q", "-b", ALPHA, str(after.base / "remote.git"), str(elsewhere), cwd=after.base)
+    rc, closed = after.arc("close", ALPHA, cwd=elsewhere)
+    assert (rc, closed["status"]) == (0, "committed"), closed
+    after.git("push", "-q", "origin", ALPHA, cwd=elsewhere)
+
+    staged = after.stage_arc(ALPHA, "Before the fetch", alpha)
+    assert staged["status"] == "stage_ok", staged
+    after.abort(staged["handle"], alpha)
+    after.git("fetch", "-q", "origin", cwd=alpha)
+    refused = after.stage_arc(ALPHA, "After the fetch", alpha)
+
+    assert refused["status"] == "arc_error", refused
+    assert CLOSED_ON_ORIGIN in refused["reason"] and "Merge `origin/alpha` into this branch" in refused["reason"]
+
+
+def test_a_run_staged_before_the_close_landed_is_refused_at_promote_and_waits(after):
+    cwd = after.tree(ALPHA)
+    staged = after.stage_arc(ALPHA, "Staged early", cwd)
+    assert staged["status"] == "stage_ok", staged
+    _close_alpha_on_main(after)
+    head = after.git("rev-parse", "HEAD", cwd=cwd)
+
+    refused = after.promote(staged["handle"], cwd)
+
+    assert refused["status"] == "arc_error", refused
+    assert CLOSED_ON_MAIN in refused["reason"]
+    assert refused["run_dir"].endswith("-pending") and Path(refused["run_dir"]).is_dir()
+    assert after.git("rev-parse", "HEAD", cwd=cwd) == head
+
+
+def test_an_amend_from_the_stale_worktree_is_refused_too(after):
+    cwd = after.tree(ALPHA)
+    amend = "---\ncheckoffs: [ZA-2]\n---\n"
+    control = after.stage(amend, "--amend", "--arc", ALPHA, cwd=cwd)
+    assert control["status"] == "stage_ok", control
+    after.abort(control["handle"], cwd)
+    _close_alpha_on_main(after)
+
+    refused = after.stage(amend, "--amend", "--arc", ALPHA, cwd=cwd)
+
+    assert refused["status"] == "arc_error", refused
+    assert CLOSED_ON_MAIN in refused["reason"]
+
+
+@pytest.mark.parametrize("field, value", [("title", "Renamed elsewhere"), ("phase", "later"),
+                                          ("last_handoff_head", "0" * 40)],
+                         ids=["title", "phase", "last-handoff-head"])
+def test_news_that_changes_neither_status_nor_branch_refuses_nothing(after, field, value):
+    after.git("switch", "-q", "-c", "elsewhere", ALPHA)
+    after.rewrite_arc(ALPHA, after.main, f"alpha's {field}, elsewhere", **{field: value})
+    after.git("switch", "-q", "main")
+    assert after.git("rev-list", "--count", f"{ALPHA}..elsewhere") == "1"
+
+    staged = after.stage_arc(ALPHA, "Unmoved", after.tree(ALPHA))
+
+    assert staged["status"] == "stage_ok", staged
+
+
+def test_a_record_of_the_arc_that_cannot_be_read_on_another_ref_refuses_nothing(after):
+    """A bind or close writes every record it moves an arc with, so one that cannot be read is
+    hand-made — and a junk ref must not block the arc's handoffs. `st-arc list` reports it."""
+    after.git("switch", "-q", "-c", "junk", ALPHA)
+    _write(after.main / ALPHA_FILE, "key: [never closed\n")
+    after.git("commit", "-q", "-am", "break alpha's record")
+    after.git("switch", "-q", "main")
+    listed = after.arc("list", "--json")[1]
+    assert [(item["name"], item["seen"]) for item in listed["unreadable"]] == [(ALPHA, ["refs/heads/junk"])]
+
+    staged = after.stage_arc(ALPHA, "Unbothered", after.tree(ALPHA))
+
     assert staged["status"] == "stage_ok", staged

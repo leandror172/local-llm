@@ -63,10 +63,6 @@ class ArcGit(SubprocessGit):
         """How many commits ``ref`` holds that ``from_`` lacks."""
         return int(self._step(["rev-list", "--count", f"{from_}..{ref}", "--"]).strip())
 
-    def contains(self, ancestor: str, descendant: str) -> bool:
-        """Whether ``descendant`` holds every commit of ``ancestor``."""
-        return self._answers(["merge-base", "--is-ancestor", ancestor, descendant]).returncode == 0
-
     def tracked_changes(self) -> List[str]:
         """``git status --porcelain`` without untracked files: every staged or unstaged change to a
         tracked file."""
