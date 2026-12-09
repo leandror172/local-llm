@@ -1,48 +1,45 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 built; Phase 2 steps 2.1 and 2.2 built and pushed on feat/session-arcs; 2.3 (resume.yaml v2) and 2.4 (the watch list) wait for the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-12-08 — Session 148: Session-arcs v12 — T-154 (a)(b)(c) closed, AB-D24; Phase 2 steps 2.1 (st-resume ARC) and 2.2 (the open-arc list, recent sessions) BUILT
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 built; Phase 2 steps 2.1–2.4 built and pushed on feat/session-arcs; the Phase 2 Exit waits for the user's go-ahead and T-159's ruling on the reading-guide rows; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-09 — Session 149: Session-arcs v12 — Phase 2 steps 2.3 (the counting step kinds) and 2.4 (the watch list) BUILT
 
 ---
-## 2026-12-08 - Session 148: Session-arcs v12 — T-154 (a)(b)(c) closed, AB-D24; Phase 2 steps 2.1 (st-resume ARC) and 2.2 (the open-arc list, recent sessions) BUILT
+## 2026-12-09 - Session 149: Session-arcs v12 — Phase 2 steps 2.3 (the counting step kinds) and 2.4 (the watch list) BUILT
 
 ### Context
 
-Resumed on `feat/session-arcs` with Phase 1 built and Phase 2 waiting on the user's go-ahead. The user chose T-154 (a) and (c) first, then step 2.1, deferred the one-command close to step 4.2, and later moved T-154 (b) up after saying they sometimes land a branch by rebase.
+Resumed on session-arcs Phase 2 with steps 2.3 and 2.4 left; the user gave the go-ahead for both, ruled on each before any code, and asked for a push after each step.
 
 ### What Was Done
 
-- T-154 (a), (c): `st-arc close` and `bind` make the handoff's moved-on check; the rule moved to `arcs/elsewhere.py` and reads the arc's one file on every ref in two git processes (1.4 s to 0.27 s on 34 refs)
-- T-154 (b), AB-D24: a ref left behind by a rebase or a squash-merge is not news; an undo (bind away and back) still refuses; the three refusals name the leftover remedy as the user's decision to confirm
-- Step 2.1 slice A: `st-resume ARC` — resume.yaml's v1 step list made arc-aware under register schema 2; four tests that pinned the summary's refusal of schema 2 inverted, not deleted
-- Step 2.1 slice B: an arc not in the working tree is read from the ref that names itself as its branch (`resume/arcref.py`)
-- Step 2.1 slice C: the summary opens with the arc and where the checkout stands, with a warning per ref holding commits HEAD lacks (`resume/arcwhere.py`)
-- Step 2.2 slice A: the `arcs` step kind — open arcs on every ref with git-derived state; the shared scan batched to three git processes (1.5 s to 0.3 s)
-- Step 2.2 slice B: the `recent_sessions` step kind — newest entries across arcs, from this checkout plus each open arc's bound branch; both views share one scan per summary
-- Overlays suite 1590 to 1670 passed; mutation table 472 to 539 rows, run whole seven times, all caught; `st-resume` byte-identical under the previous engine in the five repos after every slice
-- Both `.memories/QUICK.md` files brought up to date; the branch pushed twice
+- test(session-tracking): step 2.3 — the counting steps' contract, and its tests red
+- feat(session-tracking): step 2.3 — the two bash run: steps become step kinds
+- docs(session-arcs): step 2.3 built — four rulings, the counting kinds, the coder's two attempts
+- docs(session-arcs): step 2.3 — a counting step with no fallback prints nothing; say so
+- test(session-tracking): step 2.4 — the watch list, end to end; no source change
+- docs(session-arcs): step 2.4 built — no engine code, two rulings; the Exit's numbers are stale
+- Measured before proposing 2.3, in all five repos: the block / whole-file open-task counts differ everywhere (llm 76 / 91, latent-topic-graph 9 / 31); the bash step's ref-key count included an empty key, two prose examples and two gitignored files
+- The local coder: an oficina edit run failed (verdict 0, the module docstring's opening quotes broken in both iterations); a sync call for the part below the frozen header passed 90/90 (verdict 1); `ref_keys_in` then narrowed at two sites with 8 tests red on the delivered file
+- Parity: `st-resume` old engine against new byte-identical in the five repos; with a scratch config swapping in the two kinds, each summary differs in the ref-key number alone
+- Measured before proposing 2.4: a watch list needs no engine code — scaffolded, written, read from three vantage points, a stale shared base refused, printed by close
+- The failed oficina run's commit pinned as `refs/oficina/sAQ_PkYlP2ShzGJOvYQ3kg`
+- Pushed twice; `feat/session-arcs` at `75d0c72`
 
 ### Decisions Made
 
-- User: T-154 (a) and (c) before step 2.1; the one-command close deferred to step 4.2
-- User: the leftover-branch remedy goes into the refusals, worded as something to confirm with the user, never as automatic
-- User, step 2.1: today's v1 step list made arc-aware (not a fixed arc section, not 2.3 first); the self-consistent ref is the copy to read
-- User, AB-D24: the record's text decides what a commit id cannot, with the condition that keeps an undo refused
-- User, step 2.2: the two views are new step kinds; the arc list reads every ref, recent sessions read this checkout plus each open arc's bound branch
-- User: commit each verified slice of step 2.2 without asking; each push is still asked for
-- Claude's choices are listed in the plan's 2.1 and 2.2 rows and under AB-D24, for the user to revisit
+- 2.3 (user): the task count takes a `role:` and ships naming the append block; the ref-key count is native over git-tracked markdown; no resume.yaml schema bump; the shipped `files/resume.yaml` waits for 5.4
+- 2.4 (user): a scenario test and a Done note, no source change; an arc's handoff writes the arc's own watch list, the shared list changes only for what concerns every arc — a rule for the skill (4.2) and the migration (5.2), not enforced
+- Claude's: a step's sentence is `line:`, filled by literal replacement, never `str.format`; an absent block prints the step's fallback, not 0; the 5.4 recipe gives each counting step a fallback
 
 ### Next
 
-- Step 2.3 (resume.yaml v2, marked for the local coder) and 2.4 (the watch list) — only on the user's go-ahead
-- Read the 2.1 and 2.2 Done notes first, for the choices the user has not ruled on
-- T-154 (d), T-155 and T-156 are open; the LTG index is stale
+- The Phase 2 Exit, only on the user's go-ahead — T-159 first: a proposed home for each of the 25 reading-guide rows, for the user to rule on
+- Then a scratch schema-2 rendition of llm's files to count each arc's rows and measure the summary
+- Read the 2.3 and 2.4 Done notes first, for the choices the user has not ruled on
 
 ### Gotchas
 
-- A test added to an existing test file reddens older mutation rows — re-derive that file's rows before running the table; missed four times this session
-- After a rename in `src/`, grep the mutation table for the old spelling — three anchors went stale
-- A suite that passes on its first run proves nothing: show it red against the previous engine with `git archive HEAD` on `PYTHONPATH`
-- Entry file names are zero-padded to three digits, so a sort-by-number test needs 999 and 1000
-- The tasks file takes appends and checkoffs only: T-154's line still lists (a), (b), (c) as open
-- The task ids in T-154's line are parts of one task — it is not checked off while (d) is open
+- A counting step with no `fallback:` prints nothing — the line vanishes where the bash step printed 0
+- `tests/mutate_goldens.py` constants and row labels share one namespace: a reused `TW` sent seven rows to another test file, and `CC1`–`CC6` were used twice — both found by the table, neither by a green run
+- A whole-file oficina edit can break a module docstring rather than delete it; the compile error then names a later line, so the repair iteration cannot find it
+- A test that no plausible one-line change can redden was deleted rather than kept — it restated that an untouched file is untouched
