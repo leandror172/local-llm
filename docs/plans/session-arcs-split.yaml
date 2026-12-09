@@ -1,0 +1,102 @@
+# llm's split table — where each piece of today's tracking goes under session arcs (ARC-D6).
+#
+# Read by the split dry run (overlays/scripts/split-dryrun.sh), which renders llm's schema-1
+# tracking files into a SCRATCH schema-2 repository and counts what each arc's summary shows.
+# It is the Phase 2 Exit's measurement, and the rehearsal of step 5.2's split
+# (docs/plans/session-arcs-build.md). Nothing in llm moves when it runs.
+#
+# The homes are the user's rulings: 2026-10-28 (the 23 rows of October's guide — the design,
+# docs/plans/session-arcs.md, ARC-D6 item 6) and 2026-12-09 (the two rows added since — the build
+# plan, under the Phase 2 Exit). Do not change a home here without a ruling.
+#
+# A reading-guide row with no entry below is REFUSED, and so is an entry that matches no row:
+# October's 23 rows became 25 with nothing to say so, and this table is what says so now.
+
+version: 1
+
+# ---- the arcs the dry run creates -----------------------------------------------------------
+# entries_from_sessions: the hand-written session digests of the status region that stand in for
+#   this arc's session entries (each digest becomes one entry's `summary:`). A stand-in: no
+#   entry exists before 5.2, and which digests become entries there is not ruled.
+# next_from_log: the "### Next" of today's session log becomes this arc's Next REGION, written by
+#   the arc's newest handoff. Not the entry's own Next: an arc keeps its Next in its context
+#   file, and the handoff refuses a `next` slot in an arc's entry (AB-D19; `handoff/payload.py`).
+arcs:
+  oficina-p3:
+    key: P3
+    entries_from_sessions: [140]
+  session-arcs:
+    key: SA
+    entries_from_sessions: [145, 146, 147, 148, 149]
+    next_from_log: true
+  any-other-arc:          # the Exit's "any other arc": it has no row of its own
+    key: XA
+    entries_from_sessions: []
+
+# ---- the reading guide, row by row ------------------------------------------------------------
+# match: the leading words of the row's title (its first cell, bold marks aside).
+# home:  `shared`, or the name of an arc above.
+# group: a label for the count's breakdown. The developing-oficina rows live IN the P3 arc
+#        (ruling (ii), 2026-10-28) and the developing-session-tracking row in the session-arcs
+#        arc (2026-12-09); the group only says which rows of the arc they are.
+reading_guide:
+  # the session-arcs arc — "Session arcs — build v12", split in three on 2026-12-09
+  - {match: "Session arcs — build v12", home: session-arcs, group: arc}
+  - {match: "Developing session-tracking", home: session-arcs, group: developing-session-tracking}
+  - {match: "Using session-tracking", home: shared}
+
+  # the oficina-P3 arc — October's rows 1, 3, 5, 6, 12, 15
+  - {match: "P3-D1 is FROZEN", home: oficina-p3, group: arc}
+  - {match: "Superseded — the probe as s136 framed it", home: oficina-p3, group: arc}
+  - {match: "Before designing ANY part of the edit schema", home: oficina-p3, group: arc}
+  - {match: "A correct claim can be corrupted", home: oficina-p3, group: arc}
+  - {match: "Prompt assembly — what already exists", home: oficina-p3, group: arc}
+  - {match: "T-122 — the feasibility band", home: oficina-p3, group: arc}
+
+  # developing oficina, in the P3 arc — October's rows 9, 11, 20
+  - {match: "BEFORE authoring or amending any phase plan", home: oficina-p3, group: developing-oficina}
+  - {match: "Before touching `judge.py`", home: oficina-p3, group: developing-oficina}
+  - {match: "oficina — the built system", home: oficina-p3, group: developing-oficina}
+
+  # shared — October's rows 2, 4, 7, 8, 10, 13, 14, 16, 17, 18, 19, 21, 22, 23
+  - {match: "Delegating through oficina — how to write the BRIEF", home: shared}
+  - {match: "CHECK OUR OWN PRIOR ART", home: shared}
+  - {match: "Before implementing a filed task, verify its PREMISE", home: shared}
+  - {match: "A falsified claim can survive", home: shared}
+  - {match: "Before deleting a declared-but-unused field", home: shared}
+  - {match: "A check that can only pass teaches nothing", home: shared}
+  - {match: "Magnitude and reachability are not derivable by reading", home: shared}
+  - {match: "Using a health/coverage tool's silence as evidence", home: shared}
+  - {match: "Delegating through oficina — what actually works", home: shared}
+  - {match: "Using LTG in this repo", home: shared}
+  - {match: "Recording a verdict", home: shared}
+  - {match: "Running tests — any area", home: shared}
+  - {match: "Before asserting a set is complete or singular", home: shared}
+  - {match: "LTG — engine / instance", home: shared}
+
+  # shared — added in session 143, ruled 2026-12-09
+  - {match: "A test that runs a shipped script or an installed command", home: shared}
+
+# ---- the status region, bullet by bullet ------------------------------------------------------
+# label: the leading words of a top-level bullet's bold label.
+# to:    digest            — a hand-written session digest; `recent_sessions` replaces these
+#                            (ARC-D6 item 1). Only those an arc names above are carried.
+#        shared-status     — stays in the shared status region.
+#        shared-watch-list — the watch list. Its arc / shared split is 5.2's, item by item, so
+#                            the dry run keeps it whole and shared: an upper bound for every arc.
+#        dropped           — "Next" lives in the arc's entry only (ARC-D6 item 3).
+status:
+  - {label: "Session", to: digest}
+  - {label: "Open deferred tasks", to: shared-watch-list}
+  - {label: "Next", to: dropped}
+  - {label: "Cross-repo", to: shared-status}
+  - {label: "Environment", to: shared-status}
+
+# ---- what each summary must show ----------------------------------------------------------------
+# The ruling's counts, written before the first run (2026-12-09). `no-arc` is `st-resume` with no
+# arc named. The dry run counts rows in st-resume's OUTPUT and fails when a number differs.
+expected_rows:
+  oficina-p3:    {arc: 6, developing-oficina: 3, shared: 16}
+  session-arcs:  {arc: 1, developing-session-tracking: 1, shared: 16}
+  any-other-arc: {shared: 16}
+  no-arc:        {shared: 16}

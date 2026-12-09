@@ -297,6 +297,11 @@ surface as merge conflicts, not silent overwrites. Two residues:
    memory `docs/vision/coding-delegate/.memories/` that row 20 already points to —
    `ref:patterns-refactoring-duplicate-first`: extract once a second consumer is real. (Rejected:
    (i) shared, which shows three development-only rows to every arc.)
+   **Two rows were added after this was measured (s141, s143) and ruled on 2026-12-09:** one is
+   shared, the other is split in three and brings a fourth home, the session-arcs arc. The guide
+   is 27 rows and no arc sees all of them, so "an oficina-P3 session sees all 23" above describes
+   October's guide. The ruling and its counts are in the build plan, under the Phase 2 Exit; the
+   row-by-row table is `docs/plans/session-arcs-split.yaml`.
 
 ### ARC-D7 — Ref-key namespace for arc files *(decided: (b′))*
 
