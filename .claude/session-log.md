@@ -1,45 +1,50 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phase 1 built; Phase 2 steps 2.1–2.4 built and pushed on feat/session-arcs; the Phase 2 Exit waits for the user's go-ahead and T-159's ruling on the reading-guide rows; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-12-09 — Session 149: Session-arcs v12 — Phase 2 steps 2.3 (the counting step kinds) and 2.4 (the watch list) BUILT
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs): Phases 0–2 built and pushed on feat/session-arcs, the Phase 2 Exit run (27 reading-guide rows over four homes; the split dry run); Phase 3 (the external store) waits for the user's go-ahead; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-09 — Session 150: Session-arcs v12 — the Phase 2 Exit RUN, T-159 ruled (27 guide rows over four homes), the split dry-run tool, and log_next shows an arc's Next
 
 ---
-## 2026-12-09 - Session 149: Session-arcs v12 — Phase 2 steps 2.3 (the counting step kinds) and 2.4 (the watch list) BUILT
+## 2026-12-09 - Session 150: Session-arcs v12 — the Phase 2 Exit RUN, T-159 ruled (27 guide rows over four homes), the split dry-run tool, and log_next shows an arc's Next
 
 ### Context
 
-Resumed on session-arcs Phase 2 with steps 2.3 and 2.4 left; the user gave the go-ahead for both, ruled on each before any code, and asked for a push after each step.
+Resumed on `feat/session-arcs` with the Phase 2 Exit waiting on the user's go-ahead and on T-159's ruling. The user gave the go-ahead, asked for subagents to do the coding (each briefed with the files to read and reporting memory suggestions for the main session to judge), and freed the advisor for the session-arcs work.
 
 ### What Was Done
 
-- test(session-tracking): step 2.3 — the counting steps' contract, and its tests red
-- feat(session-tracking): step 2.3 — the two bash run: steps become step kinds
-- docs(session-arcs): step 2.3 built — four rulings, the counting kinds, the coder's two attempts
-- docs(session-arcs): step 2.3 — a counting step with no fallback prints nothing; say so
-- test(session-tracking): step 2.4 — the watch list, end to end; no source change
-- docs(session-arcs): step 2.4 built — no engine code, two rulings; the Exit's numbers are stale
-- Measured before proposing 2.3, in all five repos: the block / whole-file open-task counts differ everywhere (llm 76 / 91, latent-topic-graph 9 / 31); the bash step's ref-key count included an empty key, two prose examples and two gitignored files
-- The local coder: an oficina edit run failed (verdict 0, the module docstring's opening quotes broken in both iterations); a sync call for the part below the frozen header passed 90/90 (verdict 1); `ref_keys_in` then narrowed at two sites with 8 tests red on the delivered file
-- Parity: `st-resume` old engine against new byte-identical in the five repos; with a scratch config swapping in the two kinds, each summary differs in the ref-key number alone
-- Measured before proposing 2.4: a watch list needs no engine code — scaffolded, written, read from three vantage points, a stale shared base refused, printed by close
-- The failed oficina run's commit pinned as `refs/oficina/sAQ_PkYlP2ShzGJOvYQ3kg`
-- Pushed twice; `feat/session-arcs` at `75d0c72`
+- feat(session-tracking): log_next shows an arc's Next region (`891cb9e`)
+- test(session-tracking): the split dry run — the Phase 2 Exit's measurement (`abde65c`)
+- docs(session-arcs): the Phase 2 Exit run — T-159 ruled, 27 rows over four homes (`b6a7107`)
+- docs(memories): the Phase 2 Exit — the split dry run, an arc's Next, generate_code's Python route (`91a23e8`)
+- docs(memories): session 150 — the Phase 2 Exit run, in the repo's quick memory (`26ef045`)
+- T-159 measured before anything was proposed: today's 25 guide rows paired against the file October measured (`36aa48a`) — 18 byte-identical, 5 edited with no change of audience, 2 new — so two rows needed a ruling, not 25
+- The expected counts (P3 25, session-arcs 18, any other arc 16, no arc 16) were written into the plan before any run, then met in `st-resume`'s output on a scratch schema-2 rendition of llm
+- Both subagent builds were re-derived by the main session: the suite, the real run byte for byte, two negative controls on real content (a moved row exits 1; the unsplit live guide is refused), four mutations of its own; and for the second build the previous-engine comparison (22 of 28 red), the five-repo comparison and the whole mutation table (594/594)
+- This handoff splits the live guide's first row in three and files T-160 to T-162
+- Overlays suite re-measured for the status region: 1950 (package 1868 with 21 skipped, ref-indexing 9, installer 73)
 
 ### Decisions Made
 
-- 2.3 (user): the task count takes a `role:` and ships naming the append block; the ref-key count is native over git-tracked markdown; no resume.yaml schema bump; the shipped `files/resume.yaml` waits for 5.4
-- 2.4 (user): a scenario test and a Done note, no source change; an arc's handoff writes the arc's own watch list, the shared list changes only for what concerns every arc — a rule for the skill (4.2) and the migration (5.2), not enforced
-- Claude's: a step's sentence is `line:`, filled by literal replacement, never `str.format`; an absent block prints the step's fallback, not 0; the 5.4 recipe gives each counting step a fallback
+- User: the s143 row on tests that run a shipped script is SHARED (rejected: a developing-session-tracking row in the session-arcs arc)
+- User: "Session arcs — build v12" is SPLIT IN THREE — an arc row and a developing-session-tracking row in the session-arcs arc, one new shared row (rejected: the whole row in the arc; two rows and the shared rules in the status notes)
+- User: the dry run is a KEPT TOOL with tests (rejected: a one-off scratch run; a scenario test plus a one-off measurement)
+- User: this handoff splits the row in the live guide, so the tool runs on the live repository from now on
+- User: under an arc `log_next` shows the arc's Next (rejected: leaving the bare heading; skipping the step under an arc)
+- User: file T-160, T-161 and T-162; add the session paragraph to the repo's quick memory
+- User: the advisor may be called in the main session without asking while the session-arcs work is in progress; subagents keep their advisor — a rule forbidding it after one unconfirmed safeguard stop was undone
+- Claude's choices, revisit freely: `log_next`'s `role:` names the arc's Next role, and a role that is not arc-scoped is a config error whether or not an arc is named (rejected: a new option beside `role:`; the register designating each arc's Next role); the tool lives beside `mutate_goldens.py`; the split table's arc keys `SA` and `XA` are placeholders; the dry run's stand-ins (digests as entry summaries, the watch list whole and shared, every step titled)
 
 ### Next
 
-- The Phase 2 Exit, only on the user's go-ahead — T-159 first: a proposed home for each of the 25 reading-guide rows, for the user to rule on
-- Then a scratch schema-2 rendition of llm's files to count each arc's rows and measure the summary
-- Read the 2.3 and 2.4 Done notes first, for the choices the user has not ruled on
+- Phase 3 (the external store), only on the user's go-ahead — read the Phase 3 table, then the Phase 2 Exit paragraph and its three dated notes
+- Run `overlays/scripts/split-dryrun.sh --split docs/plans/session-arcs-split.yaml` after any change to the reading guide's rows; a new row needs an entry in the table, and its home the user's ruling
+- The Exit notes' "Claude's choices" still await rulings; T-160, T-161 and T-162 are filed
 
 ### Gotchas
 
-- A counting step with no `fallback:` prints nothing — the line vanishes where the bash step printed 0
-- `tests/mutate_goldens.py` constants and row labels share one namespace: a reused `TW` sent seven rows to another test file, and `CC1`–`CC6` were used twice — both found by the table, neither by a green run
-- A whole-file oficina edit can break a module docstring rather than delete it; the compile error then names a later line, so the repair iteration cannot find it
-- A test that no plausible one-line change can redden was deleted rather than kept — it restated that an untouched file is untouched
+- `generate_code` routes Python to the 8B persona unless `model=` names another — three calls went there by omission and scored 1 / 0 / 0 with four or five functions each
+- A subagent's filled verdict blocks are not captured from its final message; relayed from the main session's final message, all five landed
+- A subagent was stopped by a safeguard right after announcing an advisor call and lost its whole report; its work was intact and every check could be re-run from the tree — the cause is not confirmed
+- An arc's entry holds no Next: a schema-2 resume.yaml whose `log_next` names no arc-scoped role shows none, and now says so
+- The split table names status digests by session number (140, 145 to 149): trimming those from the status region makes the dry run refuse
+- Six of the 28 new `log_next` tests pass on the previous engine too; only the mutation rows show those can fail
