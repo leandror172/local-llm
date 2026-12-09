@@ -12,6 +12,17 @@ One line per OPEN arc, by folder name. A line starting ``!`` says that refs disa
 is — its status or its branch; a record that differs only in what every handoff moves is not a
 disagreement — or that a record cannot be read.
 
+**Recent sessions** (``kind: recent_sessions``; slice B). "The session digest is GENERATED": each
+entry carries its ``summary:``, and the view renders the newest N across arcs, sorted by the entry's
+``written`` timestamp — "never a stored list" (ARC-D5, ARC-D6). A summary corrected in place shows as
+it reads now. Sources (user, 2026-12-08): this checkout — the folder for sessions outside any arc
+and every arc folder it holds — plus each OPEN arc's bound branch, which is where that arc's newest
+entries are. An open arc is read from ONE place: its branch's ref when there is one and this
+checkout is not on it, else this checkout; so an entry on both is listed once. A closed arc that
+this checkout does not hold is not read. From each source only its newest N entries (by NUMBER) are
+read: the newest N overall are among them. Every ref's folder is listed in one ``cat-file --batch``
+and every entry read in another.
+
 Git is read through ``handoff.gitio.SubprocessGit`` — the layering exception ``arcref`` describes.
 """
 
@@ -19,25 +30,37 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
+from sessiontracking import fileio
 from sessiontracking.arcs.elsewhere import says, short
 from sessiontracking.arcs.keys import WORKING_TREE, scan_arcs
 from sessiontracking.arcs.listing import ArcRow, arc_rows
+from sessiontracking.entry import Entry, EntryError, number_of, parse_entry
 from sessiontracking.handoff.gitio import SubprocessGit
+from sessiontracking.register import arc_sessions_folder, shared_sessions_folder
 
 from .arcref import HEADS, names_branch
 
 REMOTE_HEAD = "refs/remotes/origin/HEAD"
+#: ``recent_sessions`` without a ``count:``.
+DEFAULT_RECENT = 5
 
 
-def open_arc_lines(project: Path, arcs_folder: Path) -> List[str]:
+def _scan_and_refs(git: SubprocessGit, arcs_folder: Path, memo: dict):
+    """``(every arc on every ref, the refs)`` — asked of git once per summary: ``memo`` is the
+    summary's own (``steps.Context.memo``), and both views read it. Raises what git raises."""
+    if "arcs" not in memo:
+        memo["arcs"] = (scan_arcs(git, arcs_folder), git.branch_refs())
+    return memo["arcs"]
+
+
+def open_arc_lines(project: Path, arcs_folder: Path, memo: Optional[dict] = None) -> List[str]:
     """The open-arc list for the repository at ``project``, whose arcs live under the ABSOLUTE
     ``arcs_folder``. Empty when there is no open arc — or no repository to ask."""
     git = SubprocessGit(project)
     try:
-        scan = scan_arcs(git, arcs_folder)
-        refs = git.branch_refs()
+        scan, refs = _scan_and_refs(git, arcs_folder, {} if memo is None else memo)
     except (subprocess.CalledProcessError, FileNotFoundError):
         return []
     default = _default_branch(git)
@@ -91,3 +114,88 @@ def _disagreement(row: ArcRow) -> List[str]:
     if not elsewhere:
         return []
     return [f"! {row.shown.name}: refs disagree on where it is — {says(elsewhere)} (`st-arc list` shows every record)"]
+
+
+# ---- recent sessions ---------------------------------------------------------------------------------
+
+def recent_session_lines(project: Path, root: Path, register, count: int, memo: Optional[dict] = None) -> List[str]:
+    """The newest ``count`` session entries, newest first, one line each — then a ``!`` line per entry
+    that could not be read. ``root`` is the tracking root; ``register`` the register AS LOADED."""
+    git = SubprocessGit(project)
+    here = [root / shared_sessions_folder(register)]       # folders read from this checkout
+    on_refs: List[Tuple[str, Path]] = []                   # (ref, folder) read from an arc's branch
+    for name, ref in _arcs_and_their_refs(git, root / register.layout.arcs, {} if memo is None else memo):
+        folder = root / arc_sessions_folder(register, name)
+        if ref is None:
+            here.append(folder)
+        else:
+            on_refs.append((ref, folder))
+    texts = _newest_here(here, count) + _newest_on_refs(git, on_refs, count)
+    entries: List[Entry] = []
+    unreadable: List[str] = []
+    for shown, text in texts:
+        try:
+            entries.append(parse_entry(text, source=shown))
+        except (EntryError, UnicodeDecodeError) as exc:
+            unreadable.append(f"! {shown} cannot be read: {exc.__cause__ or exc}")
+    entries.sort(key=lambda entry: entry.written, reverse=True)
+    return [_session_line(entry) for entry in entries[:count]] + unreadable
+
+
+def _arcs_and_their_refs(git: SubprocessGit, arcs_folder: Path, memo: dict) -> List[Tuple[str, Optional[str]]]:
+    """``(arc, ref)`` for every arc to read: ``ref`` is where an OPEN arc's entries are read from when
+    that is not this checkout — its bound branch's ref — and ``None`` for an arc read from this
+    checkout: one that is closed, has no branch left, or whose branch is the one checked out."""
+    here = sorted(entry.name for entry in arcs_folder.iterdir() if entry.is_dir()) if arcs_folder.is_dir() else []
+    try:
+        scan, refs = _scan_and_refs(git, arcs_folder, memo)
+        current = git.current_branch()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return [(name, None) for name in here]  # no repository: this checkout is all there is
+    local = [ref[len(HEADS):] for ref in refs if ref.startswith(HEADS)]
+    found: List[Tuple[str, Optional[str]]] = []
+    for row in arc_rows(scan, local, git.contains):
+        name, meta = row.shown.name, row.shown.meta
+        ref = _branch_ref(refs, meta.branch) if meta.status == "open" and meta.branch != current else None
+        if ref is not None or name in here:
+            found.append((name, ref))
+    listed = {name for name, _ in found}
+    return found + [(name, None) for name in here if name not in listed]  # a folder with no readable record
+
+
+def _newest(names: List[str], count: int) -> List[str]:
+    """The ``count`` entry files with the highest NUMBERS among ``names``."""
+    entries = sorted(((number_of(name), name) for name in names if name.endswith(".md") and number_of(name)),
+                     reverse=True)
+    return [name for _, name in entries[:count]]
+
+
+def _newest_here(folders: List[Path], count: int) -> List[Tuple[str, str]]:
+    """``(what to call it, text)`` for the newest entries of each folder of this checkout."""
+    texts = []
+    for folder in folders:
+        names = [path.name for path in folder.iterdir() if path.is_file()] if folder.is_dir() else []
+        for name in _newest(names, count):
+            try:
+                texts.append((str(folder / name), fileio.read_text(folder / name)))
+            except UnicodeDecodeError:
+                texts.append((str(folder / name), ""))  # no frontmatter: said as unreadable
+    return texts
+
+
+def _newest_on_refs(git: SubprocessGit, folders: List[Tuple[str, Path]], count: int) -> List[Tuple[str, str]]:
+    """The same for folders on refs: one batch to list them all, one to read every entry."""
+    if not folders:
+        return []
+    wanted = [(ref, folder / name) for (ref, folder), names in zip(folders, git.files_in(folders))
+              for name in _newest(names, count)]
+    specs = [f"{ref}:{git._pathspecs([path])[0]}" for ref, path in wanted]
+    texts = []
+    for spec, answer in zip(specs, git.read_objects(specs)):
+        if answer is not None:
+            texts.append((spec, answer[2].decode(fileio.ENCODING, errors="replace")))
+    return texts
+
+
+def _session_line(entry: Entry) -> str:
+    return f"- {entry.written.date().isoformat()} {entry.handle} — {entry.title}: {' '.join(entry.summary.split())}"

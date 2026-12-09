@@ -446,6 +446,19 @@ NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_o
 X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
 X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
 TR = "test_resume_arc.py"
+TS = "test_resume_recent_sessions.py"
+RS_ALL = "test_every_source_is_read_and_the_entries_are_newest_first_by_their_timestamp"
+RS_COUNT = "test_count_keeps_the_newest_across_every_source"
+RS_DEFAULT = "test_without_a_count_five_are_shown"
+RS_NUMBER = "test_an_arcs_newest_entry_is_its_highest_number_not_its_last_name"
+RS_ONELINE = "test_a_summary_of_several_lines_is_one_line_and_a_correction_made_in_place_is_shown"
+RS_BROKEN = "test_an_entry_that_cannot_be_read_is_said_and_the_others_are_listed"
+RS_WT = "test_an_open_arcs_working_tree_copy_is_read_when_its_branch_is_gone"
+RS_OWN = "test_in_an_arcs_own_summary_the_view_is_printed_too"
+RS_SCHEMA1 = "test_under_a_schema_1_register_the_step_yields_nothing"
+RS_ONCE = "test_with_both_views_in_one_summary_the_refs_are_scanned_once"
+RS_CLOSED = "test_a_closed_arc_this_checkout_does_not_hold_is_not_read"
+RS_UNCOMMITTED = "test_the_arc_whose_branch_is_checked_out_is_read_from_the_working_tree"
 ARCVIEWS, TV = "src/sessiontracking/resume/arcviews.py", "test_resume_arcs_view.py"
 AV_LIST = "test_open_arcs_are_listed_with_their_branchs_state_and_closed_ones_are_not"
 AV_ONE = "test_one_commit_ahead_is_said_as_one"
@@ -1860,7 +1873,7 @@ MUTATIONS = [
      _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE, K_LAYOUT}, KT),
     # Re-anchored at step 2.2: the folders are found by parsing each ref's raw tree, not `ls-tree`.
     ("AK16 a file beside the arc folders is read as one", GITIO,
-     '        if content[at:space] == b"40000":\n', "        if True:\n", {KR_FOLDERS}, KT),
+     " if mode == _TREE_MODE]", "]", {KR_FOLDERS}, KT),
     ("AK17 binary files are grepped", GITIO,
      '"git", "grep", "-z", "-n", "--no-column", "-I", ', '"git", "grep", "-z", "-n", "--no-column", ', {K_SCAN, K_GPT}, KT),
     ("AK18 untracked files are grepped", GITIO,
@@ -2392,13 +2405,42 @@ MUTATIONS = [
     ("AV7 an unreadable record is not said", ARCVIEWS,
      "for item in scan.unreadable)", "for item in ())", {AV_UNREADABLE}, TV),
     ("AV8 a schema-1 register is asked for its arcs", STEPS,
-     '    if getattr(ctx.register, "version", 1) != 2:\n        return ""\n    from .arcviews', "    from .arcviews",
-     {AV_SCHEMA1}, TV),
+     '    if getattr(ctx.register, "version", 1) != 2:\n        return ""\n    from .arcviews import open_arc_lines',
+     "    from .arcviews import open_arc_lines", {AV_SCHEMA1}, TV),
     ("AV9 a branch with no local copy is not said to be one", ARCVIEWS,
      '("" if ref.startswith(HEADS) else " (no local branch)")', '""', {AV_REMOTE}, TV),
     ("AV10 a merged branch is said as 0 ahead", ARCVIEWS,
      'if ahead else f"merged into {short(default)}"', 'if True else f"merged into {short(default)}"',
      {AV_LIST, AV_BOUNDARY}, TV),
+    # step 2.2 slice B — recent sessions (test_resume_recent_sessions.py); predicted before their first run
+    ("SV1 the oldest entries come first", ARCVIEWS,
+     "    entries.sort(key=lambda entry: entry.written, reverse=True)\n", "    entries.sort(key=lambda entry: entry.written)\n",
+     {RS_ALL, RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_ONELINE, RS_BROKEN, RS_WT, RS_OWN, RS_ONCE}, TS),
+    ("SV2 no arc is read from its branch", ARCVIEWS,
+     '        ref = _branch_ref(refs, meta.branch) if meta.status == "open" and meta.branch != current else None\n',
+     "        ref = None\n", {RS_ALL, RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_BROKEN, RS_WT, RS_OWN, RS_ONCE}, TS),
+    ("SV3 a closed arc is read from its branch too", ARCVIEWS,
+     'if meta.status == "open" and meta.branch != current else None', "if meta.branch != current else None",
+     {RS_CLOSED}, TS),
+    ("SV4 a source's newest entries are its last by NAME", ARCVIEWS,
+     "((number_of(name), name) for name in names", "((name, name) for name in names", {RS_NUMBER}, TS),
+    ("SV5 a summary keeps its line breaks", ARCVIEWS,
+     "{' '.join(entry.summary.split())}", "{entry.summary.strip()}", {RS_ONELINE}, TS),
+    ("SV6 an entry that cannot be read is dropped without a word", ARCVIEWS,
+     "for entry in entries[:count]] + unreadable\n", "for entry in entries[:count]]\n", {RS_BROKEN}, TS),
+    ("SV7 count is applied to each source only", ARCVIEWS,
+     "for entry in entries[:count]] + unreadable\n", "for entry in entries] + unreadable\n",
+     {RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_OWN, RS_ONCE}, TS),
+    ("SV8 each view scans the refs for itself", ARCVIEWS,
+     '    if "arcs" not in memo:\n', "    if True:\n", {RS_ONCE}, TS),
+    ("SV9 a schema-1 register is asked for its entries", STEPS,
+     '    if getattr(ctx.register, "version", 1) != 2:\n        return ""\n    from .arcviews import DEFAULT_RECENT',
+     "    from .arcviews import DEFAULT_RECENT", {RS_SCHEMA1}, TS),
+    ("SV10 the default count is not five", ARCVIEWS,
+     "DEFAULT_RECENT = 5\n", "DEFAULT_RECENT = 3\n", {RS_DEFAULT}, TS),
+    ("SV11 the checked-out arc is read from its ref", ARCVIEWS,
+     'if meta.status == "open" and meta.branch != current else None', 'if meta.status == "open" else None',
+     {RS_UNCOMMITTED}, TS),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,

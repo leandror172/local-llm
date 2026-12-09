@@ -155,6 +155,13 @@ class SubprocessGit:
             found.extend((ref, f"{spec}/{name}") for name in names[oid])
         return found
 
+    def files_in(self, folders: Sequence[Tuple[str, object]]) -> List[List[str]]:
+        """For each ``(ref, ABSOLUTE folder)``, the names of the files directly inside that folder on
+        that ref — none when the ref has no such folder. ONE ``git cat-file --batch`` for them all."""
+        specs = [f"{ref}:{self._pathspecs([folder])[0]}" for ref, folder in folders]
+        return [[] if answer is None or answer[1] != "tree" else tree_files(answer[2], len(answer[0]) // 2)
+                for answer in self.read_objects(specs)]
+
     def read_objects(self, specs: Sequence[str]) -> List[Optional[Tuple[str, str, bytes]]]:
         """Each ``<rev>:<path>`` of ``specs`` through ONE ``git cat-file --batch``: its (object id,
         type, content bytes), or ``None`` when there is no such object."""
@@ -217,19 +224,32 @@ class SubprocessGit:
                               cwd=self.repo_root, capture_output=True).returncode == 0
 
 
-def tree_folders(content: bytes, id_bytes: int) -> List[str]:
-    """The names of the FOLDERS in a raw git tree object. Its entries are ``<mode> <name>\\0<id>``
-    back to back, the id in ``id_bytes`` raw bytes (20 for SHA-1, 32 for SHA-256); a folder's mode is
-    ``40000``. A name that is not UTF-8 is decoded with replacement characters."""
-    folders: List[str] = []
+#: A folder's mode in a raw tree object; a submodule's. Every other entry is a file (or a link).
+_TREE_MODE, _SUBMODULE_MODE = b"40000", b"160000"
+
+
+def tree_entries(content: bytes, id_bytes: int) -> List[Tuple[bytes, str]]:
+    """``(mode, name)`` for every entry of a raw git tree object. Its entries are
+    ``<mode> <name>\\0<id>`` back to back, the id in ``id_bytes`` raw bytes (20 for SHA-1, 32 for
+    SHA-256). A name that is not UTF-8 is decoded with replacement characters."""
+    entries: List[Tuple[bytes, str]] = []
     at = 0
     while at < len(content):
         space = content.index(b" ", at)
         end = content.index(b"\0", space)
-        if content[at:space] == b"40000":
-            folders.append(content[space + 1:end].decode("utf-8", errors="replace"))
+        entries.append((content[at:space], content[space + 1:end].decode("utf-8", errors="replace")))
         at = end + 1 + id_bytes
-    return folders
+    return entries
+
+
+def tree_folders(content: bytes, id_bytes: int) -> List[str]:
+    """The names of the FOLDERS in a raw git tree object."""
+    return [name for mode, name in tree_entries(content, id_bytes) if mode == _TREE_MODE]
+
+
+def tree_files(content: bytes, id_bytes: int) -> List[str]:
+    """The names of the FILES in a raw git tree object: every entry but a folder or a submodule."""
+    return [name for mode, name in tree_entries(content, id_bytes) if mode not in (_TREE_MODE, _SUBMODULE_MODE)]
 
 
 #: The words ``git cat-file --batch`` ends a line with for an object it cannot give.

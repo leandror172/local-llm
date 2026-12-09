@@ -110,6 +110,7 @@ def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
     ctx = Context(roots.project, own, date, files_root=root, arc=arc,
                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
     ctx.header = where_lines(roots.project, arc, meta)
+    ctx.loaded_register = register
     return ctx
 
 

@@ -248,7 +248,17 @@ def _produce_arcs(step: Step, ctx: "Context") -> str:
     if getattr(ctx.register, "version", 1) != 2:
         return ""
     from .arcviews import open_arc_lines  # here, not at load: a schema-1 summary reads no arc module
-    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs))
+    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo))
+
+
+def _produce_recent_sessions(step: Step, ctx: "Context") -> str:
+    """The newest ``count`` session entries across arcs (step 2.2), newest first. Nothing under
+    register schema 1, whose sessions are one log."""
+    if getattr(ctx.register, "version", 1) != 2:
+        return ""
+    from .arcviews import DEFAULT_RECENT, recent_session_lines
+    return "\n".join(recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register,
+                                           step.count or DEFAULT_RECENT, ctx.memo))
 
 
 def _produce_run(step: Step, ctx: "Context") -> str:
@@ -264,6 +274,7 @@ PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
     "git_status": _produce_git_status,
     "run": _produce_run,
     "arcs": _produce_arcs,
+    "recent_sessions": _produce_recent_sessions,
 }
 
 
@@ -288,6 +299,11 @@ class Context:
         self.arc = arc
         self.sessions = sessions
         self.arc_on_ref = arc_on_ref
+        #: The register AS LOADED (step 2.2): what every arc's folders are found from. ``register``
+        #: is one arc's own when an arc is named.
+        self.loaded_register = register
+        #: What one summary asks of git once and several steps read (step 2.2: the arcs on every ref).
+        self.memo: Dict[str, Any] = {}
         #: Lines printed before the first step (slice C): which arc, and where this checkout stands.
         self.header: List[str] = []
 
