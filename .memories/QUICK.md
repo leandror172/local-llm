@@ -220,6 +220,23 @@ being a selection (59 of 76 open tasks, rewritten at 10 of 13 handoffs). **The P
 numbers are stale** (25 guide rows, not 23; a 95 KB summary, not 69 KB) and it needs a scratch
 schema-2 rendition of llm. Next: the Exit, on the user's go-ahead. *(T-132 compaction still owed.)*
 
+Session 150 (2026-12-09): **Session-arcs — the Phase 2 Exit RUN; Phase 2 is built.** T-159 ruled by
+the user, row by row: the reading guide is **27 rows over four homes** (the P3 arc, the session-arcs
+arc, the developing-rows inside each, shared) — October's 23 all carried, the s143 row shared,
+"Session arcs — build v12" split in three. The counts went into the plan before any run, then were
+met in `st-resume`'s OUTPUT on a scratch schema-2 rendition of llm: **P3 25, session-arcs 18, any
+other arc 16, no arc 16**, the same from each arc's branch and from `main`; 53–60 KB against 96,808
+bytes, on stand-ins the plan lists. Delivered as a kept tool, `overlays/scripts/split-dryrun.sh
+--split docs/plans/session-arcs-split.yaml`, which **refuses a guide row with no ruled home** — run
+it after any change to the guide's rows. The run's first finding was built the same day: **under an
+arc `log_next` shows the arc's Next region**, named by the step's `role:` (an arc's entry holds no
+Next). Package suite 1810 → **1868**; mutation table 580 → **594**, all caught. **Carried:** a
+subagent's count is a claim — both builds were re-derived by the main session, the second from the
+working tree alone because a safeguard stopped that subagent before it reported; and a brief that
+sends a subagent to `generate_code` names `model=` and sizes the call (Python routes to the 8B by
+default: verdicts 1 / 0 / 0, then 0 and 2 on the 14B with one function asked).
+Next: Phase 3 (the external store), on the user's go-ahead. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
