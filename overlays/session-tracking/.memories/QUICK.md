@@ -72,6 +72,13 @@
   `{key}` and checked at load. They replace the two bash `run:` steps, but NOT in the shipped
   `files/resume.yaml` before 5.4 (user ruling). An absent block prints the step's `fallback:`,
   not 0 — and NOTHING when the step has no fallback, so give each one.
+- **The watch list is configuration, not code** (step 2.4): two register roles (one shared, one
+  arc-scoped, `replace`) and two `region` steps; pinned end to end by `tests/test_watch_list.py`.
+  **Rule (user, 2026-12-09), for the skill and the migration, not enforced:** an arc's handoff
+  writes the arc's own list; the shared list changes only for what concerns every arc.
+- **`tests/mutate_goldens.py` constants and row labels share ONE namespace** — a reused name
+  silently points rows at another test file (`TW`, step 2.4), a reused label hides a row in the
+  output (`CC1`–`CC6`, step 2.3). Grep the file for the name before adding one.
 - **A whole-file oficina edit can BREAK a module docstring, not only delete it** (step 2.3): the
   opening quotes became a comment mark in both iterations, so nothing compiled and the loop never
   saw a test. What worked: ask for the part of the file BELOW the frozen header and assemble it.

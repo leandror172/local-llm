@@ -211,8 +211,14 @@ keys from prose, two keys in gitignored files; the new number is 217, and the pa
 run failed (verdict 0) by BREAKING the module docstring's opening quotes in both iterations, so the
 loop never reached a test; asking for the part of the file below the frozen header passed 90/90
 (verdict 1). Session-tracking package suite 1670 → **1802**; 34 new mutation rows, all caught as predicted. llm's
-summary went from 7–12 s to under 2 s with the two kinds in a scratch config. Next: 2.4 (the watch
-list), then the Phase 2 Exit. *(T-132 compaction still owed.)*
+summary went from 7–12 s to under 2 s with the two kinds in a scratch config. **Step 2.4 BUILT
+(2026-12-09) with NO engine code** — measured first: a watch list is two register roles and two
+`region` steps, everything else was built by 1.2–2.1; delivered as a scenario test
+(`tests/test_watch_list.py`, rows WL1–WL7). User ruling: an arc's handoff writes the arc's own
+list, the shared one changes only for what concerns every arc — llm's single list had stopped
+being a selection (59 of 76 open tasks, rewritten at 10 of 13 handoffs). **The Phase 2 Exit's
+numbers are stale** (25 guide rows, not 23; a 95 KB summary, not 69 KB) and it needs a scratch
+schema-2 rendition of llm. Next: the Exit, on the user's go-ahead. *(T-132 compaction still owed.)*
 
 ## Repo Structure
 
