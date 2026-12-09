@@ -40,8 +40,9 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1670 in the package (21 skipped), plus 9 ref-indexing and 73 installer
-  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 539 rows
+- **Tests:** 1868 in the package (21 skipped; measured 2026-12-09), plus 9 ref-indexing and 73
+  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 594 rows,
+  594/594 on 2026-12-09
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
@@ -60,6 +61,22 @@
   before remote-tracking; none or several is refused). The summary opens with the arc and where
   the checkout stands, plus a `!` line per ref of the arc's branch holding commits HEAD lacks.
   `resume/arcref.py` imports `handoff.gitio` — a known layering exception.
+  **Under an ARC `log_next` shows the arc's Next REGION** (2026-12-09, user ruling): an arc's
+  handoff refuses a `next` slot (`handoff/payload.py`, `_entry_errors` — the arc keeps its Next in
+  its context file), so the step's `role:` names the `scope: arc` role that holds it, and the step
+  prints the newest entry's heading, `### Next`, then that region. A `role:` the register lacks,
+  or one that is not arc-scoped, is a config error whether or not an arc is named — a schema-1
+  `role: log-entry` carried over fails loudly. With no `role:`, an arc's section says its Next is
+  not shown and what to add. Schema 1 is untouched (`tests/test_resume_arc_next.py`).
+- **The split dry run** (`overlays/scripts/split-dryrun.sh --split docs/plans/session-arcs-split.yaml`;
+  `tests/split_dryrun.py`, 30 tests in `tests/test_split_dryrun.py`) is the Phase 2 Exit's
+  measurement and step 5.2's rehearsal: a schema-1 repository rendered into a scratch schema-2
+  one through the real launchers, the guide rows counted in `st-resume`'s OUTPUT. It fails closed —
+  exit 2 on a guide row with no entry in the table, or an entry with no row. **Run it after any
+  change to the guide's rows.** It refuses the live repository until "Session arcs — build v12" is
+  split in three in the live guide — the handoff of 2026-12-09 does that (user ruling). Measured
+  that day on a split copy:
+  P3 25 rows, session-arcs 18, any other arc 16, no arc 16; 53–60 KB against 96,808 bytes.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout

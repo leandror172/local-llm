@@ -539,6 +539,19 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **Only the marked regions are repo-owned.** Divergence in a `customizable:` file
   *outside* a keep-region will be overwritten, by design. Decide per case whether it
   should have been a keep-region (widen the manifest) or is stale (let it go).
+- **Scripted handoffs less than a second apart tie.** An entry's `written` is cut to the SECOND
+  (`handoff/schema2.py`, `_to_the_second`; the clock is a function parameter, not settable from
+  the command line) and `recent_sessions` sorts on it alone. A script that seeds several entries
+  in a row — step 5.2's migration — must wait past the previous promote's second and read the
+  entries back, as `tests/split_dryrun.py` does (`Scratch.hand_off`,
+  `_require_ascending_timestamps`); it refuses the run when two tie (2026-12-09).
+- **Which engine a launcher imports can be MEASURED, not assumed:** `PYTHONVERBOSE=1 st-resume
+  --help` prints the path of the `sessiontracking/__init__.py` it imported on stderr
+  (`split_dryrun.engine_imported`). Use it wherever a run must "print the copy it imported".
+- **A test of a "refuse to write inside X" guard must remove, in `finally`, what a drifted run
+  would create.** Under mutation the guard is gone and the run really writes there: a mutation of
+  the split dry run's this-repository check built a scratch repository inside llm's `tests/`
+  folder, and four unrelated mutation rows read red until it was removed (2026-12-09).
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
