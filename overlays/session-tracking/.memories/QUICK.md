@@ -40,8 +40,8 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1646 in the package (21 skipped), plus 9 ref-indexing and 73 installer
-  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 518 rows
+- **Tests:** 1670 in the package (21 skipped), plus 9 ref-indexing and 73 installer
+  (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 539 rows
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
@@ -60,6 +60,11 @@
   before remote-tracking; none or several is refused). The summary opens with the arc and where
   the checkout stands, plus a `!` line per ref of the arc's branch holding commits HEAD lacks.
   `resume/arcref.py` imports `handoff.gitio` — a known layering exception.
+- **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
+  `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
+  branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout
+  plus each open arc's bound branch). Neither is in the shipped `files/resume.yaml` yet (AB-D13).
+  `keys.scan_arcs` now costs three git processes whatever the number of refs (0.3 s on 34).
 - **`st-arc` is complete since step 1.8** (`src/sessiontracking/arcs/`, AB-D22): `start
   [--worktree]`, `adopt`, `bind`, `close`, `list`, schema 2 only, each writing subcommand ONE
   commit or nothing. Its launcher is on PATH only after `uv tool install --editable` is re-run.

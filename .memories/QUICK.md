@@ -192,11 +192,13 @@ ref left behind by a rebase or squash-merge is not news — the record's TEXT de
 cannot; an undo (bind away and back) still refuses. Measured first on a scratch repo for the user's
 two rebase habits: only land-by-rebase-then-bind fired the false alarm. **`st-resume <arc>`** in
 three slices: from the working tree, from the arc's own branch (`git show`, the self-consistent
-ref), and an opening line saying where the checkout stands. Overlays suite 1590 → **1646**; mutation
-table 472 → **518**, all caught. **Carried:** twice a test added to an existing file reddened older
+ref), and an opening line saying where the checkout stands. **Step 2.2 too:** two new resume step
+kinds, `arcs` (open arcs with git-derived state) and `recent_sessions`; the shared ref scan went
+1.5 s → 0.3 s by batching every ref's tree. Overlays suite 1590 → **1670**; mutation table 472 →
+**539**, all caught. **Carried:** twice a test added to an existing file reddened older
 mutation rows that had not been re-derived; and three new suites passed on their first run, so each
 was shown red against the previous engine (`git archive HEAD` on `PYTHONPATH`) before it was
-trusted. Next: step 2.2 (generated views, the open-arc list). *(T-132 compaction still owed.)*
+trusted. Next: step 2.3 (resume.yaml v2, local coder) and 2.4 (the watch list). *(T-132 compaction still owed.)*
 
 ## Repo Structure
 
