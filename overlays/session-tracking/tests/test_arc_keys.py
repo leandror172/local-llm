@@ -173,6 +173,21 @@ def test_every_local_branch_remote_tracking_ref_and_the_working_tree_is_read(rep
     assert keys == [("draft", "DR"), ("oficina", "OF"), ("oficina", "OF"), ("old", "OLD"), ("remote", "RM")]
 
 
+def test_the_refs_are_read_in_three_git_processes_however_many_there_are(repo, monkeypatch):
+    """Every ref's arcs folder through ONE `cat-file --batch`, every record through another, after
+    one `for-each-ref`. Listing the folder once per ref took 1.4 s on a repository with 34 refs — and
+    the session summary's open-arc list pays for this reader at every session start (step 2.2)."""
+    from sessiontracking.handoff import gitio
+    assert len(SubprocessGit(repo).branch_refs()) >= 5
+    calls, real = [], subprocess.run
+    monkeypatch.setattr(gitio.subprocess, "run", lambda command, *a, **k: calls.append(command[1]) or real(command, *a, **k))
+
+    scan = _scan(repo)
+
+    assert calls == ["for-each-ref", "cat-file", "cat-file"]
+    assert {record.name for record in scan.arcs} >= {"oficina", "old", "remote"}
+
+
 def test_one_arc_yaml_on_many_refs_is_one_record_naming_each_ref(repo):
     """`origin/HEAD` points at `origin/main`: a symbolic ref is not a place of its own. `feat/remote`
     branched from `main`, so it carries main's `oficina` too."""

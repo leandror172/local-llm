@@ -245,7 +245,7 @@ def scan_arcs(git, arcs_folder: Path) -> ArcScan:
 
 
 def _sightings_on_refs(git, arcs_folder: Path) -> List[_Sighting]:
-    folders = [(ref, path) for ref in git.branch_refs() for path in git.subfolders(ref, arcs_folder)]
+    folders = git.subfolders(git.branch_refs(), arcs_folder)
     answers = git.read_objects([f"{ref}:{path}/{ARC_FILE}" for ref, path in folders])
     parsed: Dict[str, Tuple[Optional[ArcMeta], Optional[str]]] = {}  # by object id: each blob read once
     sightings = []

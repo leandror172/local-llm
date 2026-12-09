@@ -138,13 +138,22 @@ class SubprocessGit:
         refs = (line.partition("\0") for line in listing.stdout.split("\n") if line)
         return [name for name, _, target in refs if not target]
 
-    def subfolders(self, ref: str, folder) -> List[str]:
-        """The folders directly inside the ABSOLUTE path ``folder`` at ``ref``, each as a path from the
-        top of the repository; none when ``ref`` has no such folder."""
+    def subfolders(self, refs: Sequence[str], folder) -> List[Tuple[str, str]]:
+        """``(ref, path)`` for every folder directly inside the ABSOLUTE path ``folder`` on each of
+        ``refs``, the path from the top of the repository, in ``refs``' order then the tree's; a ref
+        with no such folder gives none. ONE ``git cat-file --batch`` for them all, each tree parsed
+        once however many refs share it."""
         (spec,) = self._pathspecs([folder])
-        listing = self._run(["--literal-pathspecs", "ls-tree", "-z", "--full-name", ref, "--", f"{spec}/"])
-        entries = (entry.partition("\t") for entry in listing.stdout.split("\0") if entry)
-        return [path for info, _, path in entries if info.split()[1] == "tree"]
+        names: dict = {}
+        found: List[Tuple[str, str]] = []
+        for ref, answer in zip(refs, self.read_objects([f"{ref}:{spec}" for ref in refs])):
+            if answer is None or answer[1] != "tree":
+                continue
+            oid, _, content = answer
+            if oid not in names:
+                names[oid] = tree_folders(content, len(oid) // 2)
+            found.extend((ref, f"{spec}/{name}") for name in names[oid])
+        return found
 
     def read_objects(self, specs: Sequence[str]) -> List[Optional[Tuple[str, str, bytes]]]:
         """Each ``<rev>:<path>`` of ``specs`` through ONE ``git cat-file --batch``: its (object id,
@@ -206,6 +215,21 @@ class SubprocessGit:
         commit (a branch with no commit yet holds nothing)."""
         return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
                               cwd=self.repo_root, capture_output=True).returncode == 0
+
+
+def tree_folders(content: bytes, id_bytes: int) -> List[str]:
+    """The names of the FOLDERS in a raw git tree object. Its entries are ``<mode> <name>\\0<id>``
+    back to back, the id in ``id_bytes`` raw bytes (20 for SHA-1, 32 for SHA-256); a folder's mode is
+    ``40000``. A name that is not UTF-8 is decoded with replacement characters."""
+    folders: List[str] = []
+    at = 0
+    while at < len(content):
+        space = content.index(b" ", at)
+        end = content.index(b"\0", space)
+        if content[at:space] == b"40000":
+            folders.append(content[space + 1:end].decode("utf-8", errors="replace"))
+        at = end + 1 + id_bytes
+    return folders
 
 
 #: The words ``git cat-file --batch`` ends a line with for an object it cannot give.

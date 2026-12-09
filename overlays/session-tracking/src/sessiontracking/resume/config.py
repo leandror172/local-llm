@@ -10,6 +10,7 @@ Schema (R-D2, fixed vocabulary + a `run:` escape hatch):
       - kind: log_next    role: <register-role>              # newest session-log ### Next
       - kind: git_log     count: 5
       - kind: git_status
+      - kind: arcs                                           # the open-arc list (register schema 2)
       - kind: run         command: "<shell>"                 # escape hatch
 
 Shared options: title, head, filters (regexes; a line matching ANY is dropped),
@@ -43,7 +44,7 @@ except ImportError as exc:  # pragma: no cover - environment guard
 #: the register: this is the per-file contract, not the package version.
 SUPPORTED_RESUME_SCHEMA = 1
 
-STEP_KINDS = frozenset({"text", "region", "log_next", "git_log", "git_status", "run"})
+STEP_KINDS = frozenset({"text", "region", "log_next", "git_log", "git_status", "run", "arcs"})
 
 
 class ResumeConfigError(Exception):

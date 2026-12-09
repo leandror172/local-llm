@@ -242,6 +242,15 @@ def _produce_git_status(step: Step, ctx: "Context") -> str:
     return ctx.run_shell(f"git -C {ctx.repo_root} status -s")
 
 
+def _produce_arcs(step: Step, ctx: "Context") -> str:
+    """The open-arc list (step 2.2): every open arc on every ref, with its branch's state. Nothing
+    under register schema 1, which has no arcs."""
+    if getattr(ctx.register, "version", 1) != 2:
+        return ""
+    from .arcviews import open_arc_lines  # here, not at load: a schema-1 summary reads no arc module
+    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs))
+
+
 def _produce_run(step: Step, ctx: "Context") -> str:
     """The escape hatch. Executable config, at Makefile trust level."""
     return ctx.run_shell(step.command)
@@ -254,6 +263,7 @@ PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
     "git_log": _produce_git_log,
     "git_status": _produce_git_status,
     "run": _produce_run,
+    "arcs": _produce_arcs,
 }
 
 
@@ -300,6 +310,11 @@ class Context:
         return self.run_shell(f"{script} {key}")
 
 
+def _is_the_arc_list_in_an_arcs_summary(step: Step, ctx: Context) -> bool:
+    """The open-arc list belongs to the summary that names no arc: an arc's summary is its own."""
+    return step.kind == "arcs" and ctx.arc is not None
+
+
 def _is_for_an_arc_not_named(step: Step, ctx: Context) -> bool:
     if step.kind != "region" or not step.role or ctx.arc is not None:
         return False
@@ -309,7 +324,7 @@ def _is_for_an_arc_not_named(step: Step, ctx: Context) -> bool:
 def render(step: Step, ctx: Context) -> List[str]:
     """Produce a step's text, then present it. A step for an arc's role, when no arc is named, is
     skipped whole — no title, no fallback: there is no arc whose block could be missing."""
-    if _is_for_an_arc_not_named(step, ctx):
+    if _is_for_an_arc_not_named(step, ctx) or _is_the_arc_list_in_an_arcs_summary(step, ctx):
         return []
     raw = PRODUCERS[step.kind](step, ctx)
     return present(step, raw)

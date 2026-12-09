@@ -257,6 +257,8 @@ KR_WT = "test_the_working_tree_arcs_folder_is_read_too"
 KR_BOTH = "test_an_arc_seen_on_a_ref_and_in_the_working_tree_names_both_working_tree_first"
 KR_STUB = "test_a_folder_without_arc_yaml_is_a_folder_in_use_that_holds_no_key"
 KR_FOLDERS = "test_every_folder_names_where_it_was_seen"
+#: The scan's cost (step 2.2): one `for-each-ref`, one batch for the folders, one for the records.
+K_THREE = "test_the_refs_are_read_in_three_git_processes_however_many_there_are"
 K_TAKEN = "test_a_key_another_arc_holds_is_refused"
 K_WHERE = "test_the_refusal_names_where_the_key_was_seen"
 K_NAME = "test_an_arc_folder_name_in_use_is_refused"
@@ -444,6 +446,17 @@ NB_UNCHANGED = "test_bind_where_the_arc_is_already_bound_is_unchanged_whatever_o
 X_AFTER = "test_after_the_close_main_takes_a_no_arc_handoff_again_and_finds_a_moved_task[shared-filing]"
 X_MERGED = "test_once_the_close_is_merged_in_the_closed_arc_guard_answers_not_the_refs[shared-filing]"
 TR = "test_resume_arc.py"
+ARCVIEWS, TV = "src/sessiontracking/resume/arcviews.py", "test_resume_arcs_view.py"
+AV_LIST = "test_open_arcs_are_listed_with_their_branchs_state_and_closed_ones_are_not"
+AV_ONE = "test_one_commit_ahead_is_said_as_one"
+AV_REMOTE = "test_a_branch_left_only_as_a_remote_tracking_copy_is_named_as_that"
+AV_NODEFAULT = "test_without_a_remote_default_branch_no_state_is_derived"
+AV_NAMED = "test_with_an_arc_named_the_list_is_skipped_whole"
+AV_NONE = "test_with_no_open_arc_the_steps_fallback_is_printed"
+AV_DISAGREE = "test_refs_that_disagree_on_where_an_arc_is_are_flagged"
+AV_BOUNDARY = "test_refs_that_differ_only_in_the_harvest_boundary_are_not_flagged"
+AV_UNREADABLE = "test_a_record_that_cannot_be_read_is_said"
+AV_SCHEMA1 = "test_under_a_schema_1_register_the_step_yields_nothing"
 ARCWHERE, TW = "src/sessiontracking/resume/arcwhere.py", "test_resume_arc_where.py"
 RC_ON = "test_on_the_arcs_bound_branch_the_first_line_says_so_and_nothing_warns"
 RC_OTHER = "test_on_another_branch_bind_is_offered_and_a_merged_previous_branch_warns_nothing"
@@ -1804,7 +1817,9 @@ MUTATIONS = [
      "        return [name for name, _, target in refs]\n", {KR_MANY}, KT),
     ("AK2 remote-tracking refs are not read", GITIO,
      '"--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"]', '"--format=%(refname)%00%(symref)", "refs/heads"]',
-     {KR_EVERY, KR_MANY, KR_REMOTE, KR_FOLDERS, K_WHERE} | _ids(K_TAKEN, "remote-tracking-only") | _ids(K_NAME, "remote-tracking-only"),
+     # K_THREE (step 2.2): its control names the arc that only a remote-tracking ref holds.
+     {KR_EVERY, KR_MANY, KR_REMOTE, KR_FOLDERS, K_WHERE, K_THREE} | _ids(K_TAKEN, "remote-tracking-only")
+     | _ids(K_NAME, "remote-tracking-only"),
      KT),
     ("AK3 the working tree's arcs are not read", ARC_KEYS,
      "_sightings_on_refs(git, arcs_folder) + _sightings_in_working_tree(arcs_folder))",
@@ -1843,8 +1858,9 @@ MUTATIONS = [
     ("AK15 another arc's key is never asked about", ARC_KEYS,
      "    refuse_key_of_another_arc(key, scan)\n", "",
      _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE, K_LAYOUT}, KT),
+    # Re-anchored at step 2.2: the folders are found by parsing each ref's raw tree, not `ls-tree`.
     ("AK16 a file beside the arc folders is read as one", GITIO,
-     ' if info.split()[1] == "tree"]', "]", {KR_FOLDERS}, KT),
+     '        if content[at:space] == b"40000":\n', "        if True:\n", {KR_FOLDERS}, KT),
     ("AK17 binary files are grepped", GITIO,
      '"git", "grep", "-z", "-n", "--no-column", "-I", ', '"git", "grep", "-z", "-n", "--no-column", ', {K_SCAN, K_GPT}, KT),
     ("AK18 untracked files are grepped", GITIO,
@@ -1858,7 +1874,8 @@ MUTATIONS = [
      '        self._run(["fetch", "-q", "--all"])\n'
      '        listing = self._run(["for-each-ref", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes"])\n',
      # feat/unfetched was born orphan (the bare remote's HEAD names an unborn branch): no oficina on it.
-     {KR_EVERY, KR_UNFETCHED, KR_FOLDERS}, KT),
+     # K_THREE (step 2.2): the fetch is a fourth git process.
+     {KR_EVERY, KR_UNFETCHED, KR_FOLDERS, K_THREE}, KT),
     ("LK4 the KEY-N prefix is bounded on the right too, as a task id is", LOCATOR,
      '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]")\n',
      '    return re.compile(rf"(?<![{_ID_INTERNAL}]){re.escape(key)}-[0-9]+(?![{_ID_INTERNAL}])")\n',
@@ -2357,6 +2374,31 @@ MUTATIONS = [
      {RC_REMOTE, RC_DETACHED, RC_REF}, TW),
     ("RC9 the summary does not open with the arc", RESUME_CLI,
      "    lines = list(ctx.header)\n", "    lines = []\n", RC_ALL, TW),
+    # step 2.2 slice A — the open-arc list (test_resume_arcs_view.py); predicted before their first run
+    ("AV1 closed arcs are listed", ARCVIEWS,
+     '        if row.shown.meta.status != "open":\n            continue\n', "",
+     {AV_LIST, AV_NODEFAULT, AV_NONE, AV_BOUNDARY, AV_DISAGREE}, TV),
+    ("AV2 ahead is counted the wrong way round", ARCVIEWS,
+     'f"{default}..{ref}"', 'f"{ref}..{default}"', {AV_LIST, AV_ONE, AV_REMOTE, AV_BOUNDARY}, TV),
+    ("AV3 a remote-tracking copy of the branch is not looked for", ARCVIEWS,
+     "    return next((ref for ref in refs if names_branch(ref, branch)), None)\n", "    return None\n", {AV_REMOTE}, TV),
+    ("AV4 the list is printed in an arc's own summary", STEPS,
+     '    return step.kind == "arcs" and ctx.arc is not None\n', "    return False\n", {AV_NAMED}, TV),
+    ("AV5 any difference between two records is a disagreement", ARCVIEWS,
+     "                 if (other.meta.status, other.meta.branch) != (shown.status, shown.branch)\n",
+     "                 if other.meta != shown\n", {AV_BOUNDARY}, TV),
+    ("AV6 a disagreement is not flagged", ARCVIEWS,
+     "        lines.extend(_disagreement(row))\n", "", {AV_DISAGREE}, TV),
+    ("AV7 an unreadable record is not said", ARCVIEWS,
+     "for item in scan.unreadable)", "for item in ())", {AV_UNREADABLE}, TV),
+    ("AV8 a schema-1 register is asked for its arcs", STEPS,
+     '    if getattr(ctx.register, "version", 1) != 2:\n        return ""\n    from .arcviews', "    from .arcviews",
+     {AV_SCHEMA1}, TV),
+    ("AV9 a branch with no local copy is not said to be one", ARCVIEWS,
+     '("" if ref.startswith(HEADS) else " (no local branch)")', '""', {AV_REMOTE}, TV),
+    ("AV10 a merged branch is said as 0 ahead", ARCVIEWS,
+     'if ahead else f"merged into {short(default)}"', 'if True else f"merged into {short(default)}"',
+     {AV_LIST, AV_BOUNDARY}, TV),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,
