@@ -27,6 +27,7 @@ loaded (``check_line``), in the words below.
 
 from __future__ import annotations
 
+import re
 from typing import Iterable, Mapping, Set
 
 from sessiontracking.register.locator import OPEN, REF_PREFIX, task_lines  # noqa: F401 - the contract's rules
@@ -43,6 +44,17 @@ class LineTemplateError(ValueError):
     """A ``line:`` template its step cannot fill; the message says what to change."""
 
 
+#: The whole of a line that is a ref block's opening marker, once ``_AROUND_A_MARKER`` is stripped.
+_REF_KEY_LINE_PATTERN = re.compile(rf"<!-- {REF_PREFIX}:(?P<key>[a-z0-9-]+) -->")
+#: What may share a marker's line: spaces, tabs, a carriage return — named, not ``\s``, which is wider.
+_AROUND_A_MARKER = " \t\r"
+_PLACEHOLDER_PATTERN = re.compile(r"\{([a-z_]+)\}")
+
+
+def _extract_placeholders(template: str) -> Iterable[str]:
+    return (match.group(1) for match in _PLACEHOLDER_PATTERN.finditer(template))
+
+
 def open_task_count(text: str) -> int:
     """How many OPEN task lines ``text`` holds, by the locator's own rule (``task_lines``, ``OPEN``)
     — never a second definition of a task line.
@@ -50,7 +62,7 @@ def open_task_count(text: str) -> int:
     ``- [ ]`` at the very start of a line is one. A checked line (``- [x]``, ``- [X]``), an indented
     ``- [ ]`` and a line with any other mark are not. Empty text holds none.
     """
-    raise NotImplementedError
+    return sum(1 for _ in task_lines(text, marks=OPEN))
 
 
 def ref_keys_in(text: str) -> Set[str]:
@@ -66,7 +78,12 @@ def ref_keys_in(text: str) -> Set[str]:
 
     A key met twice is in the set once. ``text`` may be one line or many.
     """
-    raise NotImplementedError
+    keys = set()
+    for line in text.split("\n"):  # a line is what a newline ends: `splitlines` cuts at more
+        match = _REF_KEY_LINE_PATTERN.fullmatch(line.strip(_AROUND_A_MARKER))
+        if match:
+            keys.add(match.group("key"))
+    return keys
 
 
 def check_line(template: str, allowed: Iterable[str]) -> None:
@@ -88,7 +105,18 @@ def check_line(template: str, allowed: Iterable[str]) -> None:
 
     The exact sentences are pinned by tests/test_resume_counts.py.
     """
-    raise NotImplementedError
+    placeholders = list(_extract_placeholders(template))
+    for placeholder in placeholders:
+        if placeholder not in allowed:
+            raise LineTemplateError(
+                f"line {template!r} {UNKNOWN_PLACEHOLDER} {{"
+                f"{placeholder}}}, which this step does not fill. It fills: "
+                f"{', '.join(f'{{{name}}}' for name in sorted(allowed))}"
+            )
+    if COUNT not in placeholders:
+        raise LineTemplateError(
+            f"line {template!r} {NO_COUNT} — the number this step counts would not be printed"
+        )
 
 
 def fill_line(template: str, values: Mapping[str, object]) -> str:
@@ -98,4 +126,8 @@ def fill_line(template: str, values: Mapping[str, object]) -> str:
     the result does not depend on the order of ``values``. A placeholder ``values`` does not name
     stays as written, and so does every other brace.
     """
-    raise NotImplementedError
+    def replace_placeholder(match):
+        placeholder = match.group(1)
+        return str(values.get(placeholder, f"{{{placeholder}}}"))
+
+    return _PLACEHOLDER_PATTERN.sub(replace_placeholder, template)

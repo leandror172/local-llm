@@ -12,13 +12,15 @@ nothing), unless `omit_if_empty` says the whole section should disappear.
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from sessiontracking import fileio
 from sessiontracking.entry import EntryError, number_of, parse_entry
 from sessiontracking.register import LocatorError, locate
+from sessiontracking.register.locator import REF_PREFIX
 
 from .config import Step
+from .counts import COUNT, fill_line, open_task_count, ref_keys_in
 
 
 class StepError(Exception):
@@ -261,6 +263,87 @@ def _produce_recent_sessions(step: Step, ctx: "Context") -> str:
                                            step.count or DEFAULT_RECENT, ctx.memo))
 
 
+def _produce_open_tasks(step: Step, ctx: "Context") -> str:
+    """The step's sentence, with the number of open task lines its role covers (step 2.3): the
+    role's block for an append role, its whole file for a checkoff role. "" — so the fallback —
+    when there is nothing to count IN: the block is absent, or the named arc has no task file.
+    A block with nothing open is counted, and prints 0."""
+    role = _require_role(ctx, step.role)
+    named = _what_the_role_names(step, role)  # the two refusals, before any file is read
+    covered = _task_text_covered_by(step.role, role, ctx)
+    if covered is None:
+        return ""
+    return fill_line(step.line, {COUNT: open_task_count(covered), **named})
+
+
+def _what_the_role_names(step: Step, role: Dict[str, Any]) -> Dict[str, str]:
+    """What the role gives the sentence beside the count: its block key, when it has one."""
+    located_as = role["locator"]["type"]
+    if located_as == "ref_block":
+        return {"key": role["locator"]["key"]}
+    if located_as != "checklist":
+        raise StepError(
+            f"an open_tasks step counts the task lines of a block (`ref_block`) or of a whole file "
+            f"(`checklist`); role {step.role!r} is located as a {located_as!r}. Name an append role or a "
+            f"checkoff role."
+        )
+    if "{key}" in step.line:
+        raise StepError(
+            f"`{{key}}` is the key of a ref block; role {step.role!r} is located as a checklist and has none. "
+            f"Name the file in the step's `line:` instead, or name the append role."
+        )
+    return {}
+
+
+def _task_text_covered_by(name: str, role: Dict[str, Any], ctx: "Context") -> Optional[str]:
+    """The text whose task lines the role covers; ``None`` when there is no such text."""
+    text = _task_file_text(name, role, ctx)
+    if text is None or role["locator"]["type"] == "checklist":
+        return text
+    try:
+        return locate(role, text).interior
+    except LocatorError:
+        return None
+
+
+def _task_file_text(name: str, role: Dict[str, Any], ctx: "Context") -> Optional[str]:
+    """The role's file, read where a region step reads it — the arc's from its ref when the arc is
+    not in the working tree. ``None`` when the NAMED ARC has no task file: it may have none (AB-D21
+    (5)). A missing SHARED file is a wrong path in the register, as it is for a region."""
+    target = ctx.files_root / role["file"]
+    of_the_arc = role.get("scope") == "arc"
+    if of_the_arc and ctx.arc_on_ref is not None:
+        return ctx.arc_on_ref.read(target)
+    if target.exists():
+        return fileio.read_text(target)
+    if of_the_arc:
+        return None
+    raise StepError(f"role {name!r} points at missing file: {target}")
+
+
+def _produce_ref_keys(step: Step, ctx: "Context") -> str:
+    """The step's sentence, with the number of ref blocks in the project's tracked markdown (step
+    2.3). "" — so the fallback — where git cannot be asked."""
+    keys = _tracked_ref_keys(ctx.repo_root)
+    return "" if keys is None else fill_line(step.line, {COUNT: len(keys)})
+
+
+def _tracked_ref_keys(repo_root: Path) -> Optional[Set[str]]:
+    """The ref keys of the `.md` files git tracks, as the working tree has them; ``None`` with no
+    repository, or no git. ONE ``git grep`` narrows to the lines holding a marker's opening; which
+    of those lines is a block is ``ref_keys_in``'s to say — the grammar is in one place."""
+    from sessiontracking.handoff.gitio import SubprocessGit  # the layering exception `arcref` describes (T-155)
+    try:
+        hits = SubprocessGit(repo_root).grep_tracked(f"<!-- {REF_PREFIX}:")
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    keys: Set[str] = set()
+    for path, _number, line in hits:
+        if path.endswith(".md"):
+            keys |= ref_keys_in(line)
+    return keys
+
+
 def _produce_run(step: Step, ctx: "Context") -> str:
     """The escape hatch. Executable config, at Makefile trust level."""
     return ctx.run_shell(step.command)
@@ -275,6 +358,8 @@ PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
     "run": _produce_run,
     "arcs": _produce_arcs,
     "recent_sessions": _produce_recent_sessions,
+    "open_tasks": _produce_open_tasks,
+    "ref_keys": _produce_ref_keys,
 }
 
 
@@ -332,7 +417,7 @@ def _is_the_arc_list_in_an_arcs_summary(step: Step, ctx: Context) -> bool:
 
 
 def _is_for_an_arc_not_named(step: Step, ctx: Context) -> bool:
-    if step.kind != "region" or not step.role or ctx.arc is not None:
+    if step.kind not in ("region", "open_tasks") or not step.role or ctx.arc is not None:
         return False
     return (ctx.register.get(step.role) or {}).get("scope") == "arc"
 

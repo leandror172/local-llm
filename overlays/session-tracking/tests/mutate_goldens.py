@@ -460,6 +460,47 @@ RS_ONCE = "test_with_both_views_in_one_summary_the_refs_are_scanned_once"
 RS_CLOSED = "test_a_closed_arc_this_checkout_does_not_hold_is_not_read"
 RS_UNCOMMITTED = "test_the_arc_whose_branch_is_checked_out_is_read_from_the_working_tree"
 ARCVIEWS, TV = "src/sessiontracking/resume/arcviews.py", "test_resume_arcs_view.py"
+# step 2.3 — the two counting step kinds (test_resume_count_steps.py)
+RESUME_CONFIG, TCS = "src/sessiontracking/resume/config.py", "test_resume_count_steps.py"
+CS_NO_ARC = "test_with_no_arc_named_an_arcs_count_is_skipped_whole"
+CS_ABSENT = "test_an_absent_block_prints_the_fallback_not_zero"
+CS_ARC_PREFIX = "test_an_arcs_block_is_found_under_the_arc_prefix_only"
+CS_CHECKOFF = "test_a_checkoff_role_counts_the_open_lines_of_its_whole_file"
+CS_APPEND = "test_an_append_role_counts_the_open_lines_of_its_block"
+CS_ZERO = "test_a_block_with_nothing_open_prints_zero_not_the_fallback"
+CS_OPTIONS = "test_the_shared_presentation_options_apply"
+CS_ARC = "test_an_arcs_summary_counts_the_shared_file_and_the_named_arcs_own"
+CS_ARC_NO_FILE = "test_an_arc_with_no_task_file_prints_the_fallback"
+CS_MISSING = "test_a_missing_task_file_is_a_wrong_path_in_the_register"
+CS_ON_REF = "test_an_arc_read_from_its_branch_has_its_tasks_counted_there"
+CS_SHARED_HERE = "test_the_shared_count_is_this_checkouts_own_when_the_arc_is_read_from_its_branch"
+CS_KEY = "test_the_key_placeholder_needs_a_role_that_has_a_block_key"
+CS_TYPE = "test_a_role_that_is_neither_a_block_nor_a_checklist_is_refused"
+CK_COUNT = "test_the_ref_blocks_of_tracked_markdown_are_counted_once_each"
+CK_ADDED = "test_a_block_added_to_a_tracked_file_counts_before_it_is_committed"
+CK_CRLF = "test_a_file_with_windows_line_ends_is_counted"
+CK_ONE = "test_the_tracked_files_are_searched_in_one_git_process"
+CK_NO_REPO = "test_a_folder_that_is_no_repository_prints_the_fallback"
+CK_IN_THE_DOCS = {CK_COUNT, CK_ADDED, CK_CRLF, CK_ONE}  # every test that counts the `docs` repository
+CC_UNKNOWN = "test_a_line_naming_a_placeholder_its_step_does_not_fill_is_refused_at_load"
+CC_NO_KEY = "test_the_ref_key_count_has_no_key_to_name"
+CC_NO_COUNT = "test_a_line_without_the_count_is_refused_at_load"
+CC_NO_ROLE = "test_a_task_count_without_a_role_is_refused"
+CC_NO_LINE = "test_a_counting_step_without_a_line_is_refused"
+CC_NOT_TEXT = "test_a_line_that_is_not_text_is_refused"
+CC_VERSION = "test_the_schema_version_did_not_move"
+# step 2.3 — what the counting steps count (test_resume_counts.py; the local coder's four functions)
+COUNTS, TCN = "src/sessiontracking/resume/counts.py", "test_resume_counts.py"
+CN_SHARES_ITS_LINE = _ids("test_a_marker_with_other_text_on_its_line_is_not_a_block",
+                          "prose-before", "prose-after", "quoted", "backticks", "in-a-task", "block-on-one-line")
+CN_OTHER_BLANKS = "test_no_other_blank_character_may_share_the_markers_line"
+CN_NEWLINE_ONLY = _ids("test_a_line_ends_at_a_newline_and_nowhere_else",
+                       "line-separator", "form-feed", "record-separator", "bare-carriage-return")
+CN_AROUND = "test_spaces_tabs_and_a_carriage_return_around_the_marker_are_allowed"
+CN_SPELLING = "test_only_the_locators_spelling_of_the_marker_is_counted"
+CN_LOCATORS_OWN = "test_the_count_is_the_locators_own"
+CN_EXACT_COUNT = "test_only_the_exact_count_placeholder_satisfies_the_check"
+CN_NO_OTHER_BRACE = "test_no_other_brace_means_anything"
 AV_LIST = "test_open_arcs_are_listed_with_their_branchs_state_and_closed_ones_are_not"
 AV_ONE = "test_one_commit_ahead_is_said_as_one"
 AV_REMOTE = "test_a_branch_left_only_as_a_remote_tracking_copy_is_named_as_that"
@@ -2441,6 +2482,108 @@ MUTATIONS = [
     ("SV11 the checked-out arc is read from its ref", ARCVIEWS,
      'if meta.status == "open" and meta.branch != current else None', 'if meta.status == "open" else None',
      {RS_UNCOMMITTED}, TS),
+    # step 2.3 — the counting steps' wiring (test_resume_count_steps.py); predicted before their first run
+    ("CS1 an arc's count is not skipped when no arc is named", STEPS,
+     '    if step.kind not in ("region", "open_tasks") or not step.role or ctx.arc is not None:\n',
+     '    if step.kind != "region" or not step.role or ctx.arc is not None:\n', {CS_NO_ARC}, TCS),
+    ("CS2 an absent block is counted as an empty one", STEPS,
+     "        return locate(role, text).interior\n    except LocatorError:\n        return None\n",
+     '        return locate(role, text).interior\n    except LocatorError:\n        return ""\n',
+     {CS_ABSENT, CS_ARC_PREFIX}, TCS),
+    ("CS3 a checkoff role is located like a block", STEPS,
+     '    if text is None or role["locator"]["type"] == "checklist":\n', "    if text is None:\n", {CS_CHECKOFF}, TCS),
+    ("CS4 an append role counts its whole file", STEPS,
+     "        return locate(role, text).interior\n    except LocatorError:\n        return None\n",
+     "        locate(role, text)\n        return text\n    except LocatorError:\n        return None\n",
+     {CS_APPEND, CS_ZERO, CS_OPTIONS}, TCS),
+    ("CS5 an arc with no task file takes the summary down", STEPS,
+     "    if of_the_arc:\n        return None\n    raise StepError(", "    raise StepError(", {CS_ARC_NO_FILE}, TCS),
+    ("CS6 a missing shared task file prints the fallback", STEPS,
+     "    if of_the_arc:\n        return None\n", "    if True:\n        return None\n", {CS_MISSING}, TCS),
+    ("CS7 an arc on a ref has its tasks read from the working tree", STEPS,
+     "    if of_the_arc and ctx.arc_on_ref is not None:\n        return ctx.arc_on_ref.read(target)\n", "",
+     {CS_ON_REF}, TCS),
+    ("CS8 the shared task file is read from the ref too", STEPS,
+     "    if of_the_arc and ctx.arc_on_ref is not None:\n        return ctx.arc_on_ref.read(target)\n",
+     "    if ctx.arc_on_ref is not None:\n        return ctx.arc_on_ref.read(target)\n", {CS_SHARED_HERE}, TCS),
+    ("CS9 {key} is left in the sentence of a role that has none", STEPS,
+     '    if "{key}" in step.line:\n', "    if False:\n", {CS_KEY}, TCS),
+    ("CS10 a role of any locator is counted", STEPS,
+     '    if located_as != "checklist":\n', "    if False:\n", {CS_TYPE}, TCS),
+    ("CS11 the block key is not given to the sentence", STEPS,
+     '        return {"key": role["locator"]["key"]}\n', "        return {}\n",
+     {CS_APPEND, CS_ZERO, CS_OPTIONS, CS_ARC, CS_ON_REF}, TCS),
+    ("CK1 a marker in any tracked file is a key", STEPS,
+     '        if path.endswith(".md"):\n', "        if True:\n", CK_IN_THE_DOCS, TCS),
+    ("CK2 a folder that is no repository holds zero keys", STEPS,
+     "    except (subprocess.CalledProcessError, FileNotFoundError):\n        return None\n    keys: Set[str] = set()",
+     "    except (subprocess.CalledProcessError, FileNotFoundError):\n        return set()\n    keys: Set[str] = set()",
+     {CK_NO_REPO}, TCS),
+    ("CK3 every line that holds a marker is a key", STEPS,
+     "            keys |= ref_keys_in(line)\n", "            keys.add(line)\n", CK_IN_THE_DOCS, TCS),
+    ("CK4 git is asked twice", STEPS,
+     '        hits = SubprocessGit(repo_root).grep_tracked(f"<!-- {REF_PREFIX}:")\n',
+     '        SubprocessGit(repo_root).current_branch()\n'
+     '        hits = SubprocessGit(repo_root).grep_tracked(f"<!-- {REF_PREFIX}:")\n', {CK_ONE}, TCS),
+    ("CC1 a line is not checked when the config loads", RESUME_CONFIG,
+     "        check_line(line, LINE_PLACEHOLDERS[kind])\n", "        pass\n",
+     {CC_UNKNOWN, CC_NO_KEY} | _ids(CC_NO_COUNT, "open_tasks", "ref_keys"), TCS),
+    ("CC2 the ref-key count may name {key}", RESUME_CONFIG,
+     '"ref_keys": ("count",)}', '"ref_keys": ("count", "key")}', {CC_NO_KEY}, TCS),
+    ("CC3 a task count needs no role", RESUME_CONFIG,
+     '    if kind == "open_tasks" and not raw.get("role"):\n', "    if False:\n", {CC_NO_ROLE}, TCS),
+    ("CC4 a counting step with no line is not told so", RESUME_CONFIG,
+     "    if line is None:\n", "    if False:\n", _ids(CC_NO_LINE, "open_tasks", "ref_keys"), TCS),
+    ("CC5 a line that is not text reaches the check", RESUME_CONFIG,
+     "    if not isinstance(line, str):\n", "    if False:\n", _ids(CC_NOT_TEXT, "int", "list", "dict"), TCS),
+    ("CC6 resume.yaml version 2 loads", RESUME_CONFIG,
+     "    if version == SUPPORTED_RESUME_SCHEMA:\n", "    if version in (SUPPORTED_RESUME_SCHEMA, 2):\n",
+     {CC_VERSION}, TCS),
+    # step 2.3 — what is counted (test_resume_counts.py); predicted before their first run. CN12 and CN13 are
+    # two of the three defects the coder's first attempt delivered; CN4 and CN5 the two its second did.
+    ("CN1 a marker anywhere in a line is a key", COUNTS,
+     "_REF_KEY_LINE_PATTERN.fullmatch(line.strip(_AROUND_A_MARKER))", "_REF_KEY_LINE_PATTERN.search(line)",
+     CN_SHARES_ITS_LINE | CN_NEWLINE_ONLY
+     | _ids(CN_OTHER_BLANKS, "form-feed-after", "vertical-tab-before", "no-break-space-after", "wide-space-before"),
+     TCN),
+    ("CN2 a carriage return is not set aside", COUNTS,
+     '_AROUND_A_MARKER = " \\t\\r"\n', '_AROUND_A_MARKER = " \\t"\n', _ids(CN_AROUND, "carriage-return", "all-three"), TCN),
+    ("CN3 a key may hold a dot", COUNTS,
+     "(?P<key>[a-z0-9-]+) -->", "(?P<key>[a-z0-9.-]+) -->",
+     _ids("test_a_key_outside_the_key_characters_is_not_counted", "dot"), TCN),
+    ("CN4 any blank character may share the marker's line", COUNTS,
+     "line.strip(_AROUND_A_MARKER)", "line.strip()",
+     _ids(CN_OTHER_BLANKS, "form-feed-after", "vertical-tab-before", "no-break-space-after", "wide-space-before"), TCN),
+    ("CN5 a line ends wherever Python cuts one", COUNTS,
+     'text.split("\\n")', "text.splitlines()",
+     CN_NEWLINE_ONLY | _ids(CN_OTHER_BLANKS, "form-feed-after", "vertical-tab-before"), TCN),
+    ("CN6 a done task is counted", COUNTS,
+     "task_lines(text, marks=OPEN)", "task_lines(text)",
+     {"test_open_tasks_are_the_unchecked_lines_at_the_start_of_a_line", "test_text_without_a_task_line_counts_zero"}
+     | _ids(CN_LOCATORS_OWN, "mixed", "none-open"), TCN),
+    ("CN7 a sentence without the count is accepted", COUNTS,
+     "    if COUNT not in placeholders:\n", "    if False:\n",
+     {"test_a_template_without_the_count_is_refused"}
+     | _ids(CN_EXACT_COUNT, "empty", "no-braces", "capital", "spaced"), TCN),
+    ("CN8 the last unknown placeholder is the one named", COUNTS,
+     "    for placeholder in placeholders:\n", "    for placeholder in reversed(placeholders):\n",
+     {"test_the_first_unknown_placeholder_is_the_one_named"}, TCN),
+    ("CN9 the sentence is a str.format template", COUNTS,
+     "    return _PLACEHOLDER_PATTERN.sub(replace_placeholder, template)\n", "    return template.format(**values)\n",
+     {"test_a_placeholder_with_no_value_stays_as_written"}
+     | _ids(CN_NO_OTHER_BRACE, "empty-braces", "positional", "doubled", "lone-braces", "format-spec", "capital"), TCN),
+    ("CN10 a filled-in value is filled again", COUNTS,
+     "    return _PLACEHOLDER_PATTERN.sub(replace_placeholder, template)\n",
+     "    return _PLACEHOLDER_PATTERN.sub(replace_placeholder, _PLACEHOLDER_PATTERN.sub(replace_placeholder, template))\n",
+     _ids("test_a_filled_in_value_is_not_filled_again", "key-first", "count-first"), TCN),
+    ("CN11 an arc's marker is a ref key", COUNTS,
+     'rf"<!-- {REF_PREFIX}:(?P<key>', 'r"<!-- (?:ref|arc):(?P<key>', {"test_an_arc_marker_is_not_a_ref_key"}, TCN),
+    ("CN12 the marker's spacing is free", COUNTS,
+     'rf"<!-- {REF_PREFIX}:(?P<key>[a-z0-9-]+) -->"', 'rf"<!--\\s*{REF_PREFIX}:(?P<key>[a-z0-9-]+)\\s*-->"',
+     _ids(CN_SPELLING, "no-spaces", "no-space-at-end", "no-space-at-start", "two-spaces-at-start", "two-spaces-at-end"),
+     TCN),
+    ("CN13 the placeholders a step fills are listed without commas", COUNTS,
+     "{', '.join(", "{' '.join(", {"test_a_placeholder_the_step_does_not_fill_is_refused_by_name"}, TCN),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,

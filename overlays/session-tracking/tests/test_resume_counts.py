@@ -126,6 +126,25 @@ def test_a_marker_with_other_text_on_its_line_is_not_a_block(line):
     assert ref_keys_in(f"{line}\n") == set()
 
 
+@pytest.mark.parametrize("line", [
+    ref("alpha") + "\x0c",
+    "\x0b" + ref("alpha"),
+    ref("alpha") + "\xa0",
+    "\u3000" + ref("alpha"),
+], ids=["form-feed-after", "vertical-tab-before", "no-break-space-after", "wide-space-before"])
+def test_no_other_blank_character_may_share_the_markers_line(line):
+    """Spaces, tabs and a carriage return, by name — not "whitespace", which in Python is wider."""
+    assert ref_keys_in(f"{line}\n") == set()
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\x0c", "\x1e", "\r"],
+                         ids=["line-separator", "form-feed", "record-separator", "bare-carriage-return"])
+def test_a_line_ends_at_a_newline_and_nowhere_else(separator):
+    """A line is git's and the locator's: what a newline ends. `str.splitlines` also cuts at these,
+    and would hand back the marker as if it stood alone."""
+    assert ref_keys_in(f"a sentence{separator}{ref('alpha')}\n") == set()
+
+
 def test_a_closing_marker_is_not_a_key():
     assert ref_keys_in(f"{CLOSING.format('alpha')}\n") == set()
 
