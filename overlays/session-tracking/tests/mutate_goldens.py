@@ -489,6 +489,16 @@ CC_NO_ROLE = "test_a_task_count_without_a_role_is_refused"
 CC_NO_LINE = "test_a_counting_step_without_a_line_is_refused"
 CC_NOT_TEXT = "test_a_line_that_is_not_text_is_refused"
 CC_VERSION = "test_the_schema_version_did_not_move"
+# step 2.4 — the watch list, end to end (test_watch_list.py): no source change, so every row is a
+# mutation of code an earlier step built, judged on this scenario
+TWL = "test_watch_list.py"
+W_NEW = "test_a_new_arc_starts_with_an_empty_watch_list_of_its_own"
+W_NO_ARC = "test_a_summary_for_no_arc_shows_the_shared_list_and_no_arcs"
+W_BOTH = "test_one_handoff_rewrites_both_lists_in_one_commit"
+W_STALE = "test_a_shared_list_another_session_rewrote_is_not_overwritten"
+W_ELSEWHERE = "test_from_another_branch_the_arcs_list_is_its_branchs_and_the_shared_list_is_this_checkouts"
+W_TWO = "test_two_arcs_merge_cleanly_when_each_writes_its_own_list"
+W_CLOSE = "test_closing_an_arc_prints_its_watch_list_with_the_base_a_promotion_needs"
 # step 2.3 — what the counting steps count (test_resume_counts.py; the local coder's four functions)
 COUNTS, TCN = "src/sessiontracking/resume/counts.py", "test_resume_counts.py"
 CN_SHARES_ITS_LINE = _ids("test_a_marker_with_other_text_on_its_line_is_not_a_block",
@@ -2525,18 +2535,18 @@ MUTATIONS = [
      '        hits = SubprocessGit(repo_root).grep_tracked(f"<!-- {REF_PREFIX}:")\n',
      '        SubprocessGit(repo_root).current_branch()\n'
      '        hits = SubprocessGit(repo_root).grep_tracked(f"<!-- {REF_PREFIX}:")\n', {CK_ONE}, TCS),
-    ("CC1 a line is not checked when the config loads", RESUME_CONFIG,
+    ("CG1 a line is not checked when the config loads", RESUME_CONFIG,
      "        check_line(line, LINE_PLACEHOLDERS[kind])\n", "        pass\n",
      {CC_UNKNOWN, CC_NO_KEY} | _ids(CC_NO_COUNT, "open_tasks", "ref_keys"), TCS),
-    ("CC2 the ref-key count may name {key}", RESUME_CONFIG,
+    ("CG2 the ref-key count may name {key}", RESUME_CONFIG,
      '"ref_keys": ("count",)}', '"ref_keys": ("count", "key")}', {CC_NO_KEY}, TCS),
-    ("CC3 a task count needs no role", RESUME_CONFIG,
+    ("CG3 a task count needs no role", RESUME_CONFIG,
      '    if kind == "open_tasks" and not raw.get("role"):\n', "    if False:\n", {CC_NO_ROLE}, TCS),
-    ("CC4 a counting step with no line is not told so", RESUME_CONFIG,
+    ("CG4 a counting step with no line is not told so", RESUME_CONFIG,
      "    if line is None:\n", "    if False:\n", _ids(CC_NO_LINE, "open_tasks", "ref_keys"), TCS),
-    ("CC5 a line that is not text reaches the check", RESUME_CONFIG,
+    ("CG5 a line that is not text reaches the check", RESUME_CONFIG,
      "    if not isinstance(line, str):\n", "    if False:\n", _ids(CC_NOT_TEXT, "int", "list", "dict"), TCS),
-    ("CC6 resume.yaml version 2 loads", RESUME_CONFIG,
+    ("CG6 resume.yaml version 2 loads", RESUME_CONFIG,
      "    if version == SUPPORTED_RESUME_SCHEMA:\n", "    if version in (SUPPORTED_RESUME_SCHEMA, 2):\n",
      {CC_VERSION}, TCS),
     # step 2.3 — what is counted (test_resume_counts.py); predicted before their first run. CN12 and CN13 are
@@ -2584,6 +2594,31 @@ MUTATIONS = [
      TCN),
     ("CN13 the placeholders a step fills are listed without commas", COUNTS,
      "{', '.join(", "{' '.join(", {"test_a_placeholder_the_step_does_not_fill_is_refused_by_name"}, TCN),
+    # step 2.4 — the watch list (test_watch_list.py); predicted before their first run. WL1–WL4 are the
+    # mutations of RA3, RB5, G1 and CC21, shown to reach this scenario too.
+    ("WL1 an arc's watch list is asked for when no arc is named", STEPS,
+     '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n",
+     {W_NO_ARC} | _ids(W_TWO, "own-lists-only"), TWL),
+    ("WL2 the shared watch list is read from the arc's branch", STEPS,
+     '    if ctx.arc_on_ref is not None and role.get("scope") == "arc":\n', "    if ctx.arc_on_ref is not None:\n",
+     {W_ELSEWHERE}, TWL),
+    ("WL3 a shared watch list written against an old read is overwritten", ORCHESTRATOR,
+     "    if now != base:\n", "    if False:\n", {W_STALE}, TWL),
+    ("WL4 close prints the shared lists too", CLOSING,
+     '            if spec.get("scope") == "arc" and (spec.get("locator") or {}).get("type") == REF_BLOCK]\n',
+     '            if (spec.get("locator") or {}).get("type") == REF_BLOCK]\n', {W_CLOSE}, TWL),
+    ("WL5 an arc's watch list is scaffolded under the ref prefix", LOCATOR,
+     '    return ARC_PREFIX if role.get("scope") == "arc" else REF_PREFIX\n', "    return REF_PREFIX\n", {W_NEW}, TWL),
+    ("WL6 an arc's handoff drops what it says of a shared list", SCHEMA2,
+     '        spec = target.register[role]\n        if is_task_append(target.register, role):\n',
+     '        spec = target.register[role]\n        if spec["scope"] != "arc":\n            continue\n'
+     '        if is_task_append(target.register, role):\n',
+     {W_BOTH, W_STALE} | _ids(W_TWO, "shared-list-too"), TWL),
+    ("WL7 an arc's handoff drops what it says of the arc's own list", SCHEMA2,
+     '        spec = target.register[role]\n        if is_task_append(target.register, role):\n',
+     '        spec = target.register[role]\n        if spec["scope"] == "arc":\n            continue\n'
+     '        if is_task_append(target.register, role):\n',
+     {W_BOTH, W_ELSEWHERE, W_CLOSE} | _ids(W_TWO, "own-lists-only"), TWL),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,
