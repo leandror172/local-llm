@@ -70,7 +70,8 @@
   its whole file) and `ref_keys` (`line:`; ref blocks of git-TRACKED markdown, an opening marker
   alone on its line, one `git grep`). A `line:` is filled by literal replacement of `{count}` and
   `{key}` and checked at load. They replace the two bash `run:` steps, but NOT in the shipped
-  `files/resume.yaml` before 5.4 (user ruling). An absent block prints the fallback, not 0.
+  `files/resume.yaml` before 5.4 (user ruling). An absent block prints the step's `fallback:`,
+  not 0 — and NOTHING when the step has no fallback, so give each one.
 - **A whole-file oficina edit can BREAK a module docstring, not only delete it** (step 2.3): the
   opening quotes became a comment mark in both iterations, so nothing compiled and the loop never
   saw a test. What worked: ask for the part of the file BELOW the frozen header and assemble it.

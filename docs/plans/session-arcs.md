@@ -705,6 +705,8 @@ Windows runs them in PowerShell**, where none of this works (neither tested here
    `st-resume --hook` is the same string on every platform.
 3. **The shipped `resume.yaml` uses built-in step kinds only** — the two bash `run:` steps become
    native kinds. `run:` stays available, at the repo's own risk of being platform-specific.
+   *(Built at step 2.3, 2026-12-08: `kind: open_tasks` and `kind: ref_keys`; they go into the
+   shipped file at 5.4 — the build plan's 2.3 row has the two steps as they will be written.)*
 4. **Regions are fetched through the package, not `ref-lookup.sh`** — e.g. `st-resume --region
    <role>`. **This also serves ARC-D12:** the stale-base check needs a fetch that returns each
    region's hash, so one new command covers both Windows and concurrency.
