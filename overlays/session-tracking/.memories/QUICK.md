@@ -65,6 +65,15 @@
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout
   plus each open arc's bound branch). Neither is in the shipped `files/resume.yaml` yet (AB-D13).
   `keys.scan_arcs` now costs three git processes whatever the number of refs (0.3 s on 34).
+- **Two counting step kinds since step 2.3** (`resume/counts.py`), new kinds of resume.yaml
+  `version: 1` — `open_tasks` (`role:` + `line:`; an append role counts its block, a checkoff role
+  its whole file) and `ref_keys` (`line:`; ref blocks of git-TRACKED markdown, an opening marker
+  alone on its line, one `git grep`). A `line:` is filled by literal replacement of `{count}` and
+  `{key}` and checked at load. They replace the two bash `run:` steps, but NOT in the shipped
+  `files/resume.yaml` before 5.4 (user ruling). An absent block prints the fallback, not 0.
+- **A whole-file oficina edit can BREAK a module docstring, not only delete it** (step 2.3): the
+  opening quotes became a comment mark in both iterations, so nothing compiled and the loop never
+  saw a test. What worked: ask for the part of the file BELOW the frozen header and assemble it.
 - **`st-arc` is complete since step 1.8** (`src/sessiontracking/arcs/`, AB-D22): `start
   [--worktree]`, `adopt`, `bind`, `close`, `list`, schema 2 only, each writing subcommand ONE
   commit or nothing. Its launcher is on PATH only after `uv tool install --editable` is re-run.

@@ -200,6 +200,20 @@ mutation rows that had not been re-derived; and three new suites passed on their
 was shown red against the previous engine (`git archive HEAD` on `PYTHONPATH`) before it was
 trusted. Next: step 2.3 (resume.yaml v2, local coder) and 2.4 (the watch list). *(T-132 compaction still owed.)*
 
+Session 149 (2026-12-08): **Session-arcs step 2.3 BUILT** on `feat/session-arcs` — the two bash
+`run:` steps of resume.yaml are step kinds: `open_tasks` (takes a `role:`; an append role counts its
+block, a checkoff role its whole file) and `ref_keys` (ref blocks of git-tracked markdown, an opening
+marker alone on its line). Four user rulings first, each measured on the five repos: role-taking
+count shipped on the block, native tracked count, **no schema bump**, and the shipped
+`files/resume.yaml` **waits for 5.4**. **"222 ref keys" was never 222** — an empty key, two example
+keys from prose, two keys in gitignored files; the new number is 217, and the package's own
+"marker anywhere in a line" rule would have said 224. **The local coder:** a whole-file oficina
+run failed (verdict 0) by BREAKING the module docstring's opening quotes in both iterations, so the
+loop never reached a test; asking for the part of the file below the frozen header passed 90/90
+(verdict 1). Overlays suite 1670 → **1802**; 34 new mutation rows, all caught as predicted. llm's
+summary went from 7–12 s to under 2 s with the two kinds in a scratch config. Next: 2.4 (the watch
+list), then the Phase 2 Exit. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
