@@ -11,8 +11,9 @@ nothing), unless `omit_if_empty` says the whole section should disappear.
 
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.entry import EntryError, number_of, parse_entry
@@ -87,17 +88,23 @@ def _produce_region(step: Step, ctx: "Context") -> str:
     """
     if not step.role:
         return ctx.ref_lookup(step.ref_key)
+    return _role_interior(ctx, step.role, _require_role(ctx, step.role))
 
-    role = _require_role(ctx, step.role)
+
+def _role_interior(ctx: "Context", name: str, role: Dict[str, Any]) -> str:
+    """The interior of the region ``role`` (named ``name``) locates — THE one reader of a role's region,
+    for a `region` step and for `log_next`'s arc Next alike: an arc's role from the arc's ref when the
+    arc is read from one, everything else from the working tree. "" when the block is absent; a missing
+    file is a wrong path in the register."""
     target = ctx.files_root / role["file"]
     if ctx.arc_on_ref is not None and role.get("scope") == "arc":
         text = ctx.arc_on_ref.read(target)
         if text is None:
-            raise StepError(f"role {step.role!r} points at a file {ctx.arc_on_ref.ref} does not hold: "
+            raise StepError(f"role {name!r} points at a file {ctx.arc_on_ref.ref} does not hold: "
                             f"{ctx.arc_on_ref.name(target).partition(':')[2]}")
         return _interior_of(role, text)
     if not target.exists():
-        raise StepError(f"role {step.role!r} points at missing file: {target}")
+        raise StepError(f"role {name!r} points at missing file: {target}")
     return _region_interior(role, target)
 
 
@@ -142,11 +149,10 @@ def _produce_log_next(step: Step, ctx: "Context") -> str:
     A fixed kind, not a `run: awk …`, because the overlay owns session-log.md's
     structure and has already changed it once (latest-only + slugged archive).
 
-    Under register schema 2 there is no session log: the newest ENTRY of ``ctx.sessions`` is read,
-    and the step's ``role:`` is not looked at (step 2.1).
+    Under register schema 2 there is no session log: see ``_next_from_the_entries``.
     """
     if ctx.sessions is not None:
-        return _newest_entry_next(ctx.sessions, ctx.arc_on_ref)
+        return _next_from_the_entries(step, ctx)
     role = ctx.register.get(step.role or "log-entry")
     if role is None:
         raise StepError("log_next needs a register role naming the session log file")
@@ -192,26 +198,109 @@ def _extract_next_section(text: str) -> str:
     return "\n".join([entry[0]] + _next_block_lines(entry))
 
 
-def _newest_entry_next(sessions: Path, on_ref=None) -> str:
-    """One heading line naming the newest entry in ``sessions``, then its ``### Next`` section; ""
-    when the folder holds no entry. Newest is by NUMBER: ``10-…`` is after ``9-…``. An entry that
-    cannot be read is SAID, in the section's place — resume displays, and one broken file must not
-    take the summary down; an older entry is never shown as if it were the newest.
+def _next_from_the_entries(step: Step, ctx: "Context") -> str:
+    """`log_next` under register schema 2, where sessions are ENTRIES (step 2.1) and an arc keeps its
+    Next in a region of its context file, never in its entry (AB-D19; ruled by the user 2026-12-09).
+
+    The step's ``role:``, when it has one, must be a ``scope: arc`` role — checked first, arc named or
+    not, so a schema-1 ``role: log-entry`` carried over fails loudly instead of dropping the Next.
+    With no arc named: the newest no-arc entry's heading and its own ``### Next``; the role is not read.
+    For an arc: the newest entry's heading, then that role's region as the arc's Next — or, with no
+    ``role:``, one line saying the arc's Next is not shown and what to add."""
+    next_role = _require_an_arc_next_role(ctx, step.role) if step.role else None
+    newest = _newest_entry(ctx.sessions, ctx.arc_on_ref)
+    if ctx.arc is None:
+        return "" if newest is None else "\n".join([newest.heading, *newest.own_next])
+    heading = None if newest is None else newest.heading
+    if next_role is None:
+        return "\n".join([*([heading] if heading is not None else []), _next_not_shown(ctx)])
+    return arc_next_section(heading, _role_interior(ctx, step.role, next_role).splitlines())
+
+
+def arc_next_section(heading: Optional[str], next_lines: Sequence[str]) -> str:
+    """The text a `log_next` step shows for an arc: ``heading`` — the newest entry's heading line, or
+    the line saying it cannot be read; ``None`` when the arc has no entry yet — then a ``### Next``
+    line and ``next_lines``, the lines of the arc's Next region, as written but with trailing blank
+    lines shed. A region with no line holding anything but whitespace has NO content: then there is no
+    ``### Next`` line at all, and with no heading either the text is "" (the step's fallback). Lines
+    are joined with ``\\n``, with no newline at the end; ``next_lines`` is not modified."""
+    trimmed_lines = list(next_lines)
+    while trimmed_lines and not trimmed_lines[-1].strip():
+        trimmed_lines.pop()
+
+    output_lines = []
+    if heading is not None:
+        output_lines.append(heading)
+    if trimmed_lines:
+        output_lines.append("### Next")
+        output_lines.extend(trimmed_lines)
+
+    return "\n".join(output_lines)
+
+
+@dataclass(frozen=True)
+class _NewestEntry:
+    """The newest entry of a sessions folder, as `log_next` shows it."""
+
+    #: Its heading line — or, when it cannot be read, the line saying so.
+    heading: str
+    #: Its own ``### Next`` section's lines; () when it has none or cannot be read.
+    own_next: Tuple[str, ...]
+
+
+def _newest_entry(sessions: Path, on_ref=None) -> Optional[_NewestEntry]:
+    """The newest entry in ``sessions``; ``None`` when the folder holds no entry. Newest is by NUMBER:
+    ``10-…`` is after ``9-…``. An entry that cannot be read is SAID, in its heading's place — resume
+    displays, and one broken file must not take the summary down; an older entry is never shown as if
+    it were the newest.
 
     With ``on_ref`` (``arcref.ArcOnRef``) the folder is the one that ref holds, not the working tree's."""
     names = on_ref.files_in(sessions) if on_ref is not None else _files_in(sessions)
     entries = [(number_of(name), name) for name in names if name.endswith(".md") and number_of(name)]
     if not entries:
-        return ""
+        return None
     newest = sessions / max(entries)[1]
     shown = on_ref.name(newest) if on_ref is not None else str(newest)
     try:
         text = on_ref.read(newest) if on_ref is not None else fileio.read_text(newest)
         entry = parse_entry(text, source=shown)
     except (EntryError, UnicodeDecodeError) as exc:
-        return f"(the newest entry, {shown}, cannot be read: {exc.__cause__ or exc})"
+        return _NewestEntry(f"(the newest entry, {shown}, cannot be read: {exc.__cause__ or exc})", ())
     heading = f"## {entry.written.date().isoformat()} - {entry.handle}: {entry.title}"
-    return "\n".join([heading] + _next_section(entry.body))
+    return _NewestEntry(heading, tuple(_next_section(entry.body)))
+
+
+#: Where an arc's Next is, said wherever a step cannot show it (AB-D19).
+_AN_ARCS_NEXT_IS = "Under register schema 2 an arc keeps its Next in its context file, not in a session entry:"
+
+
+def _require_an_arc_next_role(ctx: "Context", name: str) -> Dict[str, Any]:
+    """The ``scope: arc`` role a `log_next` step names. Any other is a CONFIG error, said with the fix
+    — as a `region` step naming an unknown role is (``_require_role``)."""
+    role = ctx.register.get(name)
+    if role is not None and role.get("scope") == "arc":
+        return role
+    what = ("which this repo's register does not define" if role is None
+            else f"which is `scope: {role.get('scope')}`, not an arc's")
+    raise StepError(
+        f"resume step log_next names register role {name!r}, {what}. {_AN_ARCS_NEXT_IS} name the "
+        f"`scope: arc` role that holds an arc's Next — {_arc_scoped_roles(ctx.register)}."
+    )
+
+
+def _next_not_shown(ctx: "Context") -> str:
+    """The line a `log_next` step with no ``role:`` prints for an arc, in its Next's place."""
+    return (f"(arc {ctx.arc!r} keeps its Next in its context file, and this log_next step names no role to "
+            f"read it from: add `role:` naming the arc-scoped role that holds it — "
+            f"{_arc_scoped_roles(ctx.register)})")
+
+
+def _arc_scoped_roles(register: Dict[str, Any]) -> str:
+    """The register's ``scope: arc`` roles, said for someone choosing one."""
+    names = sorted(name for name, role in register.items() if role.get("scope") == "arc")
+    if not names:
+        return "this register has no arc-scoped role: add one to .claude/handoff/registry.yaml"
+    return f"this register's arc-scoped roles: {', '.join(names)}"
 
 
 def _files_in(folder: Path) -> List[str]:

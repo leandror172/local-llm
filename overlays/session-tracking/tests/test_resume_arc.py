@@ -8,7 +8,10 @@ resume.yaml v2 is step 2.3). Under a schema-2 register:
   NAMED arc's file, and with no arc named the step is skipped whole — no title, no fallback;
 - `log_next` reads session ENTRIES, not session-log.md: the newest entry of the arc (by NUMBER —
   1000 is after 999 — and only `.md` files), or with no arc named the newest entry outside any arc. It prints one heading line,
-  then the entry's `### Next` section and nothing after it;
+  then — with no arc named — the entry's `### Next` section and nothing after it; for an arc, the arc's
+  Next REGION, which its step's `role:` names (the Phase 2 Exit's finding 1, ruled 2026-12-09 — an arc's
+  entry holds no Next; the rest of that rule is tests/test_resume_arc_next.py). The fixture's arc entries
+  DO carry a `### Next`, which no handoff writes: under an arc it must not be shown;
 - the arc is named positionally (`st-resume alpha`); `--arc alpha` says the same;
 - the summary opens with a line naming the arc (slice C — where the checkout stands to it is
   tests/test_resume_arc_where.py; these folders are no repository, so the line says nothing of it).
@@ -46,6 +49,11 @@ roles:
     file: arcs/{arc}/context.md
     locator: {type: ref_block, key: guide}
     write_mode: replace
+  arc-next:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: next}
+    write_mode: replace
 """
 CONFIG = """\
 version: 1
@@ -59,7 +67,7 @@ steps:
     title: "-- arc status --"
     fallback: "(no arc status)"
   - kind: log_next
-    role: log-entry
+    role: arc-next
     title: "-- last session --"
     fallback: "(no entry yet)"
   - kind: region
@@ -84,9 +92,10 @@ def _write(path: Path, text: str) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
-def _arc_context(name: str) -> str:
+def _arc_context(name: str, next_text: str) -> str:
     return (f"<!-- arc:status -->\n{name} status line\n<!-- /arc:status -->\n\n"
-            f"<!-- arc:guide -->\n{name} guide row\n<!-- /arc:guide -->\n")
+            f"<!-- arc:guide -->\n{name} guide row\n<!-- /arc:guide -->\n\n"
+            f"<!-- arc:next -->\n{next_text}<!-- /arc:next -->\n")
 
 
 def _entry(handle: str, title: str, day: int, next_items, gotchas=()) -> str:
@@ -95,10 +104,11 @@ def _entry(handle: str, title: str, day: int, next_items, gotchas=()) -> str:
     return dump_entry(Entry(handle, title, written, slots.summary, render_body(slots)))
 
 
-def _add_arc(project: Path, name: str, key: str, entries=()) -> None:
+def _add_arc(project: Path, name: str, key: str, entries=(), next_text: str = None) -> None:
+    """``next_text`` is the interior of the arc's Next region; by default one line naming the arc."""
     folder = project / TRACK / "arcs" / name
     _write(folder / "arc.yaml", f"key: {key}\nstatus: open\nbranch: {name}\ncreated: 2026-12-01\n")
-    _write(folder / "context.md", _arc_context(name))
+    _write(folder / "context.md", _arc_context(name, f"{name}'s next, from its context\n" if next_text is None else next_text))
     for number, title, day, next_items, gotchas in entries:
         _write(folder / "sessions" / f"{entry_stem(number, title)}.md",
                _entry(f"{key}#{number}", title, day, next_items, gotchas))
@@ -118,7 +128,7 @@ def project(tmp_path) -> Path:
     _write(root / TRACK / "arcs" / "alpha" / "sessions" / "1002-crashed.md.st-tmp", "half a file")
     _add_arc(root, "beta", "ZB", [(1, "First of beta", 7, ["beta goes on"], [])])
     _write(root / TRACK / "sessions" / f"{entry_stem(144, 'Outside')}.md",
-           _entry("s144", "Outside", 4, ["no-arc goes on"], []))
+           _entry("s144", "Outside", 4, ["no-arc goes on"], ["mind the no-arc gap"]))  # a section after its Next
     return root
 
 
@@ -138,9 +148,10 @@ def test_an_arc_summary_shows_the_shared_regions_and_the_named_arcs_and_no_other
         "arc 'alpha' (ZA): open, bound to branch 'alpha'.",     # no repository here: nothing about the checkout
         "-- shared --", "shared status line",
         "-- arc status --", "alpha status line",
-        "-- last session --", "## 2026-12-06 - ZA#1000: Newest", "### Next", "", "- alpha goes on", "- then this",
+        "-- last session --", "## 2026-12-06 - ZA#1000: Newest", "### Next", "alpha's next, from its context",
         "-- arc guide --", "alpha guide row",
     ]
+    assert "alpha goes on" not in out  # the entry's own Next: an arc's Next is its region (inverted 2026-12-09)
 
 
 def test_the_arc_flag_says_the_same_as_the_positional_name(project, capsys):
@@ -159,7 +170,7 @@ def test_two_different_arc_names_are_refused(project, capsys):
 
 
 def test_an_arc_with_no_entry_yet_prints_the_steps_fallback(project, capsys):
-    _add_arc(project, "gamma", "ZG")
+    _add_arc(project, "gamma", "ZG", next_text="")  # empty, as `st-arc start` scaffolds it
 
     rc, out, _ = _run(project, "gamma", capsys=capsys)
 

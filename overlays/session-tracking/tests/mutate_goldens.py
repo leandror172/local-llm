@@ -550,6 +550,27 @@ RA_ABSENT = "test_an_arc_that_is_not_in_this_checkout_is_refused_naming_its_file
 RA_UNREADABLE = "test_an_arc_whose_record_cannot_be_read_is_refused"
 RA_NO_ARC = {"test_without_an_arc_the_steps_of_arc_roles_are_skipped_whole_and_next_is_the_no_arc_entrys",
              "test_without_an_arc_and_without_an_entry_outside_any_arc_the_fallback_is_printed"}
+# the Phase 2 Exit's finding 1 — an arc's Next under `log_next` (test_resume_arc_next.py)
+TAN = "test_resume_arc_next.py"
+N_HEAD = "test_an_arcs_last_session_is_its_newest_entrys_heading_then_the_arcs_next"
+N_REF = "test_an_arc_read_from_its_branch_has_its_next_read_from_there_too"
+N_WT = "test_the_working_tree_is_read_when_it_holds_the_arc"
+N_LACKS = _ids("test_a_role_the_register_lacks_is_refused_saying_what_to_name", "arc-named", "no-arc")
+N_SHARED = _ids("test_a_role_that_is_not_arc_scoped_is_refused_saying_what_to_name", "arc-named", "no-arc")
+N_NONE = "test_a_register_with_no_arc_scoped_role_is_told_to_add_one"
+N_NO_ROLE = "test_with_no_role_an_arcs_last_session_says_its_next_is_not_shown_and_what_to_add"
+N_NO_ROLE_NO_ENTRY = "test_with_no_role_and_no_entry_yet_an_arc_still_says_its_next_is_not_shown"
+N_NO_ROLE_NO_ARC = "test_with_no_role_and_no_arc_the_no_arc_entrys_own_next_is_shown"
+N_NO_ARC = "test_with_no_arc_named_the_arcs_next_role_is_checked_not_read"
+N_EMPTY = "test_an_empty_next_region_as_start_scaffolds_it_shows_the_heading_alone"
+N_BLANK = "test_a_next_region_of_blank_lines_only_is_an_empty_one"
+N_NEXT_ALONE = "test_no_entry_yet_but_a_next_shows_the_next_lines_alone"
+N_FALLBACK = "test_no_entry_and_no_next_prints_the_steps_fallback"
+N_BROKEN = "test_an_entry_that_cannot_be_read_is_said_in_the_headings_place_and_the_next_still_follows"
+N_SECTION = "test_the_section_is_the_heading_then_the_next_when_the_region_has_content"
+N_IN_PLACE = "test_the_regions_lines_are_not_changed_in_place"
+#: Every refusal of a role that is not an arc's Next role.
+N_REFUSED = N_LACKS | N_SHARED | {N_NONE}
 EL_CLOSED = "test_a_ref_that_closed_the_arc_in_a_commit_head_lacks_is_news"
 EL_BOUND = "test_a_ref_that_bound_the_arc_onward_in_a_commit_head_lacks_is_news"
 EL_OLDER = "test_a_differing_record_whose_last_change_is_in_heads_history_is_not_news"
@@ -2367,9 +2388,11 @@ MUTATIONS = [
     ("RA1 the newest entry is the last by NAME", STEPS,
      "    newest = sessions / max(entries)[1]\n", "    newest = sessions / max(name for _, name in entries)\n",
      {RA_SUMMARY, RA_BROKEN}, TR),
+    # Re-derived 2026-12-09 (finding 1): under an arc the entry's own Next is no longer shown, so the arc
+    # summary went green; the no-arc entry gained a Gotchas section, which a Next run on to the end shows.
     ("RA2 Next runs on to the end of the entry", STEPS,
      '        if line.startswith("### "):\n            break\n        section.append(line)\n', "        section.append(line)\n",
-     {RA_SUMMARY}, TR),
+     {"test_without_an_arc_the_steps_of_arc_roles_are_skipped_whole_and_next_is_the_no_arc_entrys"}, TR),
     ("RA3 an arc role's step is not skipped when no arc is named", STEPS,
      '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n", RA_NO_ARC, TR),
     ("RA4 an arc's Next is read from the sessions outside any arc", RESUME_CLI,
@@ -2619,6 +2642,51 @@ MUTATIONS = [
      '        spec = target.register[role]\n        if spec["scope"] == "arc":\n            continue\n'
      '        if is_task_append(target.register, role):\n',
      {W_BOTH, W_ELSEWHERE, W_CLOSE} | _ids(W_TWO, "own-lists-only"), TWL),
+    # the Phase 2 Exit's finding 1 — under an arc `log_next` shows the arc's Next region
+    # (test_resume_arc_next.py; NX8 on test_resume_arc.py); predicted before their first run
+    ("NX1 the step's role is not checked", STEPS,
+     "    next_role = _require_an_arc_next_role(ctx, step.role) if step.role else None\n",
+     "    next_role = ctx.register.get(step.role) if step.role else None\n", N_REFUSED, TAN),
+    ("NX2 a shared role passes for an arc's Next", STEPS,
+     '    if role is not None and role.get("scope") == "arc":\n        return role\n',
+     "    if role is not None:\n        return role\n", N_SHARED, TAN),
+    ("NX3 the role is checked only when an arc is named", STEPS,
+     "    next_role = _require_an_arc_next_role(ctx, step.role) if step.role else None\n",
+     "    next_role = _require_an_arc_next_role(ctx, step.role) if step.role and ctx.arc is not None else None\n",
+     _ids("test_a_role_the_register_lacks_is_refused_saying_what_to_name", "no-arc")
+     | _ids("test_a_role_that_is_not_arc_scoped_is_refused_saying_what_to_name", "no-arc") | {N_NONE}, TAN),
+    ("NX4 the arc's Next region is not read", STEPS,
+     "    return arc_next_section(heading, _role_interior(ctx, step.role, next_role).splitlines())\n",
+     "    return arc_next_section(heading, [])\n", {N_HEAD, N_REF, N_WT, N_NEXT_ALONE, N_BROKEN}, TAN),
+    ("NX5 the arc's Next has a reader of its own, the working tree's", STEPS,
+     "_role_interior(ctx, step.role, next_role)", '_region_interior(next_role, ctx.files_root / next_role["file"])',
+     {N_REF}, TAN),
+    ("NX6 with no role an arc's Next is dropped without a word", STEPS,
+     '        return "\\n".join([*([heading] if heading is not None else []), _next_not_shown(ctx)])\n',
+     '        return "" if heading is None else heading\n', {N_NO_ROLE, N_NO_ROLE_NO_ENTRY}, TAN),
+    ("NX7 with no arc named the arc's path is taken", STEPS,
+     '    if ctx.arc is None:\n        return "" if newest is None else', '    if False:\n        return "" if newest is None else',
+     {N_NO_ARC, N_NO_ROLE_NO_ARC}, TAN),
+    ("NX8 under an arc the entry's own Next is shown too", STEPS,
+     "    heading = None if newest is None else newest.heading\n",
+     '    heading = None if newest is None else "\\n".join([newest.heading, *newest.own_next])\n', {RA_SUMMARY}, TR),
+    ("NX9 a line of spaces is content", STEPS,
+     "    while trimmed_lines and not trimmed_lines[-1].strip():\n", "    while trimmed_lines and not trimmed_lines[-1]:\n",
+     {N_BLANK} | _ids(N_SECTION, "blank-region", "neither-blank", "trailing-blanks-shed-inner-kept"), TAN),
+    ("NX10 every blank line of the Next is dropped", STEPS,
+     "        output_lines.extend(trimmed_lines)\n", "        output_lines.extend(line for line in trimmed_lines if line.strip())\n",
+     _ids(N_SECTION, "trailing-blanks-shed-inner-kept", "leading-blank-kept"), TAN),
+    ("NX11 the region's lines are trimmed in place", STEPS,
+     "    trimmed_lines = list(next_lines)\n", "    trimmed_lines = next_lines\n", {N_IN_PLACE}, TAN),
+    ("NX12 an empty Next region still prints its title line", STEPS,
+     '    if trimmed_lines:\n        output_lines.append("### Next")\n', '    if True:\n        output_lines.append("### Next")\n',
+     {N_EMPTY, N_BLANK, N_FALLBACK} | _ids(N_SECTION, "empty-region", "blank-region", "neither", "neither-blank"), TAN),
+    ("NX13 the refusal does not say which roles to name", STEPS,
+     "role that holds an arc's Next — {_arc_scoped_roles(ctx.register)}.\"", "role that holds an arc's Next.\"",
+     N_REFUSED, TAN),
+    ("NX14 every role is offered as an arc's", STEPS,
+     '    names = sorted(name for name, role in register.items() if role.get("scope") == "arc")\n',
+     "    names = sorted(register)\n", N_REFUSED | {N_NO_ROLE, N_NO_ROLE_NO_ENTRY}, TAN),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,

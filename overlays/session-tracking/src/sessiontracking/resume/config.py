@@ -7,7 +7,7 @@ Schema (R-D2, fixed vocabulary + a `run:` escape hatch):
       - kind: text        lines: [...]                       # literal; {date} substituted
       - kind: region      role: <register-role>              # resolved via the register
                           ref_key: <ref:KEY>                 # ...or a raw key (see below)
-      - kind: log_next    role: <register-role>              # newest session-log ### Next
+      - kind: log_next    role: <register-role>              # the last session's Next (below)
       - kind: git_log     count: 5
       - kind: git_status
       - kind: arcs                                           # the open-arc list (register schema 2)
@@ -24,6 +24,13 @@ omit_if_empty (skip the step entirely, title included), trailing_blank.
 A step earns a FIXED kind when the overlay owns the invariant it depends on:
 `log_next` parses session-log.md's structure (overlay-owned, already changed once);
 `git_log` pins plain `git` because `rtk git log` silently drops merge commits.
+`log_next` under register schema 1 reads the newest session-log entry's `### Next` from the file of
+its `role:` (default `log-entry`). Under schema 2 it reads the newest session ENTRY's heading: with no
+arc named, then that entry's own `### Next`; for an arc, then the Next REGION of the `scope: arc` role
+its `role:` names — an arc's entry holds no Next (AB-D19; ruled 2026-12-09). There a `role:` that is
+not an arc-scoped role of the register is refused, arc named or not — a schema-1 `role: log-entry`
+fails loudly instead of dropping the Next; with no `role:`, an arc's summary says its Next is not
+shown. Checked at render, not here: the config is loaded before the register.
 `open_tasks` and `ref_keys` (session-arcs step 2.3; ARC-D17 item 3) were two bash `run:` steps
 until the register knew where a repo's tasks are filed and the package could count ref blocks.
 An `open_tasks` step names a ROLE: an append role (a `ref_block`) counts the open task lines of

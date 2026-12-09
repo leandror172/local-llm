@@ -7,7 +7,8 @@ working tree." Which ref is that branch (user, 2026-12-08): the SELF-CONSISTENT 
 holding a record of the arc, the one whose `arc.yaml` names that same branch; a local branch before
 its remote-tracking copy. With none, or several, resume says what each ref says and reads none.
 
-What is read from the ref is the ARC's: its `scope: arc` regions and its session entries. Shared
+What is read from the ref is the ARC's: its `scope: arc` regions — its Next region among them, which
+`log_next` shows under the entry's heading (the Phase 2 Exit's finding 1) — and its session entries. Shared
 regions are this checkout's own, always. Nothing is fetched, and nothing in the working tree is
 written. When the folder IS in the working tree it is read from there, whatever other refs hold
 (slice A).
@@ -41,6 +42,11 @@ roles:
     file: arcs/{arc}/context.md
     locator: {type: ref_block, key: status}
     write_mode: replace
+  arc-next:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: next}
+    write_mode: replace
 """
 CONFIG = """\
 version: 1
@@ -53,7 +59,7 @@ steps:
     title: "-- arc status --"
     fallback: "(no arc status)"
   - kind: log_next
-    role: log-entry
+    role: arc-next
     title: "-- last session --"
     fallback: "(no entry yet)"
 """
@@ -92,6 +98,14 @@ def _status(text: str) -> str:
     return f"<!-- arc:status -->\n{text}\n<!-- /arc:status -->\n"
 
 
+def _next(text: str) -> str:
+    """The arc's Next region; ``""`` leaves it empty, as `st-arc start` scaffolds it."""
+    return f"<!-- arc:next -->\n{text + chr(10) if text else ''}<!-- /arc:next -->\n"
+
+
+ALPHAS_NEXT = "alpha's next, on alpha"
+
+
 def _record(branch: str) -> str:
     return f"key: ZA\nstatus: open\nbranch: {branch}\ncreated: 2026-12-01\n"
 
@@ -102,9 +116,9 @@ def _entry(number: int, title: str, next_item: str) -> str:
     return dump_entry(Entry(f"ZA#{number}", title, written, slots.summary, render_body(slots)))
 
 
-def _write_arc(repo: Path, branch: str, status: str, entries) -> None:
+def _write_arc(repo: Path, branch: str, status: str, entries, next_text: str = ALPHAS_NEXT) -> None:
     _put(repo, ARC_FILE, _record(branch))
-    _put(repo, f"{ARC_DIR}/context.md", _status(status))
+    _put(repo, f"{ARC_DIR}/context.md", _status(status) + _next(next_text))
     for number, title, next_item in entries:
         _put(repo, f"{ARC_DIR}/sessions/{entry_stem(number, title)}.md", _entry(number, title, next_item))
 
@@ -156,7 +170,7 @@ def test_an_arc_not_in_the_working_tree_is_read_from_its_bound_branch_and_says_s
         READ_FROM.format(ref="refs/heads/alpha"),
         "-- shared --", "shared, as main has it",               # shared: this checkout's own, never the ref's
         "-- arc status --", "alpha status, on alpha",
-        "-- last session --", "## 2026-12-06 - ZA#1000: Newest", "### Next", "", "- alpha goes on",
+        "-- last session --", "## 2026-12-06 - ZA#1000: Newest", "### Next", ALPHAS_NEXT,  # the entry's own Next is not
     ]
     assert _tree(repo) == before and _git(repo, "status", "--porcelain") == ""
 
@@ -169,7 +183,7 @@ def test_with_the_local_branch_gone_its_remote_tracking_copy_is_read(repo, capsy
 
     assert rc == 0
     assert out.splitlines()[2] == READ_FROM.format(ref="refs/remotes/origin/alpha")
-    assert "alpha status, on alpha" in out and "- alpha goes on" in out
+    assert "alpha status, on alpha" in out and "ZA#1000: Newest" in out and ALPHAS_NEXT in out
 
 
 def test_the_local_branch_is_read_before_its_remote_tracking_copy(repo, capsys):
@@ -265,6 +279,8 @@ def test_a_newest_entry_on_the_ref_that_cannot_be_read_is_said_and_the_summary_g
 def test_an_arc_on_the_ref_with_no_entry_yet_prints_the_fallback(repo, capsys):
     _git(repo, "switch", "-q", "alpha")
     _git(repo, "rm", "-q", "-r", f"{ARC_DIR}/sessions")
+    _put(repo, f"{ARC_DIR}/context.md", _status("alpha status, on alpha") + _next(""))  # and no Next either
+    _git(repo, "add", f"{ARC_DIR}/context.md")
     _git(repo, "commit", "-q", "-m", "no entries")
     _git(repo, "switch", "-q", "main")
 
