@@ -394,6 +394,10 @@ both); a separate clone does **not** see it; it survives moving the clone; a pat
 
 - **Lookup order:** `SESSION_TRACKING_ROOT` (environment) → `git config sessiontracking.root` → the
   in-repo `.tracking/` default.
+  *(Build plan AB-D26, user, 2026-12-09: "the in-repo default" is `<checkout>/.tracking/` when it holds
+  a register, else `<checkout>/.claude/` — which is how this line and ARC-D3's "its default stays
+  `.claude`" both hold, and how a linked worktree finds its own folder. Not built yet: the code's
+  default is `.claude` alone.)*
 - **User-level config** keeps only a default *base* (e.g. `~/OneDrive/agent-tracking`) from which the
   installer proposes `<base>/<repo-name>`.
 - **Cost:** a fresh clone, or a deleted `.git`, loses the pointer — re-run the installer and point it
