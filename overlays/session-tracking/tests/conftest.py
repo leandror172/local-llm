@@ -34,6 +34,8 @@ ENGINE_COMMANDS = {
     "st-arc": "sessiontracking.arcs.cli",
     "st-handoff": "sessiontracking.handoff.cli",
     "st-resume": "sessiontracking.resume.cli",
+    # step 3.1: `st-tracking init --external`
+    "st-tracking": "sessiontracking.store.cli",
 }
 
 

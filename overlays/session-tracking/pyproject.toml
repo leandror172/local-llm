@@ -34,6 +34,7 @@ st-resume = "sessiontracking.resume.cli:main"
 st-harvest = "sessiontracking.handoff.harvest:main"
 st-rotate = "sessiontracking.handoff.rotation:cli"
 st-arc = "sessiontracking.arcs.cli:main"
+st-tracking = "sessiontracking.store.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

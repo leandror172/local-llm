@@ -589,6 +589,45 @@ EL_OWN_UNDO = "test_a_ref_holding_the_state_head_itself_left_and_came_back_from_
 EL_SAYS = "test_says_names_each_ref_and_where_its_record_puts_the_arc"
 #: Its fixture is a ref that CLOSED the arc: with no news there is no ref to name (EL2, EL3).
 EL_LEFTOVER = "test_leftover_names_the_first_ref_and_leaves_the_deleting_to_the_user"
+# ---- step 3.1: `st-tracking init --external` (test_tracking_init.py, test_store_layout.py) ----
+STORE_INIT = "src/sessiontracking/store/init.py"
+STORE_LAYOUT = "src/sessiontracking/store/layout.py"
+STORE_CLI = "src/sessiontracking/store/cli.py"
+TXI, TXL = "test_tracking_init.py", "test_store_layout.py"
+XS_TWO_NAMES = "test_two_projects_named_alike_never_share_one_git_data"
+XS_NEVER_TAKES = "test_a_fresh_history_never_takes_git_data_that_exists"
+XS_FOREIGN = "test_a_non_empty_folder_that_is_no_store_is_refused_and_left_alone"
+XS_SECOND_RUN = "test_a_second_run_adopts_and_writes_nothing_in_the_store"
+XS_COMMIT_FAILS = "test_a_commit_that_fails_leaves_the_pointer_unset_and_the_same_command_completes_it"
+XS_FRESH_COMMIT_FAILS = "test_a_fresh_history_that_fails_at_its_commit_is_completed_by_the_same_command"
+XS_FRESH_INIT_FAILS = "test_a_fresh_history_whose_git_init_fails_is_completed_by_the_same_command"
+XS_OWN_DATA = "test_a_store_made_with_its_own_git_data_is_adopted_without_naming_it_again"
+XS_OTHER_DATA = "test_adopting_with_another_git_data_is_refused_and_the_data_stays"
+XS_DATA_IN_FOLDER = "test_git_data_inside_the_folder_is_refused"
+XS_DATA_IN_PROJECT = "test_git_data_inside_the_project_is_refused"
+XS_LINKED = "test_from_a_linked_worktree_the_git_data_is_named_after_the_main_checkout"
+XS_IN_REPO = "test_a_project_that_tracks_in_repo_is_refused"
+XS_INSIDE = "test_a_folder_inside_the_project_is_refused_and_not_made"
+XS_OTHER_WORKTREE = "test_a_folder_inside_another_worktree_of_the_clone_is_refused"
+XS_GONE = "test_git_data_gone_is_refused_in_the_sentence_of_3_2_and_nothing_changes"
+XS_FRESH = "test_a_fresh_history_commits_every_file_of_the_folder_but_the_ignored_ones"
+XS_FRESH_PRESENT = "test_a_fresh_history_where_the_history_is_there_is_refused"
+XS_POINTER_ELSEWHERE = "test_a_pointer_naming_another_existing_folder_is_refused_before_anything_is_made"
+XS_ENV = "test_session_tracking_root_in_the_environment_is_warned_about"
+XS_REPO_NAME = "test_the_repo_name_is_read_off_the_common_dir"
+XS_LINKED_NAME = "test_a_linked_worktree_reports_the_main_checkouts_common_dir_so_the_name_is_the_same"
+XS_FALLBACK = "test_on_windows_without_localappdata_it_falls_back_to_appdata_local_in_the_home"
+XS_IN_REPO_SUBFOLDER = "test_from_a_subfolder_the_in_repo_register_at_the_top_is_found"
+XS_DEAD_POINTER = "test_the_dead_pointer_file_is_removed_only_while_it_is_still_the_one_planned"
+XS_DEAD_POINTER_REMOVED = "test_the_dead_pointer_file_is_removed_when_it_is_unchanged"
+XS_ABSENT = "test_an_absent_folder_becomes_a_store_whose_git_data_lives_outside_it"
+XS_EMPTY = "test_an_empty_folder_becomes_a_store_the_same_way"
+XS_SECOND_CLONE = "test_a_second_clone_adopts_the_folder_and_its_history_where_it_is"
+XS_MOVED = "test_the_moved_folder_is_adopted_at_its_new_place_with_its_history"
+XS_REPOINTED = "test_a_pointer_naming_a_folder_that_is_gone_is_repointed_with_a_warning"
+XS_RELATIVE = "test_a_relative_path_is_a_usage_error"
+XS_LINKED_OTHER = "test_a_linked_worktree_of_another_repository_is_refused_and_left_alone"
+XS_OWN_WORK_TREE = "test_a_checkout_whose_git_data_names_its_own_work_tree_is_refused_and_left_alone"
 GOLDENS = {
     HARVEST: "test_harvest_golden.py", HARVEST_PY: "test_harvest_golden.py",
     ROTATE: "test_rotate_golden.py", ROTATE_PY: "test_rotate_golden.py",
@@ -2726,6 +2765,139 @@ MUTATIONS = [
     ("EL8 a remote-tracking ref keeps its full name", ELSEWHERE,
      '    for prefix in ("refs/heads/", "refs/remotes/"):\n', '    for prefix in ("refs/heads/",):\n',
      {"test_short_is_the_name_git_merge_takes[refs/remotes/origin/feat/x-origin/feat/x]"}, TE),
+    # step 3.1 — `st-tracking init --external`; every set predicted before its first run
+    ("XS1 git data that exists is taken", STORE_INIT,
+     "    if os.path.lexists(data):\n", "    if False:\n", {XS_TWO_NAMES, XS_NEVER_TAKES}, TXI),
+    ("XS2 a non-empty folder passes for an empty one", STORE_LAYOUT,
+     "    return Folder(folder, FolderKind.FOREIGN, entries=entries) if entries else Folder(folder, FolderKind.EMPTY)\n",
+     "    return Folder(folder, FolderKind.EMPTY)\n", {XS_FOREIGN}, TXI),
+    ("XS3 git init runs on the adopt path too", STORE_INIT,
+     "    if planned.runs_git_init:\n        planned.folder.mkdir", "    if True:\n        planned.folder.mkdir",
+     {XS_SECOND_RUN}, TXI),
+    ("XS4 the pointer is set before the store is made", STORE_INIT,
+     '        files = _make_the_store(planned)\n        commits = int(_git(planned.folder, "rev-list", "--count", '
+     '"HEAD").strip())\n        _set_the_pointer(clone, planned)\n',
+     '        _set_the_pointer(clone, planned)\n        files = _make_the_store(planned)\n        commits = '
+     'int(_git(planned.folder, "rev-list", "--count", "HEAD").strip())\n',
+     {XS_COMMIT_FAILS, XS_FRESH_COMMIT_FAILS}, TXI),
+    ("XS5 --git-data is ignored", STORE_CLI,
+     '                            git_data=_absolute(args.git_data, "--git-data"),\n',
+     "                            git_data=None,\n",
+     {XS_OWN_DATA, XS_OTHER_DATA, XS_TWO_NAMES, XS_NEVER_TAKES, XS_DATA_IN_FOLDER, XS_DATA_IN_PROJECT,
+      "test_a_relative_path_is_a_usage_error[git-data]"}, TXI),
+    ("XS6 <repo> is the work tree's own folder name", STORE_INIT,
+     "        return repo_name(self.common_dir)\n", "        return self.top.name\n", {XS_LINKED}, TXI),
+    ("XS7 a clone that tracks in-repo is pointed away", STORE_INIT,
+     "    if registry.is_file():\n", "    if False:\n", {XS_IN_REPO, XS_IN_REPO_SUBFOLDER}, TXI),
+    ("XS8 a folder inside the repository is taken", STORE_INIT,
+     "    tree = clone.work_tree_holding(external)\n    if tree is not None:\n",
+     "    tree = clone.work_tree_holding(external)\n    if False:\n",
+     _ids(XS_INSIDE, "inside", "itself") | {XS_OTHER_WORKTREE}, TXI),
+    ("XS9 git data that is gone passes for present", STORE_LAYOUT,
+     "    if pointer is None or _exists(pointer.target):\n", "    if True:\n",
+     {XS_GONE, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS, XS_NEVER_TAKES}, TXI),
+    ("XS10 a lost history is replaced without the flag", STORE_INIT,
+     "        if not fresh:\n            raise HistoryMissing(", "        if False:\n            raise HistoryMissing(",
+     {XS_GONE}, TXI),
+    ("XS11 --fresh-history over a present history is taken as an adopt", STORE_INIT,
+     "        if fresh:\n            raise FolderRefusal(_nothing_to_replace(folder))\n        return Decision.adopt(data)\n",
+     "        return Decision.adopt(data)\n", {XS_FRESH_PRESENT}, TXI),
+    ("XS12 an unborn store's files are left untracked without a word", STORE_INIT,
+     "    if not fresh:\n        _refuse_an_unborn_store_holding_files(folder.path)\n", "", {XS_FRESH_COMMIT_FAILS}, TXI),
+    ("XS13 a fresh history commits only the .gitignore", STORE_INIT,
+     "    if planned.action == FRESH_HISTORY:\n        return _commit_everything(planned.folder)\n", "",
+     {XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
+    ("XS14 an existing .gitignore is not completed", STORE_INIT,
+     "    if missing:\n", "    if False:\n", {XS_FRESH}, TXI),
+    ("XS15 a pointer naming another existing folder is re-pointed", STORE_INIT,
+     "    if not os.path.lexists(current):\n", "    if True:\n", {XS_POINTER_ELSEWHERE}, TXI),
+    ("XS16 $SESSION_TRACKING_ROOT is not warned about", STORE_INIT,
+     "    if value is None or not value.strip():\n", "    if True:\n", {XS_ENV}, TXI),
+    ("XS17 <repo> is always the common dir's own name", STORE_LAYOUT,
+     "    if common_dir.name == DOT_GIT:\n        return common_dir.parent.name\n", "",
+     _ids(XS_REPO_NAME, "clone", "spaces") | {XS_LINKED_NAME}, TXL),
+    ("XS18 the data home ignores the platform", STORE_LAYOUT,
+     '    if os_name == "nt":\n', "    if False:\n",
+     {"test_on_windows_the_git_data_goes_under_localappdata"} | _ids(XS_FALLBACK, "unset", "empty", "whitespace"),
+     TXL),
+    ("XS19 the pointer reader follows a symlink", STORE_LAYOUT,
+     "        st = os.lstat(dot_git)\n", "        st = os.stat(dot_git)\n",
+     {"test_a_symlink_to_a_pointer_file_is_not_one"}, TXL),
+    # step 3.1, second batch (after review) — predicted before their first run
+    ("XS20 the dead pointer file is removed without the re-check", STORE_INIT,
+     "    if read_gitdir_file(dot_git) != expected or os.path.lexists(expected.target):\n", "    if False:\n",
+     _ids(XS_DEAD_POINTER, "line-changed", "target-back"), TXI),
+    ("XS21 the store's first branch follows init.defaultBranch", STORE_INIT,
+     '"init", "-q", "-b", "main", f"--separate-git-dir', '"init", "-q", f"--separate-git-dir', {XS_ABSENT}, TXI),
+    ("XS22 --fresh-history over no store makes one", STORE_INIT,
+     "        if fresh:\n            raise FolderRefusal(_nothing_to_replace(folder))\n        return Decision.create(",
+     "        return Decision.create(", {"test_a_fresh_history_with_no_store_is_refused"}, TXI),
+    ("XS23 the pointer never names this folder already", STORE_INIT,
+     "    if _same(current, external):\n", "    if False:\n",
+     {XS_SECOND_RUN, XS_FRESH, XS_FRESH_INIT_FAILS, XS_OWN_DATA}, TXI),
+    ("XS24 a re-pointed clone is not told", STORE_INIT,
+     "        return POINTER_REPOINTED, raw, [f\"", "        return POINTER_REPOINTED, raw, [] if True else [f\"",
+     {XS_REPOINTED, XS_MOVED}, TXI),
+    ("XS25 git data git will not take is adopted", STORE_INIT,
+     "    if done.returncode != 0:\n        said = (done.stderr or done.stdout).strip()\n        raise GitDataRefusal(",
+     "    if False:\n        said = (done.stderr or done.stdout).strip()\n        raise GitDataRefusal(",
+     {"test_a_pointer_file_naming_data_git_will_not_take_is_refused"}, TXI),
+    ("XS26 a non-empty folder passes for an empty one (layout)", STORE_LAYOUT,
+     "    return Folder(folder, FolderKind.FOREIGN, entries=entries) if entries else Folder(folder, FolderKind.EMPTY)\n",
+     "    return Folder(folder, FolderKind.EMPTY)\n",
+     {"test_a_non_empty_folder_with_no_dot_git_is_foreign_and_lists_what_it_holds"}, TXL),
+    ("XS27 git data that is gone passes for present (layout)", STORE_LAYOUT,
+     "    if pointer is None or _exists(pointer.target):\n", "    if True:\n",
+     {"test_missing_git_data_names_the_path_that_is_gone", "test_a_store_whose_data_is_gone"}, TXL),
+    ("XS28 a file passes for a folder", STORE_INIT,
+     "    if folder.kind is FolderKind.NOT_A_FOLDER:\n", "    if False:\n",
+     {"test_a_file_where_the_folder_should_be_is_refused"}, TXI),
+    ("XS29 a repository with its git data inside is taken", STORE_INIT,
+     "    if folder.kind is FolderKind.REPOSITORY:\n", "    if False:\n",
+     {"test_a_folder_holding_its_own_git_data_is_refused"}, TXI),
+    ("XS30 a .git file that is no pointer is taken", STORE_INIT,
+     "    if folder.kind is FolderKind.UNREADABLE_POINTER:\n", "    if False:\n",
+     {"test_a_dot_git_file_that_is_no_pointer_is_refused"}, TXI),
+    ("XS31 an unusable pointer value escapes as a setup error", STORE_INIT,
+     "    except RootError as exc:\n        raise PointerRefusal(", "    except ZeroDivisionError as exc:\n        raise PointerRefusal(",
+     {"test_a_pointer_value_that_cannot_be_used_is_refused"}, TXI),
+    ("XS32 the project is the folder init runs from", STORE_INIT,
+     "    root = Path(top.stdout.strip())\n", "    root = Path(start)\n", {XS_IN_REPO_SUBFOLDER}, TXI),
+    ("XS33 --repo-root is ignored", STORE_CLI,
+     "    start = Path(args.repo_root).absolute() if args.repo_root else Path.cwd()\n", "    start = Path.cwd()\n",
+     {"test_repo_root_names_the_project"}, TXI),
+    ("XS34 a status the CLI answers with is not documented", STORE_CLI,
+     "1     ``history_missing``         the store's git data is gone (see ``--fresh-history``)\n", "",
+     {"test_the_cli_documents_exactly_the_statuses_it_answers_with"}, TXI),
+    ("XS35 a path option is read without AB-D11", STORE_CLI,
+     "    path = interpret_root_value(raw, Path.cwd(), source=flag)\n", "    path = Path(raw).expanduser()\n",
+     _ids(XS_RELATIVE, "external", "git-data"), TXI),
+    ("XS36 outside a work tree is not noticed", STORE_INIT,
+     "    if top is None or top.returncode != 0 or not top.stdout.strip():\n", "    if top is None:\n",
+     {"test_outside_any_work_tree_is_a_usage_error"}, TXI),
+    ("XS37 the next step names the in-repo register", STORE_INIT,
+     "{Roots(clone.top, folder).registry}", "{Roots.in_repo_default(clone.top).registry}",
+     {"test_init_seeds_nothing_but_the_gitignore_and_says_what_the_store_still_needs"}, TXI),
+    ("XS38 the folder must not exist yet", STORE_INIT,
+     "        planned.folder.mkdir(parents=True, exist_ok=True)\n", "        planned.folder.mkdir(parents=True)\n",
+     {XS_EMPTY, XS_FRESH, XS_FRESH_INIT_FAILS, XS_FRESH_COMMIT_FAILS}, TXI),
+    ("XS39 adopt plans a git init", STORE_INIT,
+     "        return cls(ADOPTED, git_data, runs_git_init=False, first_commit=False)\n",
+     "        return cls(ADOPTED, git_data, runs_git_init=True, first_commit=False)\n",
+     {XS_SECOND_RUN, XS_SECOND_CLONE, XS_OWN_DATA, XS_MOVED}, TXI),
+    ("XS40 a removed pointer file is never explained", STORE_INIT,
+     '    if planned.replaces is None or os.path.lexists(planned.folder / DOT_GIT):\n        return ""\n',
+     '    if True:\n        return ""\n',
+     {"test_a_failure_that_leaves_no_pointer_file_says_how_to_put_the_old_one_back"}, TXI),
+    ("XS41 the dead pointer file is never removed", STORE_INIT,
+     "    dot_git.unlink()\n", "    pass\n",
+     {XS_DEAD_POINTER_REMOVED, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
+    # step 3.1, review round — a folder whose git data is not a store's own; predicted before their first run
+    ("XS42 another repository's linked work tree is adopted", STORE_INIT,
+     "    if git_dir != common_dir:\n", "    if False:\n",
+     _ids(XS_LINKED_OTHER, "committed", "unborn", "unborn-fresh-history"), TXI),
+    ("XS43 git data that names its own work tree is adopted", STORE_INIT,
+     "    if value:\n        raise FolderRefusal(", "    if False:\n        raise FolderRefusal(", {XS_OWN_WORK_TREE}, TXI),
 ]
 
 
