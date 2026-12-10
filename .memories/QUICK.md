@@ -255,6 +255,22 @@ work takes a fresh `mktemp -d`. Next: slice B (`st-arc`), its brief written unde
 `.claude/local/session-arcs-phase3/briefs/`; then slice C (`st-resume`), 3.2, 3.3, the Exit. A
 proposed row 4.7 (a new store's starter register) awaits a ruling. *(T-132 compaction still owed.)*
 
+Session 152 (2026-12-10): **Session-arcs — step 3.4 slice B BUILT: `st-arc` runs against an external
+store**, reviewed twice, on `feat/session-arcs`. Two git adapters in `lifecycle.Checkout` (the
+project's: branches, worktrees, `last_handoff_head`; the store's: the commit and its undo);
+`keys.refs_hold_arcs(roots)` is the one answer to "can a ref hold an arc". **45/45 mutation rows had
+said nothing about eight defects an unanchored reviewer then found** — told not to read the
+builder's report, and made to reproduce every claim in a scratch copy; a second review found four
+more verdicts that checked less than their names said. The table catches the drift someone wrote a
+row for; a reviewer catches what nobody did. Package suite 2005 → **2063**; mutation table 670 →
+**740**, all caught, run whole three times by the main session. Filed from the reviews: T-173 to
+T-180 — **T-177 first** (an inherited `GIT_DIR` sends the store's git to the PROJECT). **Carried:**
+reviewing a frozen snapshot let the fixes and the review run without touching each other; the
+five-agent reconnaissance for slice C cost more than the build — give the measuring to one agent;
+workflow agents inherit the session's model and effort unless each call pins them. Next: slice C
+(`st-resume`), its brief and reconnaissance written, on the user's go-ahead.
+*(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
