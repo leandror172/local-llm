@@ -18,7 +18,13 @@
 4. **A ``KEY-<digit>`` prefix in tracked text** — ONE ``git grep`` over the checkout's tracked text
    files, its lines then filtered by ``locator.key_prefix_pattern`` — the boundary rule of the
    task-id helpers, so this scan and a checkoff never disagree on where an id starts. ``GPT`` is
-   refused in a repository that says "GPT-5" (ARC-D13's measured case).
+   refused in a repository that says "GPT-5" (ARC-D13's measured case). Under an EXTERNAL tracking
+   root (session-arcs step 3.4) the task files and entries live in the STORE, so the store's tracked
+   text is grepped too, and the refusal names the repository of each line.
+
+**Where arcs are read** (``refs_hold_arcs``, step 3.4): in-repo, on every ref and in the working tree;
+under an external root, in the store's working tree only — the readers are told, never left to fail.
+``check_new_arc`` takes the ``Roots`` and derives that, and how many repositories rule 4 greps, from them.
 
 ``scan_arcs`` is also what ``st-arc list`` prints from: one ``ArcRecord`` per arc folder and
 ``arc.yaml`` CONTENT, naming every ref — and the working tree — that carries it; the unreadable ones
@@ -30,7 +36,7 @@ Git is read through an injected adapter (``handoff.gitio.SubprocessGit``): ``bra
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -38,6 +44,7 @@ from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, parse_arc, validate_key
 from sessiontracking.register.locator import key_prefix_pattern
 from sessiontracking.register.schema import ARC_FILE, Register, RegistryError, arc_folder
+from sessiontracking.roots import Roots
 
 #: Where an arc seen on disk, not on a ref, is said to be.
 WORKING_TREE = "working tree"
@@ -46,6 +53,8 @@ HANDLE_LETTER = "s"
 #: How many tracked lines a KEY-N refusal names before it only counts.
 SHOWN_LINES = 5
 NOT_FETCHED = "refs are read as they are; nothing was fetched"
+#: How a ``KEY-N`` refusal names the repository of a line when two are grepped (an external root).
+IN_THE_PROJECT, IN_THE_STORE = "the project", "the tracking store"
 
 
 @dataclass(frozen=True)
@@ -92,6 +101,8 @@ class KeyPrefixHit:
 
     path: str
     line: int
+    #: Which repository holds the line — named only when two are grepped (an external root).
+    repository: Optional[str] = None
 
 
 class NewArcRefusal(Exception):
@@ -128,18 +139,21 @@ class KeyInTrackedTextRefusal(NewArcRefusal):
 
 # ---- the one entry point ----------------------------------------------------------------------------
 
-def check_new_arc(key: object, name: object, *, register: Register, tracking_root: Path, store, project) -> None:
+def check_new_arc(key: object, name: object, *, register: Register, roots: Roots, project, store) -> None:
     """Raise the first refusal a new arc ``name`` keyed ``key`` meets (module doc, rules 1-4).
-    ``store`` is the adapter over the repository holding the tracking files, ``project`` the one over
-    the checkout whose tracked text is scanned — the same adapter while tracking lives in the repo."""
+    ``roots`` says where the tracking files are, and is the ONE input both layout decisions are taken
+    from: whether refs hold arcs (``refs_hold_arcs``) and whether a second repository's text is scanned
+    (``Roots.is_external``). ``project`` is the adapter over the checkout; ``store`` the one over the
+    repository holding the tracking files — READ ONLY UNDER AN EXTERNAL ROOT, so in-repo no adapter
+    handed in as ``store`` is grepped, and no caller can ask for refs to be read for a store's path."""
     refuse_malformed_key(key)
     refuse_malformed_name(name, register)
     refuse_reserved_key(key, register)
-    scan = scan_arcs(store, Path(tracking_root) / register.layout.arcs)
+    scan = scan_arcs(project, roots.tracking / register.layout.arcs, on_refs=refs_hold_arcs(roots))
     refuse_key_of_another_arc(key, scan)
     refuse_arc_name_in_use(name, scan)
     refuse_unreadable_arcs(key, scan)
-    refuse_key_in_tracked_text(key, project)
+    refuse_key_in_tracked_text(key, roots=roots, project=project, store=store)
 
 
 # ---- the rules, each its own refusal ------------------------------------------------------------------
@@ -199,17 +213,37 @@ def refuse_unreadable_arcs(key: str, scan: ArcScan) -> None:
             f"remote-tracking ref changes only when fetched), then try again. ({NOT_FETCHED}.)")
 
 
-def refuse_key_in_tracked_text(key: str, project) -> None:
-    hits = tracked_key_prefixes(project, key)
+def refuse_key_in_tracked_text(key: str, *, roots: Roots, project, store) -> None:
+    hits = key_prefixes_in_tracked_text(key, roots=roots, project=project, store=store)
     if not hits:
         return
-    shown = ", ".join(f"{hit.path}:{hit.line}" for hit in hits[:SHOWN_LINES])
+    shown = ", ".join(_shown_hit(hit) for hit in hits[:SHOWN_LINES])
     more = f", and {len(hits) - SHOWN_LINES} more" if len(hits) > SHOWN_LINES else ""
     lines = "line" if len(hits) == 1 else "lines"
     raise KeyInTrackedTextRefusal(
         f"key {key!r} already occurs as a `{key}-<number>` prefix on {len(hits)} tracked {lines}: "
         f"{shown}{more} — an arc keyed {key} would mint ids those lines already spell, and each would "
         f"become ambiguous (ARC-D13). Choose another key.")
+
+
+def key_prefixes_in_tracked_text(key: str, *, roots: Roots, project, store) -> List[KeyPrefixHit]:
+    """``tracked_key_prefixes`` of every repository whose tracked text can spell the key's ids. In-repo
+    that is the project alone — the task files and entries are committed with it: one grep, the hits
+    unnamed, as before step 3.4, and ``store`` is not read. Under an EXTERNAL root (``Roots.is_external``)
+    they are in the store, another repository: both are grepped, each hit naming its repository."""
+    if not roots.is_external:
+        return tracked_key_prefixes(project, key)
+    return (_named(tracked_key_prefixes(project, key), IN_THE_PROJECT)
+            + _named(tracked_key_prefixes(store, key), IN_THE_STORE))
+
+
+def _named(hits: List[KeyPrefixHit], repository: str) -> List[KeyPrefixHit]:
+    return [replace(hit, repository=repository) for hit in hits]
+
+
+def _shown_hit(hit: KeyPrefixHit) -> str:
+    """``docs/x.md:3``, and `` (in the tracking store)`` after it when the repository is named."""
+    return f"{hit.path}:{hit.line}" + (f" (in {hit.repository})" if hit.repository else "")
 
 
 def tracked_key_prefixes(project, key: str) -> List[KeyPrefixHit]:
@@ -238,10 +272,29 @@ class _Sighting:
     reason: Optional[str] = None
 
 
-def scan_arcs(git, arcs_folder: Path) -> ArcScan:
+def refs_hold_arcs(roots: Roots) -> bool:
+    """Whether a ref of the project can hold an arc's record — THE one answer ``st-arc`` takes wherever
+    it would read arcs on refs, so its readers cannot disagree: ``scan_arcs`` is given it as ``on_refs=``
+    (by ``check_new_arc`` and ``lifecycle.Checkout.scan``), and ``lifecycle._news_elsewhere`` does not ask
+    AB-D23's question (``elsewhere.news_elsewhere``, over ``records_on_refs``) when it is false. (The
+    handoff decides the same from ``Roots.is_external`` itself, in ``schema2.resolve``; ``resume/`` calls
+    both readers with no answer — as in-repo.)
+
+    In-repo the tracking files are committed with the project: every branch and remote-tracking ref
+    carries its own record of each arc. Under an EXTERNAL root (``Roots.is_external``; AB-D25) they
+    live in the store's ONE folder: no ref of the project holds a tracking file, and the store's own
+    refs are not places an arc lives (one folder, one record of each arc) — so the working tree is the
+    only place read. Decided here from the roots, never learnt by catching the ``StoreError`` a store
+    path raises in the project's adapter."""
+    return not roots.is_external
+
+
+def scan_arcs(git, arcs_folder: Path, *, on_refs: bool = True) -> ArcScan:
     """Every arc folder under ``arcs_folder`` (absolute) on every local branch and remote-tracking
-    ref, and in the working tree — read, never fetched."""
-    return _collated(_sightings_on_refs(git, arcs_folder) + _sightings_in_working_tree(arcs_folder))
+    ref, and in the working tree — read, never fetched. With ``on_refs`` false (``refs_hold_arcs``:
+    an external root) the working tree alone, and ``git`` is not asked."""
+    on_refs_seen = _sightings_on_refs(git, arcs_folder) if on_refs else []
+    return _collated(on_refs_seen + _sightings_in_working_tree(arcs_folder))
 
 
 def _sightings_on_refs(git, arcs_folder: Path) -> List[_Sighting]:

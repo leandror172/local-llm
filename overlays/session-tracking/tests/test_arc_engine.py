@@ -277,7 +277,10 @@ def test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_
 
 
 @pytest.mark.parametrize("command", [["list"], ["adopt", ARC, "--key", "ZZ"]], ids=["list", "adopt"])
-def test_a_tracking_root_outside_the_repository_is_refused(scratch, command):
+def test_an_outside_root_that_is_no_store_is_refused(scratch, command):
+    """Since session-arcs step 3.4 slice B a tracking root outside the repository runs when it is a usable
+    STORE (until then every outside root was refused as "Phase 3"). A plain copy of the files is none, and
+    the store check (`store.usable.check_usable_store`) says so."""
     outside = scratch.base / "tracking"
     shutil.copytree(scratch.project / ".claude", outside)
     scratch.git("config", "--local", "sessiontracking.root", str(outside))
@@ -286,7 +289,7 @@ def test_a_tracking_root_outside_the_repository_is_refused(scratch, command):
     rc, result = scratch.arc(*command)
 
     assert (rc, result["status"]) == (2, "error"), result
-    assert "is outside this repository" in result["reason"]
+    assert "it is not a tracking store" in result["reason"] and "st-tracking init --external" in result["reason"]
     assert (scratch.git("for-each-ref"), scratch.git("status", "--porcelain", "--untracked-files=all")) == before
 
 

@@ -236,6 +236,16 @@ def test_adopt_on_an_unborn_branch_is_refused(scratch):
     assert scratch.state() == before
 
 
+def test_bind_on_an_unborn_branch_is_refused(scratch):
+    scratch.on("feat/b")
+    scratch.git("checkout", "-q", "--orphan", "fresh")
+    before = scratch.state()
+    rc, result = scratch.arc("bind", "alpha")
+    assert (rc, result["status"]) == (1, "branch_error"), result
+    assert UNBORN in result["reason"] and "`st-arc bind`" in result["reason"]
+    assert scratch.state() == before
+
+
 def test_adopt_on_a_branch_an_open_arc_is_bound_to_is_refused_naming_it(scratch):
     scratch.on("feat/a")
     before = scratch.state()

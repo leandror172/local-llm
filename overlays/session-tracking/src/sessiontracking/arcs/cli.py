@@ -42,7 +42,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 from sessiontracking.arcs import lifecycle
 from sessiontracking.arcs.gitops import GitStepError
-from sessiontracking.arcs.keys import NewArcRefusal, scan_arcs
+from sessiontracking.arcs.keys import NewArcRefusal
 from sessiontracking.arcs.lifecycle import ArcCommandRefusal, Outcome, Unwound
 from sessiontracking.arcs.listing import HEADS, arc_rows, as_json, as_table
 from sessiontracking.arcs.scaffold import ScaffoldRefusal
@@ -117,9 +117,11 @@ def _bind(args, project: Path) -> Tuple[dict, int]:
 
 def _list(args, project: Path) -> Tuple[object, int]:
     here = lifecycle.open_checkout(project)
-    scan = scan_arcs(here.git, here.arcs_folder)
-    local = [ref[len(HEADS):] for ref in here.git.branch_refs() if ref.startswith(HEADS)]
-    rows = arc_rows(scan, local, here.git.contains)
+    scan = here.scan()          # the arcs: on refs and in the working tree, or the store's folder alone
+    local = [ref[len(HEADS):] for ref in here.project.branch_refs() if ref.startswith(HEADS)]
+    # `contains` orders an arc's records when refs DISAGREE about it. Under an external root one folder
+    # holds one record of each arc, so it is never called there (measured: zero calls) — hence no test.
+    rows = arc_rows(scan, local, here.project.contains)
     if args.json:
         return as_json(rows, scan.unreadable), 0
     return as_table(rows, scan.unreadable), 0

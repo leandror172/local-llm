@@ -39,6 +39,7 @@ from sessiontracking.arcs.keys import (
 )
 from sessiontracking.handoff.gitio import SubprocessGit, parse_cat_file_batch
 from sessiontracking.register import Register
+from sessiontracking.roots import Roots
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 
@@ -156,7 +157,7 @@ def _scan(repo: Path):
 
 def _check(repo: Path, key: str, name: str = "new-arc", register: Register = REGISTER) -> None:
     git = SubprocessGit(repo)
-    check_new_arc(key, name, register=register, tracking_root=repo / TRACKING, store=git, project=git)
+    check_new_arc(key, name, register=register, roots=Roots(repo, repo / TRACKING), project=git, store=git)
 
 
 def _refused(repo: Path, key: str, name: str = "new-arc", register: Register = REGISTER,
@@ -333,7 +334,7 @@ def test_a_malformed_key_is_refused_before_anything_is_read(tmp_path, key):
     """`tmp_path` is no repository: a check that ran git first would fail otherwise."""
     git = SubprocessGit(tmp_path)
     with pytest.raises(MalformedKeyRefusal) as caught:
-        check_new_arc(key, "new-arc", register=REGISTER, tracking_root=tmp_path, store=git, project=git)
+        check_new_arc(key, "new-arc", register=REGISTER, roots=Roots(tmp_path, tmp_path), project=git, store=git)
     assert BAD_FORMAT in str(caught.value) and "choose another key" in str(caught.value)
 
 
@@ -341,7 +342,7 @@ def test_a_malformed_key_is_refused_before_anything_is_read(tmp_path, key):
 def test_a_name_that_is_not_one_folder_is_refused(tmp_path, name):
     git = SubprocessGit(tmp_path)
     with pytest.raises(MalformedArcNameRefusal) as caught:
-        check_new_arc("NEW", name, register=REGISTER, tracking_root=tmp_path, store=git, project=git)
+        check_new_arc("NEW", name, register=REGISTER, roots=Roots(tmp_path, tmp_path), project=git, store=git)
     assert BAD_NAME in str(caught.value)
 
 
@@ -499,5 +500,5 @@ def test_a_schema_1_register_is_refused_as_one(tmp_path):
     from sessiontracking.register import RegistryError
     git = SubprocessGit(tmp_path)
     with pytest.raises(RegistryError, match="arcs need register schema 2; this register is schema 1"):
-        check_new_arc("NEW", "new-arc", register=Register({}, version=1), tracking_root=tmp_path,
-                      store=git, project=git)
+        check_new_arc("NEW", "new-arc", register=Register({}, version=1), roots=Roots(tmp_path, tmp_path),
+                      project=git, store=git)

@@ -349,6 +349,8 @@ A_STAGED = "test_a_file_someone_staged_stays_staged_and_out_of_the_adopt_commit"
 A_REJECT = "test_a_rejected_adopt_commit_leaves_everything_as_it_was"
 B_MOVES = "test_bind_moves_the_arc_to_this_branch_writing_only_its_branch"
 B_DETACHED = "test_bind_on_a_detached_head_is_refused"
+#: step 3.4 slice B round 3 (G8): bind after `git checkout --orphan` (the register loads in-repo)
+B_UNBORN = "test_bind_on_an_unborn_branch_is_refused"
 B_NOTHERE = "test_bind_an_arc_this_branch_does_not_hold_is_refused_saying_where_it_is"
 B_LOOSE = "test_an_uncommitted_arc_yaml_is_not_on_the_branch_either"
 B_CLOSED = "test_bind_a_closed_arc_is_refused"
@@ -376,7 +378,7 @@ TS_HOOK = "test_a_post_checkout_hook_that_fails_is_undone_too"
 TS_WTLOCKED = "test_a_worktree_git_cannot_create_leaves_nothing_and_says_failed"
 B_OTHER_UNREADABLE = "test_bind_with_another_arcs_arc_yaml_unreadable_is_refused"
 B_UNREADABLE = "test_bind_an_unreadable_arc_yaml_is_refused_with_its_reason"
-E_OUTSIDE_ROOT = _ids("test_a_tracking_root_outside_the_repository_is_refused", "list", "adopt")
+E_OUTSIDE_ROOT = _ids("test_an_outside_root_that_is_no_store_is_refused", "list", "adopt")
 E_SCAFFOLD = _ids("test_a_register_the_scaffold_cannot_satisfy_is_the_setups_error_and_nothing_stays", "adopt", "start")
 # ---- st-arc close (step 1.8, slice C; AB-D22 (3)): tests/test_arc_close.py, test_arc_exit.py ----
 CLOSING = "src/sessiontracking/arcs/closing.py"
@@ -706,6 +708,76 @@ XH_LINKED_ELSEWHERE = _ids("test_a_pointer_at_another_repositorys_linked_worktre
 XH_OWN_WORK_TREE = "test_a_pointer_at_a_checkout_whose_git_data_names_its_work_tree_is_refused_and_it_is_left_alone"
 XH_ANOTHER_WORK_TREE = "test_a_root_inside_another_work_tree_of_the_clone_is_refused_with_where_to_run_instead"
 XH_ROUND_2 = XH_LINKED_ELSEWHERE | {XH_OWN_WORK_TREE, XH_ANOTHER_WORK_TREE}
+
+# ---- step 3.4 slice B: st-arc against an external store (test_arc_external.py) ----
+TXA = "test_arc_external.py"
+XA_START = "test_start_in_place_switches_the_project_and_commits_the_scaffold_in_the_store"
+XA_WORKTREE = "test_start_with_a_worktree_is_allowed_and_the_arc_lands_in_the_one_store"
+XA_ADOPT = "test_adopt_makes_the_projects_branch_an_arc_and_commits_in_the_store"
+XA_ADOPT_MAIN = "test_adopt_on_the_projects_default_branch_is_allowed_with_its_warning"
+XA_CLOSE = "test_close_moves_the_open_task_to_the_shared_file_in_the_store"
+XA_BIND = "test_bind_moves_the_arc_to_the_projects_current_branch_writing_only_the_store"
+XA_LIST = "test_list_reads_the_arcs_from_the_folder_and_the_branches_from_the_project"
+XA_HANDOFF = "test_a_started_arc_takes_a_handoff_and_harvest_follows_its_last_handoff_head"
+XA_STORE_DIRTY = "test_an_uncommitted_change_in_the_store_does_not_stop_an_in_place_start"
+XA_UNDO_START = _ids("test_a_commit_the_store_rejects_undoes_the_in_place_start_in_both_repositories",
+                     "on-a-branch", "detached")
+XA_UNDO_WORKTREE = "test_a_commit_the_store_rejects_removes_the_new_worktree_and_its_branch"
+XA_UNDO_BIND, XA_UNDO_CLOSE = sorted(_ids("test_a_rewrite_the_store_rejects_leaves_the_store_at_head", "bind", "close"))
+XA_UNUSABLE = "test_a_store_that_cannot_be_used_is_refused_before_anything_changes"
+XA_KINDS = ("folder-gone", "git-data-gone", "not-a-store", "store-detached")
+XA_COMMANDS = ("list", "adopt", "start")
+XA_UNUSABLE_ALL = {f"{XA_UNUSABLE}[{kind}-{command}]" for kind in XA_KINDS for command in XA_COMMANDS}
+XA_PROJECT_DIRTY = "test_an_uncommitted_change_in_the_project_refuses_an_in_place_start"
+XA_BIND_UNMERGED = "test_bind_is_refused_while_the_projects_old_branch_holds_commits_the_new_one_lacks"
+XA_KEY_STORE = "test_a_key_already_filed_in_the_stores_task_file_is_refused_naming_the_store"
+XA_KEY_PROJECT = "test_a_key_spelled_in_the_projects_text_is_refused_naming_the_project"
+XA_KEY_AGAIN = "test_with_a_worktree_the_key_is_checked_again_on_the_branch_points_project_text"
+XA_SAME_ADAPTER = "test_under_an_in_repo_root_the_store_adapter_is_the_project_adapter_itself"
+XA_STORE_ADAPTER = "test_under_an_external_root_the_store_adapter_runs_in_the_store"
+XA_REFS_HOLD = "test_refs_hold_arcs_only_while_the_tracking_files_are_in_the_project"
+XA_SCAN_NO_GIT = "test_under_an_external_root_a_checkouts_scan_reads_the_folder_and_runs_no_git"
+XA_D23_SKIP_BIND, XA_D23_SKIP_CLOSE = sorted(_ids("test_ab_d23_is_not_asked_under_an_external_root", "bind", "close"))
+XA_D23_ASKED = _ids("test_ab_d23_is_still_asked_under_an_in_repo_root", "bind", "close")
+# step 3.4 slice B, round 2 (the review's fixes): the tests added to test_arc_external.py
+XB_STORE_BRANCH = "test_a_branch_of_the_arcs_name_only_the_store_has_is_no_obstacle"
+XB_ENV_WORKTREE = "test_start_with_a_worktree_runs_when_the_environment_names_the_store"
+XB_UNDO_ADOPT = "test_an_adopt_the_store_rejects_leaves_both_repositories_as_they_were"
+XB_PROJECT_BRANCH = "test_a_branch_only_the_project_has_is_refused_by_name"
+XB_UNBORN_ADOPT, XB_UNBORN_START = sorted(
+    _ids("test_on_an_unborn_project_branch_adopt_and_the_in_place_start_are_refused", "adopt", "start"))
+XB_UNCOMMITTED = "test_an_arc_the_store_has_not_committed_is_refused_naming_the_file_and_the_store"
+XB_UNCOMMITTED_BIND = _ids(XB_UNCOMMITTED, "no-such-arc-bind", "uncommitted-folder-bind")
+XB_UNCOMMITTED_CLOSE = _ids(XB_UNCOMMITTED, "no-such-arc-close", "uncommitted-folder-close")
+XB_KEYS_EXTERNAL = "test_under_an_external_root_the_key_checks_cannot_be_told_to_read_refs"
+XB_KEYS_IN_REPO = "test_in_repo_two_adapters_over_the_one_repository_still_read_the_refs_and_grep_once"
+# step 3.4 slice B, round 3 (the second review's G1–G7): the tests added to test_arc_external.py
+XB_UNBORN_BIND = _ids("test_bind_on_an_unborn_project_branch_is_refused_as_adopt_is",
+                      "old-branch-there", "old-branch-deleted")
+XB_DIRTY = "test_an_uncommitted_change_to_a_tracking_file_the_command_rewrites_refuses_it"
+XB_DIRTY_BIND = _ids(XB_DIRTY, "bind-its-record")
+XB_DIRTY_CLOSE_RECORD = _ids(XB_DIRTY, "close-its-record")
+XB_DIRTY_CLOSE_TASKS = _ids(XB_DIRTY, "close-its-task-file", "close-the-shared-task-file")
+XB_DIRTY_CLOSE = XB_DIRTY_CLOSE_RECORD | XB_DIRTY_CLOSE_TASKS
+#: Every test whose verdict is `then_the_store_made_one_commit` (the store's branch, refs and history after a commit).
+XB_ONE_STORE_COMMIT = {XA_START, XA_WORKTREE, XA_ADOPT, XA_CLOSE, XA_BIND, XA_STORE_DIRTY, XB_STORE_BRANCH,
+                       XB_ENV_WORKTREE}
+#: Every test that starts in place under the external root and expects it to commit.
+XA_STARTS_IN_PLACE = {XA_START, XA_HANDOFF, XA_STORE_DIRTY, XB_STORE_BRANCH}
+#: Every test that runs a successful `st-arc adopt` under the external root (itself, or as its given).
+XA_ADOPTS = ({XA_ADOPT, XA_ADOPT_MAIN, XA_CLOSE, XA_BIND, XA_LIST, XA_UNDO_BIND, XA_UNDO_CLOSE, XA_SCAN_NO_GIT,
+              XA_D23_SKIP_BIND, XA_D23_SKIP_CLOSE, XA_BIND_UNMERGED, XB_KEYS_EXTERNAL}
+             | XB_UNBORN_BIND | XB_DIRTY_BIND | XB_DIRTY_CLOSE)
+XA_EVERY = ({XA_START, XA_WORKTREE, XA_HANDOFF, XA_STORE_DIRTY, XA_UNDO_WORKTREE, XA_PROJECT_DIRTY, XA_KEY_STORE,
+             XA_KEY_PROJECT, XA_KEY_AGAIN, XA_SAME_ADAPTER, XA_STORE_ADAPTER, XA_REFS_HOLD,
+             XB_STORE_BRANCH, XB_ENV_WORKTREE, XB_UNDO_ADOPT, XB_PROJECT_BRANCH, XB_UNBORN_ADOPT, XB_UNBORN_START,
+             XB_KEYS_IN_REPO}
+            | XA_ADOPTS | XA_UNDO_START | XA_UNUSABLE_ALL | XA_D23_ASKED | XB_UNCOMMITTED_BIND | XB_UNCOMMITTED_CLOSE)
+#: Every external test that reads arcs (a start or adopt runs the key checks; list scans; bind and close of
+#: an arc the store has not committed ask where arcs are read): all but the refusals of an unusable store,
+#: the in-process pins that read no arc, the in-repo controls, and an adopt refused before its key checks.
+XA_READS_ARCS = (XA_EVERY - XA_UNUSABLE_ALL - {XA_SAME_ADAPTER, XA_STORE_ADAPTER} - XA_D23_ASKED
+                 - {XB_UNBORN_ADOPT, XB_KEYS_IN_REPO})
 
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
@@ -2000,8 +2072,8 @@ MUTATIONS = [
      | _ids(K_NAME, "remote-tracking-only"),
      KT),
     ("AK3 the working tree's arcs are not read", ARC_KEYS,
-     "_sightings_on_refs(git, arcs_folder) + _sightings_in_working_tree(arcs_folder))",
-     "_sightings_on_refs(git, arcs_folder))",
+     "on_refs_seen + _sightings_in_working_tree(arcs_folder))",  # re-anchored at step 3.4 slice B
+     "on_refs_seen)",
      {KR_EVERY, KR_MANY, KR_WT, KR_BOTH, KR_FOLDERS, K_U_WT, K_SPACE} | _ids(K_TAKEN, "working-tree-only")
      | _ids(K_NAME, "working-tree-only"), KT),
     ("AK4 a closed arc's key is free again", ARC_KEYS,
@@ -2017,7 +2089,7 @@ MUTATIONS = [
     ("AK7 an unreadable arc.yaml is passed over", ARC_KEYS,
      "    for item in scan.unreadable:\n", "    for item in ():\n", {K_U_REFUSES, K_U_WT}, KT),
     ("AK8 the tracked-text rule is not run", ARC_KEYS,
-     "    refuse_key_in_tracked_text(key, project)\n\n\n", "\n\n", {K_GPT, K_FIVE}, KT),
+     "    refuse_key_in_tracked_text(key, roots=roots, project=project, store=store)\n\n\n", "\n\n", {K_GPT, K_FIVE}, KT),
     ("AK9 grep's lines are not held to the locator's boundary", ARC_KEYS,
      "            if pattern.search(text)]", "            ]", {K_SCAN, K_GPT}, KT),
     ("AK10 the register's task_key is not reserved", ARC_KEYS,
@@ -2061,7 +2133,8 @@ MUTATIONS = [
     ("AK21 an arc.yaml that is a folder is read as a file", ARC_KEYS,
      '    if kind != "blob":\n', "    if False:\n", {K_TREE}, KT),
     ("AK22 the arcs folder is spelled, not the layout's", ARC_KEYS,
-     "Path(tracking_root) / register.layout.arcs)", 'Path(tracking_root) / "arcs")', {K_LAYOUT}, KT),
+     "roots.tracking / register.layout.arcs, on_refs=refs_hold_arcs(roots))",  # re-anchored at step 3.4 slice B, round 2
+     'roots.tracking / "arcs", on_refs=refs_hold_arcs(roots))', {K_LAYOUT}, KT),
     ("AK23 a schema-1 register is refused as a bad name", ARC_KEYS,
      "    if register.version != 2:\n", "    if False:\n", {K_SCHEMA1}, KT),
     ("AK24 a missing request is told by its word count (the local model's rule)", GITIO,
@@ -2101,10 +2174,10 @@ MUTATIONS = [
     # ---- st-arc (step 1.8, slice B) — every set predicted BEFORE the first run ----
     # start (test_arc_start.py)
     ("SS1 start does not switch to the new branch", LIFECYCLE,
-     "    here.git.switch(plan.branch)\n", "",
+     "    here.project.switch(plan.branch)\n", "",
      {TS_MAIN, TS_FROM, TS_BEHIND, TS_REF1, TS_TEXT, TS_NOREG} | _ids(TS_HOOK, "in-place"), SST),
     ("SS2 rollback does not switch back", LIFECYCLE,
-     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n", "",
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.project, came_from))\n", "",
      TS_REJECTS | {TS_REF1, TS_TEXT, TS_NOREG} | _ids(TS_HOOK, "in-place"), SST),
     ("SS3 rollback leaves the new branch", LIFECYCLE,
      "    git.delete_branch(branch)\n", "    pass\n",
@@ -2113,10 +2186,10 @@ MUTATIONS = [
     ("SS4 a branch that moved is deleted anyway", LIFECYCLE,
      "    if tip != commit:\n", "    if False:\n", {TS_MOVED}, SST),
     ("SS5 rollback leaves the worktree", LIFECYCLE,
-     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n", "",
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.project, path))\n", "",
      {TS_WTREJECT, TS_WTREF1, TS_MOVED} | _ids(TS_HOOK, "worktree"), SST),
     ("SS6 rollback leaves the new files staged", LIFECYCLE,
-     "    undo.push(\"unstage the new files\", lambda: checkout.git.unstage_new(paths))\n", "", TS_REJECTS, SST),
+     "    undo.push(\"unstage the new files\", lambda: checkout.store.unstage_new(paths))\n", "", TS_REJECTS, SST),
     ("SS7 rollback leaves the folders it made", LIFECYCLE,
      "        undo.push(f\"remove the folder {folder}\", lambda folder=folder: _remove_if_empty(folder))\n", "",
      TS_REJECTS, SST),
@@ -2126,12 +2199,12 @@ MUTATIONS = [
     ("SS9 the new checkout is not checked again", LIFECYCLE,
      "    _check_new(there, plan.key, plan.name)\n", "", {TS_TEXT}, SST),
     ("SS10 uncommitted tracked changes are not refused in place", LIFECYCLE,
-     "        _refuse_tracked_changes(here.git)\n", "", TS_DIRTY, SST),
+     "        _refuse_tracked_changes(here.project)\n", "", TS_DIRTY, SST),
     ("SS11 untracked files count as changes", ARC_GITOPS,
      '"status", "--porcelain", "--untracked-files=no"', '"status", "--porcelain", "--untracked-files=all"',
      {TS_UNTRACKED} | TS_REJECTS, SST),
     ("SS12 an unborn branch is not refused in place", LIFECYCLE,
-     "        _refuse_an_unborn_branch(here.git, \"start\")\n", "", {TS_UNBORN}, SST),
+     "        _refuse_an_unborn_branch(here.project, \"start\")\n", "", {TS_UNBORN}, SST),
     ("SS13 a local default branch ahead of the remote is not refused", LIFECYCLE,
      "    if ahead:\n        raise BranchRefusal(", "    if False:\n        raise BranchRefusal(", {TS_AHEAD}, SST),
     ("SS14 ahead is measured the wrong way round", LIFECYCLE,
@@ -2159,26 +2232,31 @@ MUTATIONS = [
     ("SS22 a worktree folder's missing parent is not refused", LIFECYCLE,
      "    if not path.parent.is_dir():\n", "    if False:\n", {TS_WTPARENT}, SST),
     ("SS23 a shared tracking root is not refused for --worktree", LIFECYCLE,
-     "        _refuse_a_shared_root(project)\n", "        pass\n", _ids(TS_WTSHARED, "git-config", "environment"), SST),
+     "        _refuse_a_shared_root(here.roots)\n", "        pass\n", _ids(TS_WTSHARED, "git-config", "environment"), SST),
     ("SS24 a root set in git config is not seen as shared", LIFECYCLE,
-     '    if (read_git_config_root(project) or "").strip():\n', "    if False:\n",
+     # re-anchored at step 3.4 slice B: the setting is Roots.source; drift = only the environment's is seen
+     "    if roots.source is not None and not roots.is_external:\n",
+     '    if roots.source == "$SESSION_TRACKING_ROOT" and not roots.is_external:\n',
      _ids(TS_WTSHARED, "git-config"), SST),
     ("SS25 a root set in the environment is not seen as shared", LIFECYCLE,
-     '    if os.environ.get(ENV_VAR, "").strip():\n', "    if False:\n", _ids(TS_WTSHARED, "environment"), SST),
+     # re-anchored at step 3.4 slice B: drift = only the git config's is seen
+     "    if roots.source is not None and not roots.is_external:\n",
+     '    if roots.source == "git config sessiontracking.root" and not roots.is_external:\n',
+     _ids(TS_WTSHARED, "environment"), SST),
     ("SS26 start records no harvest boundary", LIFECYCLE,
-     "                   last_handoff_head=there.git.head())\n", "                   last_handoff_head=None)\n",
+     "                   last_handoff_head=there.project.head())\n", "                   last_handoff_head=None)\n",
      {TS_MAIN, TS_FROM, TS_WT}, SST),
     ("SS27 a detached checkout is returned to as a branch", LIFECYCLE,
      '    return ("branch", branch) if branch else ("detached", git.head())\n', '    return ("branch", branch)\n',
      _ids(TS_REJECT, "detached"), SST),
     ("SS28 the checks run only once something was created", LIFECYCLE,
-     "    _check_new(here, key, name)\n    point = branch_point(here.git, from_ref)\n",
-     "    point = branch_point(here.git, from_ref)\n", {TS_KEY, TS_NAME}, SST),
+     "    _check_new(here, key, name)\n    point = branch_point(here.project, from_ref)\n",
+     "    point = branch_point(here.project, from_ref)\n", {TS_KEY, TS_NAME}, SST),
     ("SS29 the repository is the folder st-arc runs in", ARC_CLI,
      "    return Path(done.stdout.strip())\n", "    return Path.cwd()\n", {TS_SUB}, SST),
     # adopt and bind (test_arc_adopt_bind.py)
     ("SB1 rollback leaves the new files staged (adopt)", LIFECYCLE,
-     "    undo.push(\"unstage the new files\", lambda: checkout.git.unstage_new(paths))\n", "", {A_REJECT}, SAB),
+     "    undo.push(\"unstage the new files\", lambda: checkout.store.unstage_new(paths))\n", "", {A_REJECT}, SAB),
     ("SB2 rollback leaves the folders it made (adopt)", LIFECYCLE,
      "        undo.push(f\"remove the folder {folder}\", lambda folder=folder: _remove_if_empty(folder))\n", "",
      {A_REJECT}, SAB),
@@ -2188,8 +2266,9 @@ MUTATIONS = [
     ("SB4 a detached HEAD is not refused", LIFECYCLE,
      "    if branch is None:\n        raise BranchRefusal(f\"this checkout has no branch",
      "    if False:\n        raise BranchRefusal(f\"this checkout has no branch", {A_DETACHED, B_DETACHED}, SAB),
-    ("SB5 adopt on an unborn branch is not refused", LIFECYCLE,
-     "    _refuse_an_unborn_branch(here.git, \"adopt\")\n", "", {A_UNBORN}, SAB),
+    ("SB5 adopt on an unborn branch is not refused", LIFECYCLE,  # re-anchored at step 3.4 round 3 (one helper)
+     "    branch = _current_branch_with_a_commit(here.project, \"adopt\")\n",
+     "    branch = _require_a_branch(here.project, \"adopt\")\n", {A_UNBORN}, SAB),
     ("SB6 an open arc bound here is not refused", LIFECYCLE,
      "        if meta.status == \"open\" and meta.branch == branch:\n", "        if False:\n", {A_BOUND, B_OTHER}, SAB),
     ("SB7 a closed arc bound here refuses too", LIFECYCLE,
@@ -2200,11 +2279,11 @@ MUTATIONS = [
     ("SB9 adopt warns on any branch", LIFECYCLE,
      '    if ref is None or ref != f"refs/remotes/{REMOTE}/{branch}":\n', "    if ref is None:\n", {A_MAIN}, SAB),
     ("SB10 adopt records a harvest boundary (adopt file)", LIFECYCLE,
-     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
+     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.project.head()))",
      {A_MAIN}, SAB),
     ("SB11 bind does not ask whether the arc is committed here", LIFECYCLE,  # re-anchored at slice C: close's twin
      "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
-     "    if here.git.is_committed(arc_file):\n",
+     "    if here.store.is_committed(arc_file):\n",
      "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
      "    if True:\n",
      {B_NOTHERE, B_LOOSE}, SAB),
@@ -2227,7 +2306,7 @@ MUTATIONS = [
     ("SB18 bind rewrites more than branch:", LIFECYCLE,
      "replace(meta, branch=branch),", "replace(meta, branch=branch, phase=None),", {B_MOVES}, SAB),
     ("SB19 a rejected bind is not restored", LIFECYCLE,
-     "    undo.push(f\"restore {path}\", lambda: checkout.git.restore_head([path]))\n", "", {B_REJECT}, SAB),
+     "    undo.push(f\"restore {path}\", lambda: checkout.store.restore_head([path]))\n", "", {B_REJECT}, SAB),
     ("SB20 a bad arc name is the setup's error", LIFECYCLE,
      "        raise ArcCommandRefusal(f\"{exc} — bind takes the arc's FOLDER name.\") from exc\n",
      "        raise\n", {B_BADNAME}, SAB),
@@ -2275,20 +2354,20 @@ MUTATIONS = [
      "_SETUP = (RegistryError, RootError, ScaffoldRefusal, NotARepository)",
      "_SETUP = (RegistryError, RootError, NotARepository)", E_SCAFFOLD, SEN),
     ("SE6 adopt records a harvest boundary (its first harvest is not the legacy one)", LIFECYCLE,
-     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.git.head()))",
+     "created=today(), title=title))", "created=today(), title=title, last_handoff_head=here.project.head()))",
      {E_ADOPT_HARVEST}, SEN),
     # the advisor's review of slice B — each predicted before its first run
     ("SS30 the switch's undo is pushed after the switch", LIFECYCLE,
-     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n"
-     "    here.git.switch(plan.branch)\n",
-     "    here.git.switch(plan.branch)\n"
-     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.git, came_from))\n",
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.project, came_from))\n"
+     "    here.project.switch(plan.branch)\n",
+     "    here.project.switch(plan.branch)\n"
+     "    undo.push(f\"switch back to {came_from[1]}\", lambda: _return_to(here.project, came_from))\n",
      _ids(TS_HOOK, "in-place"), SST),
     ("SS31 the worktree's undo is pushed after the add", LIFECYCLE,
-     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n"
-     "    here.git.add_worktree(path, plan.branch)\n",
-     "    here.git.add_worktree(path, plan.branch)\n"
-     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.git, path))\n",
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.project, path))\n"
+     "    here.project.add_worktree(path, plan.branch)\n",
+     "    here.project.add_worktree(path, plan.branch)\n"
+     "    undo.push(f\"remove the worktree {path}\", lambda: _remove_worktree_if_there(here.project, path))\n",
      _ids(TS_HOOK, "worktree"), SST),
     ("SS32 switching back trusts git's exit code", LIFECYCLE,
      "    try:\n        git.switch(name) if kind == \"branch\" else git.switch_detached(name)\n"
@@ -2309,8 +2388,13 @@ MUTATIONS = [
      "        raise ArcCommandRefusal(f\"{exc} — it cannot be read, so the arc cannot be bound.",
      "        raise\n        raise ArcCommandRefusal(f\"{exc} — it cannot be read, so the arc cannot be bound.",
      {B_UNREADABLE}, SAB),
-    ("SE7 a tracking root outside the repository is not refused", LIFECYCLE,
-     "        roots.tracking.resolve().relative_to(roots.project.resolve())\n", "        pass\n", E_OUTSIDE_ROOT, SEN),
+    ("SB24 bind on an unborn branch is not refused", LIFECYCLE,  # step 3.4 round 3 (G8): XB28's in-repo twin
+     '    branch = _current_branch_with_a_commit(here.project, "bind")\n',
+     '    branch = _require_a_branch(here.project, "bind")\n', {B_UNBORN}, SAB),
+    ("SE7 an outside root that is no store is not refused", LIFECYCLE,
+     # re-pointed at step 3.4 slice B with its inverted test: the "Phase 3" refusal is gone, the store check took its place
+     "    check_v1_register_fits(roots, register)\n    check_usable_store(roots)\n    return Checkout.of(",
+     "    check_v1_register_fits(roots, register)\n    return Checkout.of(", E_OUTSIDE_ROOT, SEN),
     ("SE8 the arcs folder is spelled, not the layout's", LIFECYCLE,
      "        return self.roots.tracking / self.register.layout.arcs\n", "        return self.roots.tracking / \"arcs\"\n",
      {"test_the_arcs_folder_is_the_layouts"}, SEN),
@@ -2366,8 +2450,8 @@ MUTATIONS = [
      "    if len(dirty) == 1:\n        raise CheckoutRefusal(", "    if False:\n        raise CheckoutRefusal(",
      C_DIRTY_ALL | C_DIRTY_NOMOVE, TC),
     ("CC10 the precondition does not cover the task files", LIFECYCLE,
-     "    _require_clean_to_close(here.git, [arc_tasks, shared])\n",
-     "    _require_clean_to_close(here.git, [])\n", C_DIRTY_TASKS, TC),
+     "    _require_clean_to_close(here.store, [arc_tasks, shared])\n",
+     "    _require_clean_to_close(here.store, [])\n", C_DIRTY_TASKS, TC),
     ("CC11 close runs on any branch", LIFECYCLE,
      "    if meta.branch != branch:\n        raise ArcCommandRefusal(", "    if False:\n        raise ArcCommandRefusal(",
      {C_ELSEWHERE}, TC),
@@ -2379,7 +2463,7 @@ MUTATIONS = [
      '    if False:\n        raise BranchRefusal("this checkout has no branch', {C_DETACHED}, TC),
     ("CC14 close does not ask whether the arc is committed here", LIFECYCLE,
      "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
-     "    if here.git.is_committed(arc_file):\n",
+     "    if here.store.is_committed(arc_file):\n",
      "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
      "    if True:\n", {C_NOTHERE}, TC),
     ("CC15 close's unreadable arc.yaml is a tool bug", LIFECYCLE,
@@ -2390,7 +2474,7 @@ MUTATIONS = [
      '        raise ArcCommandRefusal(f"{exc} — close takes the arc\'s FOLDER name.") from exc\n', "        raise\n",
      {C_BADNAME}, TC),
     ("CC17 a rejected close is not restored", LIFECYCLE,
-     "    undo.push(f\"restore {', '.join(map(str, written))}\", lambda: here.git.restore_head(written))\n", "",
+     "    undo.push(f\"restore {', '.join(map(str, written))}\", lambda: here.store.restore_head(written))\n", "",
      {C_REJECT}, TC),
     ("CC18 the close commit takes the whole index", ARC_GITOPS,
      'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
@@ -2414,7 +2498,7 @@ MUTATIONS = [
      {C_PROOF_CALLED}, TC),
     # the advisor's review of slice C — predicted before their first run
     ("CC26 arc.yaml is not in the precondition", LIFECYCLE,
-     "    _require_clean_to_close(here.git, [arc_file])\n", "", _ids(C_DIRTY, "arc-yaml") | C_DIRTY_NOMOVE, TC),
+     "    _require_clean_to_close(here.store, [arc_file])\n", "", _ids(C_DIRTY, "arc-yaml") | C_DIRTY_NOMOVE, TC),
     ("CC27 a shared task file with no region is a tool bug", LIFECYCLE,
      "    except LocatorError as exc:\n", "    except ImportError as exc:\n", {C_NOREGION}, TC),
     # the proof (closing.prove_conserved) — one row per clause
@@ -2462,12 +2546,12 @@ MUTATIONS = [
      "        _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)\n", "        pass\n", MO_REFUSED, TX),
     # T-154 (a) — predicted before their first run
     ("MO7 close never asks", LIFECYCLE,
-     "    _refuse_closing_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n", "", NC_REFUSED, TX),
+     "    _refuse_closing_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))\n", "", NC_REFUSED, TX),
     ("MO8 bind never asks", LIFECYCLE,
-     "    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n", "", {NB_REFUSED}, TX),
+     "    _refuse_binding_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))\n", "", {NB_REFUSED}, TX),
     ("MO9 bind asks before it answers `unchanged`", LIFECYCLE,
      "    if meta.branch == branch:\n",
-     "    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n    if meta.branch == branch:\n",
+     "    _refuse_binding_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))\n    if meta.branch == branch:\n",
      {NB_UNCHANGED}, TX),
     ("MO10 the handoff's refusal names no other remedy", SCHEMA2,
      " {leftover(news)} ({NOT_FETCHED}.)", " ({NOT_FETCHED}.)", {MO_CLOSED}, TX),
@@ -3067,6 +3151,278 @@ MUTATIONS = [
     ("XH31 a root inside another work tree is told to run init", STORE_USABLE,
      "    reason = (_another_work_tree_reason(roots, source)\n              or unusable_store_reason(",
      "    reason = (unusable_store_reason(", {XH_ANOTHER_WORK_TREE}, TXH),
+    # ---- step 3.4 slice B: st-arc against an external store — predicted before their first run ----
+    # the PROJECT's calls, each handed the store's adapter (TXA's fixtures make the two answer differently)
+    ("XA1 the new branch is created in the store", LIFECYCLE,
+     "    came_from = _where(here.project)\n    _create_branch(here.project, plan, undo)\n",
+     "    came_from = _where(here.project)\n    _create_branch(here.store, plan, undo)\n",
+     XA_STARTS_IN_PLACE | XA_UNDO_START, TXA),
+    ("XA2 the checkout switched is the store", LIFECYCLE,
+     "    here.project.switch(plan.branch)\n", "    here.store.switch(plan.branch)\n",
+     XA_STARTS_IN_PLACE | XA_UNDO_START, TXA),
+    ("XA3 the worktree is added from the store", LIFECYCLE,
+     "    here.project.add_worktree(path, plan.branch)\n", "    here.store.add_worktree(path, plan.branch)\n",
+     {XA_WORKTREE, XA_UNDO_WORKTREE, XA_KEY_AGAIN, XB_ENV_WORKTREE}, TXA),
+    ("XA4 the switch back (or to the detached commit) is asked of the store", LIFECYCLE,
+     "lambda: _return_to(here.project, came_from))", "lambda: _return_to(here.store, came_from))", XA_UNDO_START, TXA),
+    ("XA5 the worktree is removed through the store", LIFECYCLE,
+     "lambda: _remove_worktree_if_there(here.project, path))", "lambda: _remove_worktree_if_there(here.store, path))",
+     {XA_UNDO_WORKTREE, XA_KEY_AGAIN}, TXA),
+    ("XA6 the undo of the project's new branch is dropped", LIFECYCLE,
+     '    undo.push(f"delete the branch {plan.branch}", lambda: _delete_if_unmoved(git, plan.branch, plan.point.commit))\n',
+     "", XA_UNDO_START | {XA_UNDO_WORKTREE, XA_KEY_AGAIN}, TXA),
+    ("XA7 the undo of the project's switch is dropped", LIFECYCLE,
+     '    undo.push(f"switch back to {came_from[1]}", lambda: _return_to(here.project, came_from))\n', "",
+     XA_UNDO_START, TXA),
+    ("XA8 the branch point is read from the store", LIFECYCLE,
+     "    point = branch_point(here.project, from_ref)\n", "    point = branch_point(here.store, from_ref)\n",
+     XA_STARTS_IN_PLACE | XA_UNDO_START | {XA_WORKTREE, XA_UNDO_WORKTREE, XA_KEY_AGAIN, XA_PROJECT_DIRTY,
+                                           XB_ENV_WORKTREE, XB_PROJECT_BRANCH, XB_UNBORN_START}, TXA),
+    ("XA9 the old branch's missing commits are counted in the store", LIFECYCLE,
+     "    _refuse_an_unmerged_branch(here.project, name, meta.branch, branch)\n",
+     "    _refuse_an_unmerged_branch(here.store, name, meta.branch, branch)\n", {XA_BIND_UNMERGED}, TXA),
+    ("XA10 the changes in the way of an in-place start are the store's", LIFECYCLE,
+     "        _refuse_tracked_changes(here.project)\n", "        _refuse_tracked_changes(here.store)\n",
+     {XA_PROJECT_DIRTY, XA_STORE_DIRTY}, TXA),
+    # Re-anchored at round 3: adopt asks "the current branch, which has a commit" in ONE call (G7), so XA11 also
+    # carries XB7's question (is the branch unborn); XB7 retired.
+    ("XA11 adopt asks the store for its current branch and whether it has a commit", LIFECYCLE,
+     '    branch = _current_branch_with_a_commit(here.project, "adopt")\n',
+     '    branch = _current_branch_with_a_commit(here.store, "adopt")\n',
+     {XA_ADOPT, XA_CLOSE, XA_LIST, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE, XA_BIND_UNMERGED, XB_UNBORN_ADOPT} | XB_DIRTY_CLOSE,
+     TXA),
+    ("XA12 close runs on the store's current branch", LIFECYCLE,
+     "    branch = _branch_to_close_on(here.project)\n", "    branch = _branch_to_close_on(here.store)\n",
+     {XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE} | XB_DIRTY_CLOSE, TXA),
+    ("XA13 list says which branches exist from the store", ARC_CLI,
+     "    local = [ref[len(HEADS):] for ref in here.project.branch_refs() if ref.startswith(HEADS)]\n",
+     "    local = [ref[len(HEADS):] for ref in here.store.branch_refs() if ref.startswith(HEADS)]\n", {XA_LIST}, TXA),
+    ("XA14 last_handoff_head is the store's HEAD", LIFECYCLE,
+     "last_handoff_head=there.project.head())", "last_handoff_head=there.store.head())",
+     {XA_START, XA_WORKTREE, XA_HANDOFF, XA_STORE_DIRTY, XB_ENV_WORKTREE}, TXA),
+    # the STORE's calls, each handed the project's adapter
+    ("XA15 bind asks the project whether the arc is committed", LIFECYCLE,
+     "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.store.is_committed(arc_file):\n",
+     "def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.project.is_committed(arc_file):\n",
+     {XA_BIND, XA_UNDO_BIND, XA_D23_SKIP_BIND, XA_BIND_UNMERGED} | XB_UNCOMMITTED_BIND | XB_DIRTY_BIND, TXA),
+    ("XA16 close asks the project whether the arc is committed", LIFECYCLE,
+     "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.store.is_committed(arc_file):\n",
+     "def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:\n"
+     "    if here.project.is_committed(arc_file):\n",
+     {XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE} | XB_UNCOMMITTED_CLOSE | XB_DIRTY_CLOSE, TXA),
+    ("XA17 bind's clean check asks the project", LIFECYCLE,
+     "    _require_unchanged(here.store, arc_file)\n", "    _require_unchanged(here.project, arc_file)\n",
+     {XA_BIND, XA_UNDO_BIND, XA_D23_SKIP_BIND, XA_BIND_UNMERGED} | XB_DIRTY_BIND, TXA),
+    ("XA18 close's clean check asks the project", LIFECYCLE,
+     "    _require_clean_to_close(here.store, [arc_file])\n", "    _require_clean_to_close(here.project, [arc_file])\n",
+     {XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE} | XB_DIRTY_CLOSE, TXA),
+    ("XA19 the new files are staged in the project", LIFECYCLE,
+     "    checkout.store.stage(paths)\n", "    checkout.project.stage(paths)\n",
+     XA_STARTS_IN_PLACE | XA_ADOPTS | XA_UNDO_START | {XA_WORKTREE, XA_UNDO_WORKTREE, XB_ENV_WORKTREE, XB_UNDO_ADOPT},
+     TXA),
+    ("XA20 the new files are committed in the project", LIFECYCLE,
+     "    checkout.store.commit_paths(message, paths)\n", "    checkout.project.commit_paths(message, paths)\n",
+     XA_STARTS_IN_PLACE | XA_ADOPTS | XA_UNDO_START | {XA_WORKTREE, XA_UNDO_WORKTREE, XB_ENV_WORKTREE, XB_UNDO_ADOPT},
+     TXA),
+    ("XA21 the new files are unstaged in the project", LIFECYCLE,
+     'lambda: checkout.store.unstage_new(paths))', 'lambda: checkout.project.unstage_new(paths))',
+     XA_UNDO_START | {XA_UNDO_WORKTREE, XB_UNDO_ADOPT}, TXA),
+    ("XA22 a rejected bind is restored in the project", LIFECYCLE,
+     "lambda: checkout.store.restore_head([path]))", "lambda: checkout.project.restore_head([path]))",
+     {XA_UNDO_BIND}, TXA),
+    ("XA23 a rejected close is restored in the project", LIFECYCLE,
+     "lambda: here.store.restore_head(written))", "lambda: here.project.restore_head(written))", {XA_UNDO_CLOSE}, TXA),
+    ("XA24 start and adopt report the project's HEAD as their commit", LIFECYCLE,
+     "    checkout.store.commit_paths(message, paths)\n    return checkout.store.head()\n",
+     "    checkout.store.commit_paths(message, paths)\n    return checkout.project.head()\n",
+     {XA_START, XA_WORKTREE, XA_ADOPT, XA_STORE_DIRTY, XB_STORE_BRANCH, XB_ENV_WORKTREE}, TXA),
+    ("XA25 bind reports the project's HEAD as its commit", LIFECYCLE,
+     "    checkout.store.commit_paths(message, [path])\n    return checkout.store.head()\n",
+     "    checkout.store.commit_paths(message, [path])\n    return checkout.project.head()\n",
+     {XA_BIND, XA_D23_SKIP_BIND}, TXA),
+    ("XA26 close reports the project's HEAD as its commit", LIFECYCLE,
+     "    here.store.commit_paths(message, written)\n    return here.store.head()\n",
+     "    here.store.commit_paths(message, written)\n    return here.project.head()\n",
+     {XA_CLOSE, XA_D23_SKIP_CLOSE}, TXA),
+    # the usable-store check (5.2)
+    ("XA27 st-arc never asks whether a register it read sits in a usable store", LIFECYCLE,
+     "    check_v1_register_fits(roots, register)\n    check_usable_store(roots)\n    return Checkout.of(",
+     "    check_v1_register_fits(roots, register)\n    return Checkout.of(",
+     {f"{XA_UNUSABLE}[{kind}-{command}]" for kind in XA_KINDS[1:] for command in XA_COMMANDS}, TXA),
+    ("XA28 a register that cannot be read is reported before the store is asked", LIFECYCLE,
+     "    except RegistryError:\n        check_usable_store(roots)\n        raise\n", "    except RegistryError:\n        raise\n",
+     {f"{XA_UNUSABLE}[folder-gone-{command}]" for command in XA_COMMANDS}, TXA),
+    # where arcs are read (5.3)
+    ("XA29 refs are said to hold arcs under an external root", ARC_KEYS,
+     "    return not roots.is_external\n", "    return True\n", XA_READS_ARCS, TXA),
+    # XA30 (records_on_refs reads the refs whatever it is told) retired at round 2: the reader lost `on_refs` —
+    # no production caller passed it; the one place that asks AB-D23 (XA32) decides before the reader is reached.
+    ("XA31 scan_arcs reads the refs whatever it is told", ARC_KEYS,
+     "_sightings_on_refs(git, arcs_folder) if on_refs else []", "_sightings_on_refs(git, arcs_folder)",
+     XA_READS_ARCS - {XA_REFS_HOLD} - XB_UNCOMMITTED_BIND - XB_UNCOMMITTED_CLOSE, TXA),
+    # AB-D23 (5.4)
+    # Re-anchored at round 2: bind and close ask in ONE place (`_news_elsewhere`), so XA32 and XA33 are one
+    # row, and XA34 and XA35 another; XA33 and XA35 retired.
+    ("XA32 AB-D23 is asked under an external root (bind and close)", LIFECYCLE,
+     "    if not refs_hold_arcs(here.roots):\n        return []\n    return elsewhere.news_elsewhere(",
+     "    if False:\n        return []\n    return elsewhere.news_elsewhere(",
+     {XA_BIND, XA_UNDO_BIND, XA_D23_SKIP_BIND, XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE} | XB_DIRTY_CLOSE_TASKS, TXA),
+    ("XA34 AB-D23 is skipped in-repo too (bind and close)", LIFECYCLE,
+     "    if not refs_hold_arcs(here.roots):\n        return []\n    return elsewhere.news_elsewhere(",
+     "    if True:\n        return []\n    return elsewhere.news_elsewhere(", XA_D23_ASKED, TXA),
+    # the KEY-N scan reads both repositories (5.5)
+    ("XA36 the key scan reads the project alone", ARC_KEYS,
+     "    if not roots.is_external:\n        return tracked_key_prefixes(project, key)\n",
+     "    if True:\n        return tracked_key_prefixes(project, key)\n",
+     {XA_KEY_STORE, XA_KEY_PROJECT, XA_KEY_AGAIN, XB_KEYS_EXTERNAL}, TXA),
+    ("XA37 the key scan reads the store alone", ARC_KEYS,
+     "    return (_named(tracked_key_prefixes(project, key), IN_THE_PROJECT)\n",
+     "    return (_named([], IN_THE_PROJECT)\n", {XA_KEY_PROJECT, XA_KEY_AGAIN}, TXA),
+    # --worktree (5.6)
+    ("XA38 --worktree is refused under an external root", LIFECYCLE,
+     "    if roots.source is not None and not roots.is_external:\n", "    if roots.source is not None:\n",
+     {XA_WORKTREE, XA_UNDO_WORKTREE, XA_KEY_AGAIN, XB_ENV_WORKTREE}, TXA),
+    ("XA39 --worktree is allowed under a configured root inside the project", LIFECYCLE,
+     "    if roots.source is not None and not roots.is_external:\n", "    if roots.source is not None and roots.is_external:\n",
+     _ids(TS_WTSHARED, "git-config", "environment"), SST),
+    ("XA40 the key checks are not run again in the new checkout", LIFECYCLE,
+     "    _check_new(there, plan.key, plan.name)\n", "", {XA_KEY_AGAIN}, TXA),
+    # the two adapters (5.1)
+    ("XA41 an in-repo root gets a second adapter", LIFECYCLE,
+     "ArcGit(roots.tracking) if roots.is_external else project)", "ArcGit(roots.tracking) if True else project)",
+     {XA_SAME_ADAPTER} | XA_D23_ASKED, TXA),
+    ("XA42 an external root gets no adapter of its own", LIFECYCLE,
+     "ArcGit(roots.tracking) if roots.is_external else project)", "ArcGit(roots.tracking) if False else project)",
+     XA_READS_ARCS - {XA_REFS_HOLD, XA_PROJECT_DIRTY, XB_PROJECT_BRANCH, XB_UNBORN_START} | {XA_STORE_ADAPTER}, TXA),
+    # added after the review — predicted before their first run
+    # Re-anchored at round 3 (G7): bind's current branch and its unborn check are one call.
+    ("XA43 bind asks the store for its current branch and whether it has a commit", LIFECYCLE,
+     '    branch = _current_branch_with_a_commit(here.project, "bind")\n',
+     '    branch = _current_branch_with_a_commit(here.store, "bind")\n', {XA_BIND} | XB_UNBORN_BIND, TXA),
+    ("XA44 where the project was is asked of the store", LIFECYCLE,
+     "    came_from = _where(here.project)\n    _create_branch(here.project, plan, undo)\n",
+     "    came_from = _where(here.store)\n    _create_branch(here.project, plan, undo)\n",
+     _ids("test_a_commit_the_store_rejects_undoes_the_in_place_start_in_both_repositories", "detached"), TXA),
+    ("XA45 adopt's default-branch warning asks the store", LIFECYCLE,
+     "    warnings = _default_branch_warnings(here.project, branch, name)\n",
+     "    warnings = _default_branch_warnings(here.store, branch, name)\n", {XA_ADOPT_MAIN}, TXA),
+    # ---- step 3.4 slice B, round 2 (the review's fixes) — predicted before their first run ----
+    # an arc the store has not committed (bind, close): the store's sentence externally, the refs' in-repo
+    ("XB1 bind tells an external store's uncommitted arc to merge a branch", LIFECYCLE,
+     '    if not refs_hold_arcs(here.roots):\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="bind")\n',
+     '    if False:\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="bind")\n',
+     XB_UNCOMMITTED_BIND, TXA),
+    ("XB2 close tells an external store's uncommitted arc to check a branch out", LIFECYCLE,
+     '    if not refs_hold_arcs(here.roots):\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="close")\n',
+     '    if False:\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="close")\n',
+     XB_UNCOMMITTED_CLOSE, TXA),
+    ("XB3 bind says the store's sentence in-repo too", LIFECYCLE,
+     '    if not refs_hold_arcs(here.roots):\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="bind")\n',
+     '    if True:\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="bind")\n',
+     {B_NOTHERE, B_LOOSE}, SAB),
+    ("XB4 close says the store's sentence in-repo too", LIFECYCLE,
+     '    if not refs_hold_arcs(here.roots):\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="close")\n',
+     '    if True:\n        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="close")\n',
+     {C_NOTHERE}, TC),
+    # the adapter calls the first round left with no discriminating test or row
+    ("XB5 whether the new branch's name is taken is asked of the store", LIFECYCLE,
+     "    _refuse_a_branch_name(here.project, branch)\n", "    _refuse_a_branch_name(here.store, branch)\n",
+     {XB_PROJECT_BRANCH, XB_STORE_BRANCH}, TXA),
+    ("XB6 start asks the store whether the branch is unborn", LIFECYCLE,
+     '        _refuse_an_unborn_branch(here.project, "start")\n', '        _refuse_an_unborn_branch(here.store, "start")\n',
+     {XB_UNBORN_START}, TXA),
+    # XB7 (adopt asks the store whether the branch is unborn) retired at round 3: merged into XA11.
+    ("XB8 bind's rewrite is staged in the project", LIFECYCLE,
+     "    checkout.store.stage([path])\n", "    checkout.project.stage([path])\n",
+     {XA_BIND, XA_UNDO_BIND, XA_D23_SKIP_BIND}, TXA),
+    ("XB9 bind's rewrite is committed in the project", LIFECYCLE,
+     "    checkout.store.commit_paths(message, [path])\n", "    checkout.project.commit_paths(message, [path])\n",
+     {XA_BIND, XA_UNDO_BIND, XA_D23_SKIP_BIND}, TXA),
+    ("XB10 close's files are staged in the project", LIFECYCLE,
+     "    here.store.stage(written)\n", "    here.project.stage(written)\n",
+     {XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE}, TXA),
+    ("XB11 close's files are committed in the project", LIFECYCLE,
+     "    here.store.commit_paths(message, written)\n", "    here.project.commit_paths(message, written)\n",
+     {XA_CLOSE, XA_UNDO_CLOSE, XA_D23_SKIP_CLOSE}, TXA),
+    ("XB12 close asks the project whether the two task files are clean", LIFECYCLE,
+     "    _require_clean_to_close(here.store, [arc_tasks, shared])\n",
+     "    _require_clean_to_close(here.project, [arc_tasks, shared])\n", {XA_CLOSE, XA_UNDO_CLOSE} | XB_DIRTY_CLOSE_TASKS,
+     TXA),
+    ("XB13 the key checks are handed the two adapters swapped", LIFECYCLE,
+     "                  project=checkout.project, store=checkout.store)\n",
+     "                  project=checkout.store, store=checkout.project)\n",
+     {XA_KEY_STORE, XA_KEY_PROJECT, XA_KEY_AGAIN}, TXA),
+    # the refusal verdict sees the store's history (the reviewer's control: files alone stayed green)
+    ("XB14 an in-place start leaves a stray commit in the store before it refuses or begins", LIFECYCLE,
+     "        _refuse_tracked_changes(here.project)\n",
+     '        here.store._step(["commit", "-q", "--allow-empty", "--no-verify", "-m", "stray"])\n'
+     "        _refuse_tracked_changes(here.project)\n",
+     {XA_PROJECT_DIRTY, XA_START, XA_STORE_DIRTY, XB_STORE_BRANCH} | XA_UNDO_START, TXA),
+    # check_new_arc's one input: the two decisions taken from adapter identity again
+    ("XB15 the ref scan is decided by whether the two adapters are one object", ARC_KEYS,
+     "on_refs=refs_hold_arcs(roots))\n    refuse_key_of_another_arc", "on_refs=store is project)\n    refuse_key_of_another_arc",
+     {XB_KEYS_IN_REPO}, TXA),
+    ("XB16 how many repositories are grepped is decided by whether the two adapters are one object", ARC_KEYS,
+     "    if not roots.is_external:\n        return tracked_key_prefixes(project, key)\n",
+     "    if store is project:\n        return tracked_key_prefixes(project, key)\n",
+     {XB_KEYS_IN_REPO}, TXA),
+    # the store's commit names its paths: what the user had staged in the store stays staged and out of it
+    ("XB17 the store's commit takes the whole index", ARC_GITOPS,
+     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(["commit", "-q", "-m", message])', {XA_STORE_DIRTY}, TXA),
+    # ---- step 3.4 slice B, round 3 (the second review's G1–G7) — predicted before their first run ----
+    # G1: "the store made ONE commit" is said of the store's whole git state (each st-arc commit goes through here)
+    ("XB18 every store commit also puts a second commit on a side ref", ARC_GITOPS,
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        _x = self._step(["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "a second store commit"]).strip()\n'
+     '        self._step(["update-ref", "refs/heads/side", _x])\n', XB_ONE_STORE_COMMIT, TXA),
+    ("XB19 every store commit also leaves a stray branch", ARC_GITOPS,
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        self._step(["branch", "-f", "stray"])\n', XB_ONE_STORE_COMMIT, TXA),
+    ("XB20 every store commit leaves the store on another branch", ARC_GITOPS,
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
+     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        self._step(["switch", "-q", "-C", "elsewhere"])\n',
+     # a given's adopt leaves the store on `elsewhere`, so a later bind or close starts AND ends there (green); in-repo
+     # the switch moves the project, and close then runs on the wrong branch before AB-D23 is asked
+     XB_ONE_STORE_COMMIT - {XA_CLOSE, XA_BIND}
+     | _ids("test_ab_d23_is_still_asked_under_an_in_repo_root", "close"), TXA),
+    # G2: an empty folder left in the store is seen
+    ("XB21 the undo leaves the folders it made in the store", LIFECYCLE,
+     '        undo.push(f"remove the folder {folder}", lambda folder=folder: _remove_if_empty(folder))\n', "",
+     XA_UNDO_START | {XA_UNDO_WORKTREE, XB_UNDO_ADOPT}, TXA),
+    # G4: "the project got no file" is asked of every work tree of the project (a worktree start writes in the new one)
+    ("XB22 a stray file is written into the checkout's project after the store's commit", LIFECYCLE,
+     "    checkout.store.commit_paths(message, paths)\n    return checkout.store.head()\n",
+     "    checkout.store.commit_paths(message, paths)\n"
+     "    (checkout.roots.project / \"stray.txt\").write_text(\"x\", encoding=\"utf-8\")\n"
+     "    return checkout.store.head()\n",
+     # every verdict of "no file" after an adopt or start that committed — the givens' adopts included
+     {XA_START, XA_WORKTREE, XA_ADOPT, XA_ADOPT_MAIN, XA_CLOSE, XA_BIND, XA_LIST, XA_STORE_DIRTY, XB_STORE_BRANCH,
+      XB_ENV_WORKTREE}, TXA),
+    # G5: two choices with no row of their own
+    ("XB23 the worktree start's branch is created in the store", LIFECYCLE,
+     "    _create_branch(here.project, plan, undo)\n    # Pushed BEFORE the step, as the switch's",
+     "    _create_branch(here.store, plan, undo)\n    # Pushed BEFORE the step, as the switch's",
+     {XA_WORKTREE, XB_ENV_WORKTREE, XA_UNDO_WORKTREE, XA_KEY_AGAIN}, TXA),
+    ("XB24 a checkout's scan reads the refs under an external root", LIFECYCLE,
+     "on_refs=refs_hold_arcs(self.roots))", "on_refs=True)", {XA_LIST, XA_SCAN_NO_GIT}, TXA),
+    # G6: the store-side clean checks, each answering "clean" regardless
+    ("XB25 bind's clean check passes a dirty arc.yaml in the store", LIFECYCLE,
+     "    if not git.is_clean([arc_file]):\n", "    if False:\n", XB_DIRTY_BIND, TXA),
+    ("XB26 close's clean check of arc.yaml is not made in the store", LIFECYCLE,
+     "    _require_clean_to_close(here.store, [arc_file])\n", "", XB_DIRTY_CLOSE_RECORD, TXA),
+    ("XB27 close's clean check of the two task files is not made in the store", LIFECYCLE,
+     "    _require_clean_to_close(here.store, [arc_tasks, shared])\n", "", XB_DIRTY_CLOSE_TASKS, TXA),
+    # G7: bind on an unborn project branch
+    ("XB28 bind is not refused on an unborn project branch", LIFECYCLE,
+     '    branch = _current_branch_with_a_commit(here.project, "bind")\n',
+     '    branch = _require_a_branch(here.project, "bind")\n', XB_UNBORN_BIND, TXA),
 ]
 
 

@@ -13,17 +13,19 @@ harvest boundary.
   holds commits the remote one lacks, saying both ways to choose); the new branch (``--branch``, else
   the arc's name) must be a valid name nobody has. In place: an unborn branch and uncommitted changes
   to tracked files are refused (the checkout switches); steps: create the branch, switch to it.
-  With ``--worktree``: a configured tracking root is refused (``SESSION_TRACKING_ROOT`` and
-  ``sessiontracking.root`` hold one absolute path EVERY worktree shares — the new worktree's arc
-  would land in this checkout), and so is a folder that exists or has no parent; steps: create the
-  branch, add the worktree. Then, IN THE NEW CHECKOUT: its register is read (the branch point's —
-  schema 1 is refused, and undone), ``check_new_arc`` runs again there (the branch point's tracked
-  text is what the key's ids will live beside), and the scaffold is written and committed.
+  With ``--worktree``: a configured tracking root INSIDE the project is refused (``SESSION_TRACKING_ROOT``
+  and ``sessiontracking.root`` hold one absolute path EVERY worktree shares — the new worktree's arc
+  would land in this checkout; an EXTERNAL store is shared by design, AB-D25), and so is a folder that
+  exists or has no parent; steps: create the branch, add the worktree. Then, IN THE NEW CHECKOUT: its
+  register is read (in-repo the branch point's; under an external root the STORE's, the one this
+  checkout read — schema 1 is refused, and undone), ``check_new_arc`` runs again there (the branch
+  point's tracked text is what the key's ids will live beside), and the scaffold is written and committed.
   ``last_handoff_head`` is the branch point: the commit the scaffold is committed on top of.
 - **adopt** — the current branch becomes the arc; nothing moves. No ``last_handoff_head``: the
   first harvest falls back to the legacy boundary (step 5.3). Allowed on the remote's default branch,
   with a warning.
-- **bind** — writes only ``branch:``. Already bound here: ``unchanged``, no commit — and no look at
+- **bind** — writes only ``branch:``. Like adopt, refused on a detached HEAD and on a branch with no commit
+  yet (``_current_branch_with_a_commit``). Already bound here: ``unchanged``, no commit — and no look at
   the other refs. Refused when another ref moved the arc in a commit this branch lacks (AB-D23's
   check, ``arcs.elsewhere``; T-154 (a)).
 - **close** — on the arc's BOUND branch only (refused detached, elsewhere — saying ``bind`` moves it —
@@ -35,6 +37,17 @@ harvest boundary.
   task files — which therefore are committed, so the undo restores all three from HEAD. What it
   prints is resolved BEFORE the transaction: nothing may raise after the commit.
 
+**Two repositories** (session-arcs step 3.4; AB-D25): ``Checkout`` holds the PROJECT's adapter — branches,
+worktrees, the branch point, the current branch, ``last_handoff_head`` — and the STORE's — the clean
+checks, ``is_committed``, stage, commit, unstage, restore, and the commit a command reports. Under an
+external tracking root (``Roots.is_external``) the store is the tracking root's own repository, checked
+usable first (``store.usable.check_usable_store``); in-repo it IS the project's adapter. Under an external
+root no ref holds an arc (``keys.refs_hold_arcs``: the folder is the only place read), AB-D23 is not
+asked by ``bind`` or ``close`` (``_news_elsewhere``, the one place that asks), an arc the store has not
+committed is said to be just that (``_uncommitted_in_the_store``: no branch to merge or check out), and
+the project gets no commit and no file: ``start`` makes its branch (and worktree) there and commits the
+scaffold in the store, whose undo unwinds both.
+
 Undo order matters and is the stack's: unstage, remove the files, remove the folders this made, then
 switch back (in place) or remove the worktree, then delete the branch — only while it still points at
 the branch point. The switch's and the worktree's undos are pushed BEFORE their step and judge by
@@ -43,7 +56,6 @@ state: with a failing post-checkout hook, both steps take effect and still exit 
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
@@ -53,7 +65,7 @@ from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
 from sessiontracking.arcs import closing, elsewhere
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
-from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, check_new_arc, scan_arcs
+from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, ArcScan, check_new_arc, refs_hold_arcs, scan_arcs
 from sessiontracking.arcs.scaffold import scaffold_arc
 from sessiontracking.handoff.tasks import TASK_ID_SHAPE
 from sessiontracking.register import (
@@ -61,9 +73,8 @@ from sessiontracking.register import (
 )
 from sessiontracking.register.locator import task_ids_on, task_lines
 from sessiontracking.register.schema import ARC_FILE
-from sessiontracking.roots import (
-    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, check_v1_register_fits, read_git_config_root, resolve_roots,
-)
+from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
+from sessiontracking.store.usable import check_usable_store
 
 #: Every commit an arc command makes starts with this — never with the handoff's subject prefix.
 SUBJECT_PREFIX = "chore(session-arc): "
@@ -117,11 +128,26 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Checkout:
-    """One checkout's roots, register (schema 2) and git."""
+    """One checkout's roots, register (schema 2) and its two git adapters (module doc): ``project`` — the
+    checkout's own repository — and ``store`` — the repository the tracking files are committed in."""
 
     roots: Roots
     register: Register
-    git: ArcGit
+    project: ArcGit
+    store: ArcGit
+
+    @classmethod
+    def of(cls, roots: Roots, register: Register) -> "Checkout":
+        """The store's adapter runs in the tracking root only when that root is external
+        (``Roots.is_external``); in-repo it IS the project's — one repository, nothing can differ."""
+        project = ArcGit(roots.project)
+        return cls(roots, register, project=project,
+                   store=ArcGit(roots.tracking) if roots.is_external else project)
+
+    def scan(self) -> ArcScan:
+        """Every arc this checkout can see (``keys.scan_arcs``): on the project's refs and in the
+        working tree in-repo; in the store's folder alone under an external root (``refs_hold_arcs``)."""
+        return scan_arcs(self.project, self.arcs_folder, on_refs=refs_hold_arcs(self.roots))
 
     @property
     def arcs_folder(self) -> Path:
@@ -144,7 +170,7 @@ class BranchPoint:
 
 def open_checkout(project: Path) -> Checkout:
     """``project``'s roots and register; refuses a register that is not schema 2, and a tracking root
-    outside the project (whose files the arc's commit could not reach)."""
+    that is no usable store (``store.usable.check_usable_store``; nothing to check in-repo)."""
     checkout = _read_checkout(project)
     require_schema_2(checkout.register)
     return checkout
@@ -152,10 +178,21 @@ def open_checkout(project: Path) -> Checkout:
 
 def _read_checkout(project: Path) -> Checkout:
     roots = resolve_roots(project)
-    register = load_register(roots.registry, schemas=(1, 2))
+    register = _load_register(roots)
     check_v1_register_fits(roots, register)
-    _require_tracking_inside(roots)
-    return Checkout(roots, register, ArcGit(project))
+    check_usable_store(roots)
+    return Checkout.of(roots, register)
+
+
+def _load_register(roots: Roots) -> Register:
+    """The register. When it cannot be read and the tracking root is no usable store, THAT is the
+    refusal — a stale pointer says so, not "File not found: …/registry.yaml" (as ``st-handoff``). A
+    register that loads is checked for its schema first: schema 1 keeps its own refusal of any root."""
+    try:
+        return load_register(roots.registry, schemas=(1, 2))
+    except RegistryError:
+        check_usable_store(roots)
+        raise
 
 
 def require_schema_2(register: Register) -> None:
@@ -163,16 +200,6 @@ def require_schema_2(register: Register) -> None:
         raise RegistryError(
             f"arcs need register schema 2; this repository's register is schema {register.version}, "
             f"which has no tracking arcs. Move the register to schema 2 first.")
-
-
-def _require_tracking_inside(roots: Roots) -> None:
-    try:
-        roots.tracking.resolve().relative_to(roots.project.resolve())
-    except ValueError:
-        raise RootError(
-            f"the tracking root {roots.tracking} is outside this repository ({roots.project}). An arc "
-            f"command commits its files with the project, so it cannot reach them there — an external "
-            f"tracking folder is session-arcs build Phase 3.") from None
 
 
 # ---- start --------------------------------------------------------------------------------------
@@ -183,15 +210,15 @@ def start(project: Path, name: str, key: str, *, from_ref: Optional[str] = None,
     or a path."""
     here = open_checkout(project)
     if worktree is not None:
-        _refuse_a_shared_root(project)
+        _refuse_a_shared_root(here.roots)
     _check_new(here, key, name)
-    point = branch_point(here.git, from_ref)
+    point = branch_point(here.project, from_ref)
     branch = branch or name
-    _refuse_a_branch_name(here.git, branch)
+    _refuse_a_branch_name(here.project, branch)
     plan = _StartPlan(name, key, branch, point, title, today)
     if worktree is None:
-        _refuse_an_unborn_branch(here.git, "start")
-        _refuse_tracked_changes(here.git)
+        _refuse_an_unborn_branch(here.project, "start")
+        _refuse_tracked_changes(here.project)
         return _transaction(lambda undo: _start_in_place(here, plan, undo))
     path = worktree_path(project, name, worktree)
     _refuse_a_worktree_folder(path)
@@ -209,21 +236,21 @@ class _StartPlan:
 
 
 def _start_in_place(here: Checkout, plan: _StartPlan, undo: "_Undo") -> Outcome:
-    came_from = _where(here.git)
-    _create_branch(here.git, plan, undo)
+    came_from = _where(here.project)
+    _create_branch(here.project, plan, undo)
     # Pushed BEFORE the step: a failing post-checkout hook makes `git switch` exit 1 AFTER switching.
-    undo.push(f"switch back to {came_from[1]}", lambda: _return_to(here.git, came_from))
-    here.git.switch(plan.branch)
+    undo.push(f"switch back to {came_from[1]}", lambda: _return_to(here.project, came_from))
+    here.project.switch(plan.branch)
     commit = _scaffold_at_the_branch_point(here.roots.project, plan, undo)
     return _started(plan, commit, None, f"this checkout is now on branch '{plan.branch}'. Hand off with "
                                         f"`st-handoff --payload <file> --arc {plan.name}`.")
 
 
 def _start_in_a_worktree(here: Checkout, plan: _StartPlan, path: Path, undo: "_Undo") -> Outcome:
-    _create_branch(here.git, plan, undo)
+    _create_branch(here.project, plan, undo)
     # Pushed BEFORE the step, as the switch's is: `git worktree add` also exits 1 after adding it.
-    undo.push(f"remove the worktree {path}", lambda: _remove_worktree_if_there(here.git, path))
-    here.git.add_worktree(path, plan.branch)
+    undo.push(f"remove the worktree {path}", lambda: _remove_worktree_if_there(here.project, path))
+    here.project.add_worktree(path, plan.branch)
     commit = _scaffold_at_the_branch_point(path, plan, undo)
     return _started(plan, commit, path, f"start the harness in {path} — branch '{plan.branch}' is checked "
                                         f"out there, and this checkout did not move.")
@@ -235,11 +262,16 @@ def _create_branch(git: ArcGit, plan: _StartPlan, undo: "_Undo") -> None:
 
 
 def _scaffold_at_the_branch_point(root: Path, plan: _StartPlan, undo: "_Undo") -> str:
-    """In the new checkout at ``root``: its own register, the checks again, the scaffold, the commit."""
+    """In the new checkout at ``root``: its own register, the checks again, the scaffold, the commit
+    (in its store); ``last_handoff_head`` is the new checkout's PROJECT HEAD — the branch point."""
     there = _branch_point_checkout(root, plan.point)
+    # The checks again, in the new checkout: in-repo its register, arcs and text are the branch point's.
+    # Under an external root the register and the arcs folder are the store's — the SAME folder the
+    # first check read — so what this run adds is the branch point's PROJECT text, where the key's ids
+    # would become ambiguous; the store's half repeats the first answer.
     _check_new(there, plan.key, plan.name)
     meta = ArcMeta(key=plan.key, status="open", branch=plan.branch, created=plan.today(), title=plan.title,
-                   last_handoff_head=there.git.head())
+                   last_handoff_head=there.project.head())
     files = scaffold_arc(there.register, plan.name, meta)
     return _commit_new_files(there, files, f"{SUBJECT_PREFIX}start {plan.name} ({plan.key})", undo)
 
@@ -333,24 +365,16 @@ def _refuse_a_worktree_folder(path: Path) -> None:
                               f"--worktree path.")
 
 
-def _refuse_a_shared_root(project: Path) -> None:
-    """A tracking root set by the environment or git config is ONE absolute path for every worktree
-    of the clone (ARC-D9): the new worktree's arc would be written to this checkout's folder."""
-    source = _configured_root(project)
-    if source:
+def _refuse_a_shared_root(roots: Roots) -> None:
+    """A tracking root INSIDE the project set by the environment or git config is ONE absolute path for
+    every worktree of the clone (ARC-D9): the new worktree's arc would be written to this checkout's
+    folder. An EXTERNAL store is shared by every worktree on purpose (AB-D25): allowed."""
+    if roots.source is not None and not roots.is_external:
         raise RootError(
-            f"the tracking root is set by {source} — one absolute path, and every worktree of this clone "
-            f"shares it, so the new worktree's arc would be written into this checkout's folder. "
-            f"--worktree needs the in-repo default root (<worktree>/.claude); an external tracking folder "
-            f"is session-arcs build Phase 3.")
-
-
-def _configured_root(project: Path) -> str:
-    if os.environ.get(ENV_VAR, "").strip():
-        return f"${ENV_VAR}"
-    if (read_git_config_root(project) or "").strip():
-        return f"git config {GIT_CONFIG_KEY}"
-    return ""
+            f"the tracking root is set by {roots.source} — one absolute path, and every worktree of this "
+            f"clone shares it, so the new worktree's arc would be written into this checkout's folder. "
+            f"--worktree needs the in-repo default root (<worktree>/.claude), or an external tracking "
+            f"store (`st-tracking init --external <path>`), which every worktree shares by design.")
 
 
 # ---- adopt --------------------------------------------------------------------------------------
@@ -359,11 +383,10 @@ def adopt(project: Path, name: str, key: str, *, title: Optional[str] = None,
           today: Callable[[], date] = date.today) -> Outcome:
     """The current branch becomes a new arc; nothing moves — see the module doc."""
     here = open_checkout(project)
-    branch = _require_a_branch(here.git, "adopt")
-    _refuse_an_unborn_branch(here.git, "adopt")
+    branch = _current_branch_with_a_commit(here.project, "adopt")
     _check_new(here, key, name)
     _refuse_an_open_arc_bound_here(here, branch)
-    warnings = _default_branch_warnings(here.git, branch, name)
+    warnings = _default_branch_warnings(here.project, branch, name)
     files = scaffold_arc(here.register, name, ArcMeta(key=key, status="open", branch=branch,
                                                        created=today(), title=title))
     message = f"{SUBJECT_PREFIX}adopt {name} ({key})"
@@ -386,17 +409,17 @@ def bind(project: Path, name: str) -> Outcome:
     """Move an existing arc to the current branch, writing only ``branch:`` — see the module doc."""
     here = open_checkout(project)
     arc_file = _arc_file_of(here, name)
-    branch = _require_a_branch(here.git, "bind")
+    branch = _current_branch_with_a_commit(here.project, "bind")
     _require_committed_here(here, name, arc_file, branch)
-    _require_unchanged(here.git, arc_file)
+    _require_unchanged(here.store, arc_file)
     meta = _readable(arc_file)
     _refuse_closed(meta, name, arc_file)
     if meta.branch == branch:
         return Outcome("unchanged", name, meta.key, branch,
                        reason=f"arc '{name}' is already bound to branch '{branch}' — nothing to do.")
     _refuse_an_open_arc_bound_here(here, branch)
-    _refuse_an_unmerged_branch(here.git, name, meta.branch, branch)
-    _refuse_binding_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)
+    _refuse_an_unmerged_branch(here.project, name, meta.branch, branch)
+    _refuse_binding_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))
     message = f"{SUBJECT_PREFIX}bind {name} ({meta.key}) to {branch}"
     return _transaction(lambda undo: Outcome(
         "committed", name, meta.key, branch, _commit_rewrite(here, arc_file, replace(meta, branch=branch),
@@ -412,9 +435,11 @@ def _arc_file_of(here: Checkout, name: str) -> Path:
 
 
 def _require_committed_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:
-    if here.git.is_committed(arc_file):
+    if here.store.is_committed(arc_file):
         return
-    places = [where for folder in scan_arcs(here.git, here.arcs_folder).folders if folder.name == name
+    if not refs_hold_arcs(here.roots):
+        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="bind")
+    places = [where for folder in here.scan().folders if folder.name == name
               for where in folder.where if where != WORKING_TREE]
     found = f"it is on {', '.join(places)}" if places else "no branch this clone has holds it"
     raise ArcCommandRefusal(
@@ -457,10 +482,10 @@ def _refuse_an_unmerged_branch(git: ArcGit, name: str, old: str, branch: str) ->
             f"bind. ({NOT_FETCHED}.)")
 
 
-def _refuse_binding_an_arc_moved_on_elsewhere(git: ArcGit, name: str, meta: ArcMeta, arc_file: Path) -> None:
-    """AB-D23's check, for ``bind`` (T-154 (a)): another ref bound or closed the arc in a commit this
-    branch lacks, so this checkout's record — the one ``bind`` would rewrite — is not the arc's latest."""
-    news = elsewhere.news_elsewhere(git, arc_file, meta)
+def _refuse_binding_an_arc_moved_on_elsewhere(name: str, news: List[elsewhere.Sighting]) -> None:
+    """AB-D23's refusal, in ``bind``'s words (T-154 (a)): ``news`` (``_news_elsewhere``) says another ref
+    bound or closed the arc in a commit this branch lacks, so this checkout's record — the one ``bind``
+    would rewrite — is not the arc's latest."""
     if news:
         raise ArcCommandRefusal(
             f"arc '{name}' has moved on elsewhere: {elsewhere.says(news)} — a change this branch's "
@@ -507,13 +532,13 @@ def close(project: Path, name: str) -> Closed:
     """Close arc ``name`` on its bound branch — see the module doc."""
     here = open_checkout(project)
     arc_file = _arc_file_to_close(here, name)
-    branch = _branch_to_close_on(here.git)
+    branch = _branch_to_close_on(here.project)
     _require_the_arc_here(here, name, arc_file, branch)
     meta = _readable_to_close(arc_file)
     _refuse_closing_twice(meta, name, arc_file)
     _refuse_another_branch(meta, name, branch)
-    _require_clean_to_close(here.git, [arc_file])
-    _refuse_closing_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)
+    _require_clean_to_close(here.store, [arc_file])
+    _refuse_closing_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))
     own = instantiate(here.register, name)
     plan = _close_plan(here, own, arc_file)
     regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
@@ -540,9 +565,11 @@ def _branch_to_close_on(git: ArcGit) -> str:
 
 
 def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str) -> None:
-    if here.git.is_committed(arc_file):
+    if here.store.is_committed(arc_file):
         return
-    places = [where for folder in scan_arcs(here.git, here.arcs_folder).folders if folder.name == name
+    if not refs_hold_arcs(here.roots):
+        raise _uncommitted_in_the_store(here.roots, name, arc_file, then="close")
+    places = [where for folder in here.scan().folders if folder.name == name
               for where in folder.where if where != WORKING_TREE]
     found = f"it is on {', '.join(places)}" if places else "no branch this clone has holds it"
     raise ArcCommandRefusal(
@@ -574,11 +601,10 @@ def _refuse_another_branch(meta: ArcMeta, name: str, branch: str) -> None:
             f"`st-arc bind {name}`, then close.")
 
 
-def _refuse_closing_an_arc_moved_on_elsewhere(git: ArcGit, name: str, meta: ArcMeta, arc_file: Path) -> None:
-    """AB-D23's check, for ``close`` (T-154 (a)): this checkout's record says open and bound here, and
-    another ref bound or closed the arc in a commit this branch lacks. Asked BEFORE the plan: the plan
-    would be made from task files the arc has left."""
-    news = elsewhere.news_elsewhere(git, arc_file, meta)
+def _refuse_closing_an_arc_moved_on_elsewhere(name: str, news: List[elsewhere.Sighting]) -> None:
+    """AB-D23's refusal, in ``close``'s words (T-154 (a)): this checkout's record says open and bound here,
+    and ``news`` (``_news_elsewhere``) says another ref bound or closed the arc in a commit this branch
+    lacks. Refused BEFORE the plan: the plan would be made from task files the arc has left."""
     if news:
         raise ArcCommandRefusal(
             f"arc '{name}' has moved on elsewhere: {elsewhere.says(news)} — a change this branch's "
@@ -601,7 +627,7 @@ def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
     role = _destination(here.register, len(moved))
     spec = own[role]
     shared = _shared_task_file(here, spec, role)
-    _require_clean_to_close(here.git, [arc_tasks, shared])
+    _require_clean_to_close(here.store, [arc_tasks, shared])
     shared_before = fileio.read_text(shared)
     _refuse_ids_the_shared_file_holds(moved, shared_before, spec["file"])
     shared_after = _appended(shared_before, spec, role, moved)
@@ -678,20 +704,51 @@ def _commit_close(here: Checkout, plan: _ClosePlan, arc_file: Path, meta: ArcMet
     """Write the task files and ``arc.yaml`` and commit them alone; undone by restoring them from
     HEAD (the precondition proved each one committed and clean)."""
     written = [*plan.texts, arc_file]
-    undo.push(f"restore {', '.join(map(str, written))}", lambda: here.git.restore_head(written))
+    undo.push(f"restore {', '.join(map(str, written))}", lambda: here.store.restore_head(written))
     for path, text in plan.texts.items():
         fileio.write_text(path, text)
     write_arc(arc_file, meta)
-    here.git.stage(written)
-    here.git.commit_paths(message, written)
-    return here.git.head()
+    here.store.stage(written)
+    here.store.commit_paths(message, written)
+    return here.store.head()
 
 
 # ---- what the commands share ----------------------------------------------------------------------
 
 def _check_new(checkout: Checkout, key: str, name: str) -> None:
-    check_new_arc(key, name, register=checkout.register, tracking_root=checkout.roots.tracking,
-                  store=checkout.git, project=checkout.git)
+    check_new_arc(key, name, register=checkout.register, roots=checkout.roots,
+                  project=checkout.project, store=checkout.store)
+
+
+def _uncommitted_in_the_store(roots: Roots, name: str, arc_file: Path, *, then: str) -> ArcCommandRefusal:
+    """What ``bind`` and ``close`` say of an arc whose record the STORE has not committed, when no ref
+    holds an arc (an external root). The in-repo advice — merge, or check out, the branch that holds it —
+    is false there: no branch of the project is involved, and no ref was read."""
+    return ArcCommandRefusal(
+        f"arc '{name}' has no committed record in the tracking store: {arc_file} is not in the HEAD of the "
+        f"store at {roots.tracking}. Either '{name}' is not an arc's name — `st-arc list` shows the arcs "
+        f"there are — or its file was never committed: commit it in the store, then {then}. (No branch of "
+        f"the project holds tracking files under an external tracking root: none was read.)")
+
+
+def _news_elsewhere(here: Checkout, arc_file: Path, meta: ArcMeta) -> List[elsewhere.Sighting]:
+    """AB-D23's question — which refs bound or closed the arc in a commit this branch lacks? — asked HERE
+    for ``bind`` and for ``close``; each words its own refusal of the answer."""
+    # NOT asked where no ref holds an arc — an external root (AB-D25), as the handoff (``schema2.resolve``):
+    # one shared folder holds ONE record of each arc, and no ref of the project holds another — nothing
+    # elsewhere moved.
+    if not refs_hold_arcs(here.roots):
+        return []
+    return elsewhere.news_elsewhere(here.project, arc_file, meta)
+
+
+def _current_branch_with_a_commit(git: ArcGit, command: str) -> str:
+    """The branch ``adopt`` and ``bind`` bind the arc to — refused when HEAD is detached, and when the branch
+    has no commit yet: both commit on top of one. Asked before anything else about HEAD (an unborn project
+    branch under an external root otherwise reached git's raw ``bad revision``, or a binding committed to it)."""
+    branch = _require_a_branch(git, command)
+    _refuse_an_unborn_branch(git, command)
+    return branch
 
 
 def _require_a_branch(git: ArcGit, command: str) -> str:
@@ -767,10 +824,10 @@ def _commit_new_files(checkout: Checkout, files: Dict[str, str], message: str, u
     """Create ``files`` (paths under the tracking root) — never over anything — stage them, commit
     them alone. Returns the commit."""
     paths = [_create(checkout.roots.tracking / rel, text, undo) for rel, text in files.items()]
-    undo.push("unstage the new files", lambda: checkout.git.unstage_new(paths))
-    checkout.git.stage(paths)
-    checkout.git.commit_paths(message, paths)
-    return checkout.git.head()
+    undo.push("unstage the new files", lambda: checkout.store.unstage_new(paths))
+    checkout.store.stage(paths)
+    checkout.store.commit_paths(message, paths)
+    return checkout.store.head()
 
 
 def _create(path: Path, text: str, undo: _Undo) -> Path:
@@ -798,11 +855,11 @@ def _remove_if_empty(folder: Path) -> None:
 
 def _commit_rewrite(checkout: Checkout, path: Path, meta: ArcMeta, message: str, undo: _Undo) -> str:
     """Rewrite one committed ``arc.yaml`` and commit it alone; undone by restoring it from HEAD."""
-    undo.push(f"restore {path}", lambda: checkout.git.restore_head([path]))
+    undo.push(f"restore {path}", lambda: checkout.store.restore_head([path]))
     write_arc(path, meta)
-    checkout.git.stage([path])
-    checkout.git.commit_paths(message, [path])
-    return checkout.git.head()
+    checkout.store.stage([path])
+    checkout.store.commit_paths(message, [path])
+    return checkout.store.head()
 
 
 def _where(git: ArcGit) -> Tuple[str, str]:
