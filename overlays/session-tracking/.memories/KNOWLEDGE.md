@@ -145,7 +145,8 @@ Around it:
   `git switch` and `git worktree add` take effect AND exit 1 — so those undos are pushed BEFORE
   the step and judge by state. Commits name their paths (`git commit -- paths`). `start` re-reads
   the register and re-runs the key checks in the NEW checkout; `--worktree` writes and commits in
-  the new worktree, and is refused under a configured external tracking root. `ArcGit` subclasses
+  the new worktree (in-repo) or in the store (external), and is refused only under a configured
+  tracking root INSIDE the project (`_refuse_a_shared_root(roots)` reads `Roots.source`). `ArcGit` subclasses
   the handoff's adapter, which never creates branches. Subjects start `chore(session-arc): `,
   which harvest's legacy listing leaves out. `list` shows one record per arc name when refs
   disagree: its own bound branch, then the later bind, then the working tree.
@@ -205,7 +206,8 @@ Around it:
   <role> [--arc NAME]` prints `base: <hash>` on line 1, then the region's interior byte for
   byte. Base = `locator.region_base` (SHA-256 of the interior, 16 hex) — the value the handoff's
   stale-base check compares (1.5). Reads the HANDOFF's register, never `resume.yaml`. The first
-  consumer that RUNS schema 2; the render path still runs schema 1 only (2.1). Fetchable:
+  consumer that RAN schema 2; the render path runs it too since step 2.1 (`resume/cli.py`,
+  `SUMMARY_SCHEMAS = (1, 2)`). Fetchable:
   `ref_block` and `field`; an absent block is an error here, unlike the render path's fallback.
 - `handoff/guards.py` — the branch guards (step 1.5): `check_bound_branch` (an arc hands off only
   from its bound branch) and `check_on_a_branch` (no handoff on a detached HEAD), over
@@ -258,6 +260,32 @@ Around it:
   and the run's trailer. In-repo they are ONE object (a test pins the identity). **AB-D23 is not
   asked under an external root** (`schema2.resolve`): one folder holds one record of each arc.
   Handed the wrong adapter the handoff mostly still COMMITS — rows XH1–XH9 pin each call.
+- `arcs/lifecycle.Checkout(roots, register, project, store)` (step 3.4 slice B) — `st-arc`'s two
+  adapters (`Checkout.of`: the same object in-repo, pinned; duplicated from slice A's
+  `Repositories` on purpose — the classes differ, `ArcGit` against `SubprocessGit`). Branches,
+  worktrees, the branch point, the current branch, whether a branch name is taken or unborn, and
+  `last_handoff_head` ask the PROJECT; `is_committed`, the clean checks, stage / commit / unstage /
+  restore and the reported commit ask the STORE. The project never gets a commit; a store commit
+  rejected by a hook undoes the project's branch, switch and worktree too (one `_Undo` stack over
+  both). `open_checkout` runs `check_usable_store` after a register that loads, and before
+  reporting one that does not. **Whether refs hold arcs is ONE answer, `keys.refs_hold_arcs(roots)`**
+  (= not `is_external`), and `st-arc` takes it in three places: `scan_arcs(…, on_refs=)` (from
+  `Checkout.scan` and `check_new_arc`) reads the folder alone; `lifecycle._news_elsewhere`, the one
+  place `bind` and `close` ask AB-D23, returns no news without calling `elsewhere.news_elsewhere`;
+  and `bind` / `close` of an arc the store has not committed say that
+  (`_uncommitted_in_the_store`), not "merge the branch that holds it".
+  `elsewhere.records_on_refs` takes NO such flag — it had no caller.
+  `keys.check_new_arc(key, name, *, register, roots, project, store)`: `roots` is the one input —
+  it gives the ref scan its answer and decides how many repositories
+  `key_prefixes_in_tracked_text` greps (in-repo the project alone, `store` not read; external
+  both, each hit suffixed `(in the project)` / `(in the tracking store)`). As first built two
+  inputs said that one fact (`on_refs`, and `store is project`), and a caller could write a
+  `StoreError` or a doubled listing — both reproduced by the review. Under an external root the
+  second `check_new_arc` in a new checkout still matters: it reads the branch point's PROJECT
+  text. `resume/` still calls the readers as in-repo (`arcviews.py:54`, `arcref.py:97`, and the
+  ref chosen at `arcviews.py:159`) — slice C. Rows XA1–XA45 (three retired) and XB1–XB28 (XB7
+  retired into XA11: adopt's branch and unborn questions are one call,
+  `_current_branch_with_a_commit`, which `bind` shares); SB24 is XB28's in-repo twin.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
@@ -612,6 +640,42 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   a table run, look at the folder directly. (The two rules pull apart for a guard on a folder
   INSIDE the repository — the bullet above removes what a drifted run made; the user has not ruled
   on that case.)
+- **"Changes nothing" must be asked of git, not only of the disk** (step 3.4 slice B, found by an
+  independent review). A refusal verdict that compared the store's FILES stayed green when a
+  mutated `start` made a stray commit in the store before refusing: a commit, a branch or a staged
+  file changes no file in the work tree. `tests/test_arc_external.py` `World.store_state()`
+  compares the files AND FOLDERS on disk (git never shows an empty folder — one left by a dropped
+  undo made a retried `start` refused "already taken") AND git's HEAD, refs, checked-out branch,
+  status and both diffs — judged by exit code (the branch by `symbolic-ref -q`, whose exit 1 on a
+  detached store is an answer), with `None` for the git half when git cannot read the folder (git
+  data gone), so the helper FAILS and never ERRORS. The success verdict says the same of a commit:
+  the store on the branch it was on, that branch alone moved, to the reported commit; and "the
+  project got no file" is asked in EVERY worktree of the project. A second review found each of
+  those four blind spots by mutation, after the first had found the files-only one: a verdict's
+  NAME is a claim, and each claim wants its own control. Rows XB14 and XB18–XB22.
+- **A row's stray git step can be refused by the fixture it runs in** (step 3.4 slice B): XB14's
+  stray `git commit` before an in-place start was rejected by the store's own rejecting
+  `pre-commit` hook in two undo tests, which then died on `KeyError: 'rolled_back'` — red, in the
+  predicted set, for a cause the row did not claim. The table compares sets, so it passed. A stray
+  step in a mutation passes `--no-verify` (or whatever the fixtures install), and a red member is
+  read for WHY once.
+- **`git switch --orphan` and `git checkout --orphan` are different states for `st-arc`**
+  (2026-12-10): `switch` empties the work tree, so in-repo there is no register (`File not
+  found`); `checkout` keeps the files, the register loads, and the command reaches its own checks
+  — in-repo `bind` there answered `arc_error` ("not committed") until step 3.4 slice B and
+  `branch_error` ("has no commit yet") since. Under an external root the register is in the store,
+  so BOTH reach the checks. A test of "unborn" says which one it means.
+- **Renaming an adapter field or a call's arguments re-anchors rows in TWO columns** (step 3.4
+  slice B): `Checkout.git` → `project` / `store` made 27 rows STALE (the anchor), and three more
+  (SB10, SE6, MO9) named the old field in their REPLACEMENT — still matching, but the mutated code
+  would raise `AttributeError` and redden more than predicted. After a rename grep both columns of
+  every row targeting the file; a staleness scan sees only the first.
+- **45/45 mutation rows said nothing about eight defects a reviewer then found** (step 3.4 slice B,
+  2026-12-10). A row proves that ONE written drift is caught by the predicted tests; it cannot say
+  a sentence is false, a verdict is blind, or a call has no row at all. The review that found them
+  was told not to read the builder's report and had to REPRODUCE each claim in a scratch copy
+  (break the behaviour, run the test). Keep both: the table for drift, an unanchored reviewer
+  for what nobody wrote a row about.
 - **`git init --separate-git-dir`, measured on git 2.34.1 (2026-12-09) — every case exits 0 unless
   said.** Two folders given ONE git-data path are JOINED silently (the second shows the first's
   history, and its files as deleted) — so `init` refuses git data that exists. A re-run on an

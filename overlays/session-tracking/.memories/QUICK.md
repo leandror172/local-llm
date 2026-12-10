@@ -40,10 +40,10 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2005 in the package (21 skipped; measured 2026-12-09, after step 3.4 slice A), plus 9
-  ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-09);
-  mutation table 670 rows, 670/670 on 2026-12-09
-  (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
+- **Tests:** 2063 in the package (21 skipped; measured 2026-12-10, after step 3.4 slice B), plus 9
+  ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-10);
+  mutation table 740 rows, 740/740 on 2026-12-10
+  (`overlays/scripts/mutate-goldens.sh`, ~45 min at about 3 s a row — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
 - **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
@@ -89,8 +89,8 @@
   is refused: before that check `--fresh-history` on an unborn linked work tree committed its
   files into the other repository.
   It seeds no register, so right after `init` every other `st-*` command of the clone answers
-  "File not found". **Since step 3.4 slice A the schema-2 HANDOFF runs against an external root** — `st-arc` still
-  refuses it and `st-resume` still crashes (slices B, C). It asks TWO git adapters
+  "File not found". **Since step 3.4 slices A and B the schema-2 HANDOFF and `st-arc` run against an external root** —
+  `st-resume` still crashes there (slice C). The handoff asks TWO git adapters
   (`handoff/cli.Repositories`): the project's for the branch guards and an arc's
   `last_handoff_head`, the store's for the clean check, commit, rollback and the run's trailer;
   in-repo they are one object. Its run directories live in
@@ -99,6 +99,20 @@
   (naming the setting), lost git data (3.2's sentence), a non-store, another repository's work
   tree, a root inside another work tree of this clone, and a detached store HEAD. The launcher is on PATH only after
   `uv tool install --editable` is re-run.
+- **`st-arc` under an external root (step 3.4 slice B):** `lifecycle.Checkout` holds two adapters,
+  `project` and `store` (the same object in-repo). Branch and worktree steps, the branch point and
+  `last_handoff_head` ask the PROJECT; the clean checks, the commit and its undo ask the STORE.
+  The project never gets a commit or a file; a store commit rejected by a hook undoes the
+  project's branch, switch and worktree too. `adopt` and `bind` take the branch from ONE call,
+  `_current_branch_with_a_commit` — a detached HEAD and an unborn branch are refused before HEAD
+  is asked anything else (in-repo, `bind` after `git checkout --orphan` answers `branch_error`:
+  `test_bind_on_an_unborn_branch_is_refused`, row SB24). `close` still runs on an unborn branch
+  whose NAME the arc records (probed 2026-12-10, not changed — T-174). **`keys.refs_hold_arcs(roots)` is the ONE answer to
+  "can a ref hold an arc"** — under an external root the folder is the only place read, AB-D23 is
+  not asked (`lifecycle._news_elsewhere`), and `keys.check_new_arc(…, roots=, project=, store=)`
+  greps the `KEY-N` ids in the project AND the store. `start --worktree` is allowed there (refused
+  only for a configured root INSIDE the project). Detail: KNOWLEDGE.md, `handoff-pipeline-map`.
+  Open decisions: T-173 (a store switched to another branch hides its arcs), T-174.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout
