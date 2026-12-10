@@ -24,13 +24,15 @@ from __future__ import annotations
 
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
 ENV_VAR = "SESSION_TRACKING_ROOT"
 GIT_CONFIG_KEY = "sessiontracking.root"
 DEFAULT_DIRNAME = ".claude"
+#: The two settings a tracking root can come from, as every message names them.
+FROM_ENV, FROM_GIT_CONFIG = f"${ENV_VAR}", f"git config {GIT_CONFIG_KEY}"
 
 
 class RootError(Exception):
@@ -41,6 +43,10 @@ class RootError(Exception):
 class Roots:
     project: Path
     tracking: Path
+    #: Which setting named ``tracking`` — ``$SESSION_TRACKING_ROOT`` or ``git config
+    #: sessiontracking.root`` — or ``None`` for the in-repo default (session-arcs step 3.4: a stale
+    #: pointer is reported by its source). Not part of a root's identity.
+    source: Optional[str] = field(default=None, compare=False)
 
     @classmethod
     def in_repo_default(cls, project: Path) -> "Roots":
@@ -50,6 +56,13 @@ class Roots:
     @property
     def is_default(self) -> bool:
         return self.tracking.resolve() == (self.project / DEFAULT_DIRNAME).resolve()
+
+    @property
+    def is_external(self) -> bool:
+        """Whether the tracking root resolves OUTSIDE the project's work tree (session-arcs step 3.4;
+        AB-D25): its own repository — a store — never the project's. THE one test of "external";
+        every decision that differs between the two layouts asks it."""
+        return not _within(self.tracking, self.project)
 
     @property
     def registry(self) -> Path:
@@ -69,7 +82,17 @@ class Roots:
 
     @property
     def handoff_runs(self) -> Path:
+        """The run directories' folder under the tracking root — where an IN-REPO root keeps them.
+        Where THIS clone's are is ``runlog.runs_folder`` (an external root keeps them elsewhere)."""
         return self.tracking / "local" / "handoff-runs"
+
+
+def _within(path: Path, root: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+    except ValueError:
+        return False
+    return True
 
 
 def interpret_root_value(raw: str, project: Path, *, source: str = ENV_VAR) -> Optional[Path]:
@@ -117,6 +140,30 @@ def read_git_config_root(project: Path) -> Optional[str]:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def read_git_common_dir(project: Path) -> Path:
+    """The clone's git COMMON dir — the folder every worktree of the clone shares (for the main
+    checkout ``<top>/.git``; a linked worktree names the same one) — as an absolute, resolved
+    path. Raises ``RootError`` when ``project`` is not inside a git work tree."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--git-common-dir"],
+            cwd=project,
+            capture_output=True,
+            encoding="utf-8",
+        )
+    except (FileNotFoundError, NotADirectoryError):
+        raise RootError(_not_in_a_clone(project)) from None
+    if result.returncode != 0:
+        raise RootError(_not_in_a_clone(project))
+    common_dir = Path(result.stdout.strip())
+    return common_dir.resolve() if common_dir.is_absolute() else (project / common_dir).resolve()
+
+
+def _not_in_a_clone(project: Path) -> str:
+    return (f"{project} is not inside a git work tree — the run directories of an external tracking root "
+            f"live in the clone's git folder")
+
+
 def resolve_roots(
     project: Path,
     *,
@@ -128,14 +175,14 @@ def resolve_roots(
     project = Path(project)
     from_env = environ.get(ENV_VAR)
     if from_env is not None:
-        tracking = interpret_root_value(from_env, project, source=f"${ENV_VAR}")
+        tracking = interpret_root_value(from_env, project, source=FROM_ENV)
         if tracking is not None:
-            return Roots(project, tracking)
+            return Roots(project, tracking, FROM_ENV)
     from_config = git_config(project)
     if from_config is not None:
-        tracking = interpret_root_value(from_config, project, source=f"git config {GIT_CONFIG_KEY}")
+        tracking = interpret_root_value(from_config, project, source=FROM_GIT_CONFIG)
         if tracking is not None:
-            return Roots(project, tracking)
+            return Roots(project, tracking, FROM_GIT_CONFIG)
     return Roots.in_repo_default(project)
 
 

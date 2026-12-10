@@ -14,6 +14,7 @@
 
 import argparse
 import datetime
+from dataclasses import dataclass
 import json
 import shutil
 import subprocess
@@ -35,6 +36,7 @@ from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.handoff import schema2
 from sessiontracking.handoff.guards import BranchError
 from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
+from sessiontracking.store.usable import check_usable_store
 
 #: The register schemas the handoff runs.
 HANDOFF_SCHEMAS = (1, 2)
@@ -230,20 +232,35 @@ def _promote_path(args, roots: Roots, register: dict, git) -> int:
 
 # ---- register schema 2 (session-arcs step 1.6) --------------------------------------------------
 
+@dataclass(frozen=True)
+class Repositories:
+    """The two git adapters a schema-2 handoff asks (session-arcs step 3.4; AB-D25, AB-D19 (5)):
+
+    - ``project`` — the PROJECT's: the branch and detached-HEAD guards, the HEAD an arc records as
+      ``last_handoff_head``, the other refs (AB-D23);
+    - ``store`` — the repository the tracking files are committed in: the clean-tree precondition,
+      ``add``, ``commit``, the rollback, and the run's trailer (``committed_entry``).
+
+    Under an in-repo tracking root they are ONE object — the same repository, so nothing can differ."""
+    project: SubprocessGit
+    store: SubprocessGit
+
+
+def repositories(roots: Roots) -> Repositories:
+    """``roots``' two adapters: the store's is the tracking root's own repository only when that root
+    is external (``Roots.is_external``); otherwise it IS the project's adapter."""
+    project = SubprocessGit(roots.project)
+    return Repositories(project, SubprocessGit(roots.tracking) if roots.is_external else project)
+
+
 def _check_v2_can_run(args, roots: Roots) -> None:
-    """What schema 2 does not run yet fails closed, each with its owner (AB-D19); and what it does
-    not take is refused. Schema 1's paths are not asked: they accept ``--amend`` beside ``--id``."""
+    """What schema 2 does not take is refused. Schema 1's paths are not asked: they accept
+    ``--amend`` beside ``--id``. (A tracking root outside the project is no longer refused here since
+    step 3.4: ``check_usable_store`` decides whether it can be used.)"""
     if args.amend and not args.payload:
         raise RegistryError(
             "--amend goes with --payload: a run is staged as an amend, and its run directory "
             "remembers it — promote it with `--id <handle>` alone, or abort it with `--abort <handle>`")
-    try:
-        roots.tracking.resolve().relative_to(roots.project.resolve())
-    except ValueError:
-        raise RootError(
-            f"the tracking root {roots.tracking} is outside this repository ({roots.project}). The "
-            f"handoff commits its files with the project, so it cannot reach them there — an "
-            f"external tracking folder is session-arcs build Phase 3.") from None
 
 
 def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=None, reason: str = "",
@@ -262,9 +279,10 @@ def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=
     }
 
 
-def _stage_v2(args, roots: Roots, register, git) -> int:
+def _stage_v2(args, roots: Roots, register, repos: Repositories) -> int:
     """--payload under schema 2: validate → may it run here → ingest → in-memory check → emit JSON.
-    Nothing is staged before the branch and arc guards pass; they run again at promote."""
+    Nothing is staged before the branch and arc guards pass; they run again at promote. The guards
+    read the PROJECT (``repos.project``): an arc binds a project branch."""
     payload_path = Path(args.payload)
     try:
         payload = parse(fileio.read_text(payload_path), schema=2)
@@ -276,7 +294,7 @@ def _stage_v2(args, roots: Roots, register, git) -> int:
         print(json.dumps({"status": "validation_failed", "reason": "; ".join(errors)}))
         return 2
     try:
-        target = schema2.resolve(roots, register, args.arc, git.current_branch(), git=git)
+        target = schema2.resolve(roots, register, args.arc, repos.project.current_branch(), git=repos.project)
     except (BranchError, schema2.ArcRefusal) as e:
         print(json.dumps({"status": schema2.status_of(e), "reason": str(e)}))
         return 1
@@ -330,9 +348,10 @@ def _staged_as_amend(run_dir: Path) -> bool:
     return mode.is_file() and fileio.read_text(mode).strip() == AMEND_MODE
 
 
-def _promote_v2(args, roots: Roots, register, git) -> int:
+def _promote_v2(args, roots: Roots, register, repos: Repositories) -> int:
     """--id under schema 2: find the run → was it already committed → may it run here → the
-    transaction → emit JSON."""
+    transaction → emit JSON. The run's commit is looked for, and made, in the STORE; the guards and
+    an arc's ``last_handoff_head`` read the PROJECT (``Repositories``)."""
     try:
         run_dir = find_pending_run(roots, args.id)
     except RunNotFoundError as e:
@@ -343,13 +362,13 @@ def _promote_v2(args, roots: Roots, register, git) -> int:
     payload = parse(fileio.read_text(run_dir / "input.md"), schema=2)
 
     # Before the guards and the minting: a run that IS committed says so, wherever the checkout is.
-    entry = schema2.committed_entry(git, handle)
+    entry = schema2.committed_entry(repos.store, handle)
     if entry is not None:
         print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots, entry=entry)))
         return 0
 
     try:
-        target = schema2.resolve(roots, register, arc, git.current_branch(), git=git)
+        target = schema2.resolve(roots, register, arc, repos.project.current_branch(), git=repos.project)
     except (BranchError, schema2.ArcRefusal) as e:
         # The run stays -pending: its payload is not wrong and its original file is gone — switch
         # branch (or fix the arc) and promote again.
@@ -357,9 +376,10 @@ def _promote_v2(args, roots: Roots, register, git) -> int:
         return 1
 
     if _staged_as_amend(run_dir):
-        report = schema2.amend(target, payload, git=git, run_dir=run_dir, handle=handle)
+        report = schema2.amend(target, payload, git=repos.store, run_dir=run_dir, handle=handle)
     else:
-        report = schema2.run(target, payload, git=git, run_dir=run_dir, handle=handle, clock=schema2.now)
+        report = schema2.run(target, payload, git=repos.store, project_git=repos.project, run_dir=run_dir,
+                             handle=handle, clock=schema2.now)
     if report.committed:
         print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots,
                                     report=report, entry=report.entry)))
@@ -392,14 +412,28 @@ def _abort_path(args, roots: Roots, register: dict, git) -> int:
     return 0
 
 
+def _load_register(args, roots: Roots):
+    """The register. When it cannot be read and the tracking root is no usable store, THAT is the
+    refusal (``check_usable_store``) — a stale pointer says so, not "File not found: …/registry.yaml".
+    A register that loads is checked for its schema first: schema 1 keeps its own refusal of any
+    root but the default."""
+    try:
+        return load_register(_resolve_registry(args, roots), schemas=HANDOFF_SCHEMAS)
+    except RegistryError:
+        check_usable_store(roots)
+        raise
+
+
 def main(argv=None) -> int:
     args = _parse_args(argv)
     # Absolute at the boundary: the git adapter takes absolute paths only (step 0.6).
     repo_root = Path(args.repo_root or _default_repo_root()).absolute()
     try:
         roots = resolve_roots(repo_root)
-        register = load_register(_resolve_registry(args, roots), schemas=HANDOFF_SCHEMAS)
+        register = _load_register(args, roots)
         check_v1_register_fits(roots, register)
+        # Schema 2 at any root; schema 1 only at the in-repo default by now, where it asks nothing.
+        check_usable_store(roots)
         if args.arc is not None and not args.payload:
             raise RegistryError("--arc goes with --payload: a run's arc is fixed when it is staged, "
                                 "and --id / --abort find it by its handle")
@@ -411,13 +445,14 @@ def main(argv=None) -> int:
     except (RegistryError, RootError) as e:
         print(json.dumps({"status": "error", "reason": str(e)}))
         return 2
-    git = SubprocessGit(repo_root)
     if register.version == 2:
+        repos = repositories(roots)
         if args.payload:
-            return _stage_v2(args, roots, register, git)
+            return _stage_v2(args, roots, register, repos)
         if args.abort:
-            return _abort_path(args, roots, register, git)
-        return _promote_v2(args, roots, register, git)
+            return _abort_path(args, roots, register, repos.store)
+        return _promote_v2(args, roots, register, repos)
+    git = SubprocessGit(repo_root)
     if args.payload:
         return _stage_path(args, roots, register, git)
     if args.abort:

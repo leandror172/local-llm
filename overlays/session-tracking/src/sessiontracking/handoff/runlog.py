@@ -15,7 +15,11 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from sessiontracking import fileio
-from sessiontracking.roots import Roots
+from sessiontracking.roots import Roots, read_git_common_dir
+
+#: Under an EXTERNAL tracking root, where the run directories live below the clone's git common dir
+#: (AB-D25 (2)): one place for every worktree, tracked by neither repository, never synced.
+CLONE_RUNS = Path("session-tracking") / "handoff-runs"
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,17 @@ class RunNotFoundError(Exception):
     pass
 
 
+def runs_folder(roots: Roots) -> Path:
+    """Where THIS clone's run directories are — the one answer ``create_run_dir``, ``find_pending_run``
+    and ``count_runs_by_status`` share (session-arcs step 3.4). An in-repo root keeps them under
+    itself (``Roots.handoff_runs``) and runs no git to say so; an external root keeps them in the
+    clone's git folder, so a synced store never holds a payload, and a run staged in one worktree is
+    found from another."""
+    if not roots.is_external:
+        return roots.handoff_runs
+    return read_git_common_dir(roots.project) / CLONE_RUNS
+
+
 def _random_suffix() -> str:
     return secrets.token_hex(3)
 
@@ -60,7 +75,7 @@ def create_run_dir(
     clock: Callable[[], datetime.datetime] = datetime.datetime.now,
     suffix: Callable[[], str] = _random_suffix,
 ) -> Path:
-    """Create a per-run directory under the tracking root's handoff-runs/.
+    """Create a per-run directory in this clone's runs folder (``runs_folder``).
 
     Named ``session-<N>-<ts>-<suffix>-<status>`` — or ``handoff-<ts>-<suffix>-<status>`` when
     ``session_number`` is ``None``: register schema 2 mints the number at promote, so a staged run
@@ -69,8 +84,9 @@ def create_run_dir(
     timestamp = clock().strftime("%Y%m%d-%H%M%S")
     prefix = "handoff" if session_number is None else f"session-{session_number}"
     handle = f"{prefix}-{timestamp}-{suffix()}"
-    run_dir = roots.handoff_runs / f"{handle}-{status}"
-    roots.handoff_runs.mkdir(parents=True, exist_ok=True)
+    folder = runs_folder(roots)
+    run_dir = folder / f"{handle}-{status}"
+    folder.mkdir(parents=True, exist_ok=True)
     try:
         # exist_ok=False: the name is the run's handle. Reusing an existing directory let a second
         # session overwrite the first's input.md, which the first then committed (step 1.5).
@@ -84,10 +100,10 @@ def create_run_dir(
 
 def find_pending_run(roots: Roots, handle: str) -> Path:
     """Find the <handle>-pending/ dir under handoff-runs/. Raises RunNotFoundError if missing or ambiguous."""
-    runs_folder = roots.handoff_runs
-    if not runs_folder.exists():
+    folder = runs_folder(roots)
+    if not folder.exists():
         raise RunNotFoundError(f"no pending run for handle: {handle}")
-    matches = [p for p in runs_folder.iterdir()
+    matches = [p for p in folder.iterdir()
                if p.name.startswith(handle) and p.name.endswith("-pending")]
     if len(matches) == 0:
         raise RunNotFoundError(f"no pending run for handle: {handle}")
@@ -129,11 +145,11 @@ def mark_run_aborted(run_dir: Path) -> Path:
 
 def count_runs_by_status(roots: Roots) -> dict:
     """Count run dirs by suffix (-pending/-success/-failed) under handoff-runs/. Missing statuses get 0."""
-    runs_folder = roots.handoff_runs
+    folder = runs_folder(roots)
     counts = {"pending": 0, "success": 0, "failed": 0, "aborted": 0}
-    if not runs_folder.exists():
+    if not folder.exists():
         return counts
-    for path in runs_folder.iterdir():
+    for path in folder.iterdir():
         if not path.is_dir():
             continue
         suffix = path.name.rsplit("-", 1)[-1]

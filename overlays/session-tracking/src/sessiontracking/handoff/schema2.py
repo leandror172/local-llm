@@ -137,8 +137,9 @@ class Target:
 
 def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Optional[str], *, git) -> Target:
     """The target of a handoff for ``arc`` (``None``: outside any arc) from a checkout on ``branch``
-    (``None``: detached); ``git`` reads the other refs. Raises ``BranchError`` or ``ArcRefusal``.
-    Called at stage AND at promote — an amend's included."""
+    (``None``: detached); ``git`` — the PROJECT's adapter — reads the other refs, which an external
+    root never asks. Raises ``BranchError`` or ``ArcRefusal``. Called at stage AND at promote — an
+    amend's included."""
     base = roots.tracking
     if arc is None:
         check_on_a_branch(branch)
@@ -162,7 +163,10 @@ def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Option
             f"arc '{arc}' is closed ({arc_file}). Closing moved its open tasks to the shared file; "
             f"if the arc really continues, set `status: open` there and commit it, then hand off again.")
     check_bound_branch(meta, branch, arc=arc)
-    _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)
+    # AB-D23 is NOT asked under an external root (AB-D25): one shared folder holds ONE record of each
+    # arc, and no ref of the project holds another — there is nothing elsewhere to have moved on.
+    if not roots.is_external:
+        _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)
     return Target(arc, meta, own, base, sessions, arc_file, register)
 
 
@@ -367,9 +371,14 @@ def _apply_and_verify(grouped: Grouped, texts: _Texts) -> Tuple[Dict[str, str], 
 # ---- promote: the transaction --------------------------------------------------------------------
 
 def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: str,
-        clock: Callable[[], datetime.datetime] = now) -> RunReport:
+        clock: Callable[[], datetime.datetime] = now, project_git=None) -> RunReport:
     """Mint the number, write the region edits, the entry and ``LATEST`` or ``arc.yaml``, and commit
-    them with the run's handle as a trailer — or leave the store exactly at HEAD."""
+    them with the run's handle as a trailer — or leave the store exactly at HEAD.
+
+    ``git`` is the STORE's adapter: the precondition, ``add``, ``commit``, the rollback.
+    ``project_git`` is the PROJECT's, whose HEAD an arc records as ``last_handoff_head`` (AB-D19 (5)
+    — right under an external root, where the handoff makes no project commit); ``None`` means the
+    same repository as ``git`` (an in-repo root)."""
     refusal = _refusal_to_start(git, target, payload)
     if refusal:
         return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
@@ -384,7 +393,7 @@ def run(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: 
     # What was written — no more: a file the precondition guarded and nothing changed stays out.
     region_paths = _absolute(target.base, sorted(modified_by_file))
 
-    head = git.head()
+    head = (git if project_git is None else project_git).head()
     latest_existed = target.latest is not None and target.latest.exists()
     bookkeeping = target.latest if target.latest is not None else target.arc_file
     commit_paths = [*region_paths, entry_path, bookkeeping]
@@ -449,7 +458,8 @@ def check_amend(target: Target, payload: HandoffPayload) -> Tuple[str, List[Regi
 def amend(target: Target, payload: HandoffPayload, *, git, run_dir: Path, handle: str) -> RunReport:
     """Write an amend's region edits and commit them, titled by the newest entry's handle and with
     the run's handle as a trailer — or leave the store exactly at HEAD. No entry, no number, no
-    ``LATEST``; ``arc.yaml`` is not written, so the arc's harvest boundary does not move."""
+    ``LATEST``; ``arc.yaml`` is not written, so the arc's harvest boundary does not move — and an amend
+    reads no HEAD, so ``git``, the STORE's adapter, is all it asks."""
     refusal = _refusal_to_start(git, target, payload)
     if refusal:
         return _fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)
@@ -565,7 +575,7 @@ def _fail(run_dir: Path, reason: str, *, verify_ok: bool, edits: List[RegionEdit
 
 def committed_entry(git, handle: str) -> Optional[str]:
     """The entry handle (``P3#3``, ``s144``) the run ``handle`` was committed as, or ``None`` when no
-    commit reachable from HEAD carries it. Asked BEFORE the guards and the minting: a promote that
+    commit reachable from HEAD carries it — ``git`` is the STORE's adapter, where the commit is. Asked BEFORE the guards and the minting: a promote that
     already committed must say so, wherever the checkout has moved since."""
     subject = git.subject_of_run(TRAILER, handle)
     if subject is None:

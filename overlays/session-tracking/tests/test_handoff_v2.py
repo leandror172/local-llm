@@ -637,7 +637,10 @@ def test_an_arc_named_with_a_handle_is_refused(tmp_path, capsys):
     assert repo.entries(ARC) == []
 
 
-def test_a_tracking_root_outside_the_repository_is_refused_and_says_who_owns_it(tmp_path, capsys):
+def test_a_tracking_root_outside_the_repository_that_is_no_store_is_refused_and_says_how_to_make_one(
+        tmp_path, capsys):
+    """Since step 3.4 an external root runs — when it is a tracking store. This one is the tracking
+    folder moved out of the repository: no `.git` pointer, so no store (`store/usable.py`)."""
     repo = Repo(tmp_path, capsys)
     outside = tmp_path / "onedrive" / "repo"
     outside.parent.mkdir()
@@ -648,7 +651,7 @@ def test_a_tracking_root_outside_the_repository_is_refused_and_says_who_owns_it(
     rc, refused = repo.stage(arc=ARC)
 
     assert (rc, refused["status"]) == (2, "error")
-    assert "outside this repository" in refused["reason"] and "Phase 3" in refused["reason"]
+    assert "it is not a tracking store" in refused["reason"] and "st-tracking init --external" in refused["reason"]
     assert repo.payload_path.exists()
 
 

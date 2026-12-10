@@ -37,6 +37,7 @@ from sessiontracking import fileio
 from sessiontracking.roots import (
     ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root,
 )
+from sessiontracking.store.ownership import linked_work_tree, work_tree_of_its_own
 from sessiontracking.store.layout import (
     DOT_GIT, Folder, FolderKind, GitdirFile, classify_folder, default_git_data, history_missing_message,
     read_gitdir_file, repo_name,
@@ -270,18 +271,19 @@ def _refuse_git_data_git_will_not_take(folder: Path, data: Path) -> None:
 def _refuse_a_linked_work_tree(folder: Path) -> None:
     """A store's git data is its own: its git dir IS its common dir. A linked work tree's ``.git`` is a
     gitdir file too, but it names ``<repo>/.git/worktrees/<name>`` — adopting it would point this clone
-    at another repository's branch."""
-    git_dir = (folder / _git(folder, "rev-parse", "--git-dir").strip()).resolve()
-    common_dir = (folder / _git(folder, "rev-parse", "--git-common-dir").strip()).resolve()
-    if git_dir != common_dir:
+    at another repository's branch. (The detection is ``ownership.linked_work_tree``, shared with
+    ``usable``; this sentence is init's.)"""
+    linked = linked_work_tree(folder)
+    if linked is not None:
         raise FolderRefusal(
-            f"{folder} is a linked work tree of the repository whose git data is at {common_dir}, not a "
-            f"tracking store (its .git names {git_dir}). Name another folder.")
+            f"{folder} is a linked work tree of the repository whose git data is at {linked.common_dir}, not a "
+            f"tracking store (its .git names {linked.git_dir}). Name another folder.")
 
 
 def _refuse_git_data_with_a_work_tree_of_its_own(folder: Path) -> None:
-    """A store's git data holds no path back to its folder (ARC-D16; init never sets one)."""
-    value = _git_answers(folder, "config", "--get", "core.worktree").stdout.strip()
+    """A store's git data holds no path back to its folder (ARC-D16; init never sets one). The detection
+    is ``ownership.work_tree_of_its_own``, shared with ``usable``; this sentence is init's."""
+    value = work_tree_of_its_own(folder)
     if value:
         raise FolderRefusal(
             f"{folder}: its git data names a work tree of its own (core.worktree = {value}). A tracking "

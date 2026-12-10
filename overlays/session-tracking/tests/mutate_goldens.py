@@ -657,6 +657,56 @@ SEAM_TESTS = (
 #
 # Retired at step 0.7 with the bash they mutated: H1, H2, H4, H5 (harvest) and R1–R7 (rotation).
 # R1–R7 were the rotation goldens' ONLY controls, so each returns as a Q row on the port.
+# ---- step 3.4 slice A: the handoff against an external store (test_handoff_external.py, test_store_usable.py) ----
+STORE_USABLE = "src/sessiontracking/store/usable.py"
+TXH, TSU = "test_handoff_external.py", "test_store_usable.py"
+XH_NO_ARC = "test_a_no_arc_handoff_commits_in_the_store_and_leaves_the_project_untouched"
+XH_HEAD = "test_an_arc_handoff_records_the_projects_head_not_the_stores"
+XH_HARVEST = "test_harvest_lists_exactly_the_project_commits_made_after_the_handoff"
+XH_ON_MAIN = "test_an_arc_handoff_on_the_projects_main_is_refused_though_the_store_sits_on_the_arcs_branch"
+XH_DETACHED = _ids("test_a_detached_project_head_is_refused", "arc", "no-arc")
+XH_CRASH = "test_a_promote_repeated_after_a_crash_answers_committed_and_makes_no_second_commit"
+XH_DIRTY = "test_a_dirty_tracking_file_in_the_store_is_refused_before_anything_is_written"
+XH_REJECTED = "test_a_commit_the_store_rejects_rolls_the_store_back_to_head"
+XH_AMEND = "test_an_amend_commits_in_the_store_too"
+XH_STAGE_REFUSED = "test_an_unusable_store_is_refused_at_stage_and_nothing_is_staged"
+XH_PROMOTE_REFUSED = "test_an_unusable_store_is_refused_at_promote_and_the_run_waits"
+XH_BREAKS = ("folder-gone", "git-data-gone", "not-a-store", "store-detached")
+XH_ABORT = "test_an_external_run_is_aborted_in_the_clones_git_folder"
+XH_PROMOTE_DETACHED = "test_a_promote_from_a_detached_project_head_is_refused_and_the_run_waits"
+XH_WORKTREE = "test_a_linked_worktree_stages_and_promotes_into_the_one_clone_folder"
+XH_OTHER_WORKTREE = "test_a_run_staged_in_one_worktree_is_promoted_from_another"
+XH_IN_REPO = "test_an_in_repo_root_still_commits_to_the_project_and_keeps_its_runs_under_the_root"
+XH_SAME_ADAPTER = "test_under_an_in_repo_root_the_store_adapter_is_the_project_adapter_itself"
+XH_STORE_ADAPTER = "test_under_an_external_root_the_store_adapter_runs_in_the_store"
+XH_D23_SKIPPED = "test_ab_d23_is_not_asked_under_an_external_root"
+XH_D23_ASKED = "test_ab_d23_is_still_asked_under_an_in_repo_root"
+XH_RUNS = "test_an_external_roots_runs_go_to_the_clones_git_folder_and_an_in_repo_roots_stay_under_it"
+XH_RUNS_WORKTREE = "test_every_worktree_of_a_clone_names_the_same_runs_folder"
+XH_RUNS_NO_CLONE = "test_an_external_root_outside_any_clone_is_refused_in_words"
+XH_RUNS_NO_GIT = "test_an_in_repo_root_runs_no_git_to_find_its_runs_folder"
+#: Every test of test_handoff_external.py that stages an arc handoff on `alpha` from the main checkout.
+XH_ARC_STAGES = ({XH_HEAD, XH_HARVEST, XH_CRASH, XH_AMEND, XH_ABORT, XH_PROMOTE_DETACHED}
+                 | _ids(XH_PROMOTE_REFUSED, *XH_BREAKS))
+XH_EVERY = ({XH_NO_ARC, XH_HEAD, XH_HARVEST, XH_ON_MAIN, XH_CRASH, XH_DIRTY, XH_REJECTED, XH_AMEND, XH_ABORT,
+             XH_PROMOTE_DETACHED, XH_WORKTREE, XH_OTHER_WORKTREE, XH_IN_REPO, XH_SAME_ADAPTER, XH_STORE_ADAPTER,
+             XH_D23_SKIPPED, XH_D23_ASKED, XH_RUNS, XH_RUNS_WORKTREE, XH_RUNS_NO_CLONE, XH_RUNS_NO_GIT}
+            | XH_DETACHED | _ids(XH_STAGE_REFUSED, *XH_BREAKS) | _ids(XH_PROMOTE_REFUSED, *XH_BREAKS))
+SU_STALE = _ids("test_a_folder_that_is_not_there_is_a_stale_pointer_named_by_its_source",
+                "$SESSION_TRACKING_ROOT", "git config sessiontracking.root")
+SU_IN_REPO = "test_an_in_repo_root_is_never_asked_even_when_its_folder_is_missing"
+SU_NO_STORE = _ids("test_every_other_kind_is_not_a_tracking_store_and_says_how_one_is_made",
+                   "EMPTY", "NOT_A_FOLDER", "REPOSITORY", "UNREADABLE_POINTER", "FOREIGN")
+SU_DETACHED = "test_a_store_on_a_detached_head_is_refused"
+SU_UNTAKEN = "test_git_data_git_will_not_take_is_said_in_words_not_a_traceback"
+# step 3.4 round 2: a pointer set by hand at git data that is not a store's own, or inside another work tree
+STORE_OWNERSHIP = "src/sessiontracking/store/ownership.py"
+XH_LINKED_ELSEWHERE = _ids("test_a_pointer_at_another_repositorys_linked_worktree_is_refused_and_it_is_left_alone",
+                           "committed", "unborn")
+XH_OWN_WORK_TREE = "test_a_pointer_at_a_checkout_whose_git_data_names_its_work_tree_is_refused_and_it_is_left_alone"
+XH_ANOTHER_WORK_TREE = "test_a_root_inside_another_work_tree_of_the_clone_is_refused_with_where_to_run_instead"
+XH_ROUND_2 = XH_LINKED_ELSEWHERE | {XH_OWN_WORK_TREE, XH_ANOTHER_WORK_TREE}
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -1458,9 +1508,13 @@ MUTATIONS = [
     ("D24 --arc is accepted beside --id", HANDOFF_CLI,
      "        if args.arc is not None and not args.payload:\n", "        if False:\n",
      {"test_an_arc_named_with_a_handle_is_refused"}, "test_handoff_v2.py"),
-    ("D25 a tracking root outside the repository is tried", HANDOFF_CLI,
-     "        roots.tracking.resolve().relative_to(roots.project.resolve())\n", "        pass\n",
-     {"test_a_tracking_root_outside_the_repository_is_refused_and_says_who_owns_it"}, "test_handoff_v2.py"),
+    # D25 inverted with its test (step 3.4, round 2): the refusal it pinned named Phase 3 as its owner.
+    ("D25 st-handoff never asks whether the register it read sits in a usable store", HANDOFF_CLI,
+     "        check_v1_register_fits(roots, register)\n        # Schema 2 at any root; schema 1 only at the in-repo "
+     "default by now, where it asks nothing.\n        check_usable_store(roots)\n",
+     "        check_v1_register_fits(roots, register)\n",
+     {"test_a_tracking_root_outside_the_repository_that_is_no_store_is_refused_and_says_how_to_make_one"},
+     "test_handoff_v2.py"),
     ("D26 st-rotate rotates a schema-2 repository", ROTATE_PY,
      "        if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:\n",
      "        if False:\n",
@@ -2405,7 +2459,7 @@ MUTATIONS = [
     # the busy sibling it reddened is a leftover by its text now. The distinction is EL5's, whose
     # witness is HEAD's own undo.
     ("MO6 the handoff never asks", SCHEMA2,
-     "    _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)\n", "", MO_REFUSED, TX),
+     "        _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)\n", "        pass\n", MO_REFUSED, TX),
     # T-154 (a) — predicted before their first run
     ("MO7 close never asks", LIFECYCLE,
      "    _refuse_closing_an_arc_moved_on_elsewhere(here.git, name, meta, arc_file)\n", "", NC_REFUSED, TX),
@@ -2893,11 +2947,126 @@ MUTATIONS = [
      "    dot_git.unlink()\n", "    pass\n",
      {XS_DEAD_POINTER_REMOVED, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
     # step 3.1, review round — a folder whose git data is not a store's own; predicted before their first run
+    # XS42 re-anchored in step 3.4 round 2: the detection moved to store/ownership.py, the refusal stayed here
     ("XS42 another repository's linked work tree is adopted", STORE_INIT,
-     "    if git_dir != common_dir:\n", "    if False:\n",
+     "    if linked is not None:\n", "    if False:\n",
      _ids(XS_LINKED_OTHER, "committed", "unborn", "unborn-fresh-history"), TXI),
     ("XS43 git data that names its own work tree is adopted", STORE_INIT,
      "    if value:\n        raise FolderRefusal(", "    if False:\n        raise FolderRefusal(", {XS_OWN_WORK_TREE}, TXI),
+    # ---- step 3.4 slice A — predicted before their first run ----
+    ("XH1 the stage reads the branch from the store", HANDOFF_CLI,
+     "args.arc, repos.project.current_branch(), git=repos.project)",
+     "args.arc, repos.store.current_branch(), git=repos.project)",
+     {XH_HEAD, XH_HARVEST, XH_ON_MAIN, XH_CRASH, XH_AMEND, XH_ABORT, XH_PROMOTE_DETACHED, XH_WORKTREE}
+     | XH_DETACHED | _ids(XH_PROMOTE_REFUSED, *XH_BREAKS), TXH),
+    ("XH2 the promote reads the branch from the store", HANDOFF_CLI,
+     "register, arc, repos.project.current_branch(), git=repos.project)",
+     "register, arc, repos.store.current_branch(), git=repos.project)",
+     {XH_HEAD, XH_HARVEST, XH_CRASH, XH_AMEND, XH_PROMOTE_DETACHED, XH_WORKTREE}, TXH),
+    ("XH3 AB-D23 is asked under an external root", SCHEMA2,
+     "    if not roots.is_external:\n        _refuse_an_arc_moved_on_elsewhere(",
+     "    if True:\n        _refuse_an_arc_moved_on_elsewhere(",
+     XH_ARC_STAGES | {XH_WORKTREE, XH_D23_SKIPPED}, TXH),
+    ("XH4 last_handoff_head is the store's HEAD", SCHEMA2,
+     "    head = (git if project_git is None else project_git).head()\n", "    head = git.head()\n",
+     {XH_HEAD, XH_HARVEST, XH_WORKTREE}, TXH),
+    ("XH5 the run's commit is looked for in the project", HANDOFF_CLI,
+     "    entry = schema2.committed_entry(repos.store, handle)\n",
+     "    entry = schema2.committed_entry(repos.project, handle)\n", {XH_CRASH}, TXH),
+    ("XH6 the clean-tree precondition asks the project", SCHEMA2,
+     "    refusal = _refusal_to_start(git, target, payload)\n    if refusal:\n        return _fail(run_dir, refusal, "
+     "verify_ok=False, edits=[], rolled_back=False)\n\n    try:\n        number = next_number(target)",
+     "    refusal = _refusal_to_start(project_git or git, target, payload)\n    if refusal:\n        return "
+     "_fail(run_dir, refusal, verify_ok=False, edits=[], rolled_back=False)\n\n    try:\n        number = "
+     "next_number(target)",
+     {XH_NO_ARC, XH_HEAD, XH_HARVEST, XH_CRASH, XH_DIRTY, XH_REJECTED, XH_AMEND, XH_WORKTREE, XH_OTHER_WORKTREE}, TXH),
+    ("XH7 the handoff's files are added in the project", SCHEMA2,
+     "        git.add(commit_paths)\n", "        (project_git or git).add(commit_paths)\n",
+     {XH_NO_ARC, XH_HEAD, XH_HARVEST, XH_CRASH, XH_REJECTED, XH_AMEND, XH_WORKTREE, XH_OTHER_WORKTREE}, TXH),
+    ("XH8 the handoff commits in the project", SCHEMA2,
+     "        git.commit(_commit_message(entry.handle, entry.title, handle))\n",
+     "        (project_git or git).commit(_commit_message(entry.handle, entry.title, handle))\n",
+     {XH_NO_ARC, XH_HEAD, XH_HARVEST, XH_CRASH, XH_AMEND, XH_WORKTREE, XH_OTHER_WORKTREE}, TXH),
+    ("XH9 the rollback restores the project", SCHEMA2,
+     "_roll_back(git, commit_paths if staged else known, created)",
+     "_roll_back(project_git or git, commit_paths if staged else known, created)", {XH_REJECTED}, TXH),
+    ("XH10 the run directories stay under an external store", RUNLOG,
+     "    if not roots.is_external:\n        return roots.handoff_runs\n",
+     "    if True:\n        return roots.handoff_runs\n",
+     {XH_NO_ARC, XH_HEAD, XH_AMEND, XH_ABORT, XH_WORKTREE, XH_OTHER_WORKTREE, XH_RUNS, XH_RUNS_WORKTREE,
+      XH_RUNS_NO_CLONE} | _ids(XH_PROMOTE_REFUSED, "folder-gone"), TXH),
+    ("XH11 is_external inverted", ROOTS,
+     "        return not _within(self.tracking, self.project)\n", "        return _within(self.tracking, self.project)\n",
+     (XH_EVERY - {XH_ON_MAIN} - XH_DETACHED) | XH_ROUND_2, TXH),
+    ("XH12 st-handoff never asks whether a register it read sits in a usable store", HANDOFF_CLI,
+     "        check_v1_register_fits(roots, register)\n        # Schema 2 at any root; schema 1 only at the in-repo "
+     "default by now, where it asks nothing.\n        check_usable_store(roots)\n",
+     "        check_v1_register_fits(roots, register)\n",
+     _ids(XH_STAGE_REFUSED, "git-data-gone", "not-a-store", "store-detached")
+     | _ids(XH_PROMOTE_REFUSED, "git-data-gone", "not-a-store", "store-detached") | XH_ROUND_2, TXH),
+    ("XH13 a register that cannot be read is reported before the store is asked", HANDOFF_CLI,
+     "    except RegistryError:\n        check_usable_store(roots)\n        raise\n", "    except RegistryError:\n        raise\n",
+     _ids(XH_STAGE_REFUSED, "folder-gone") | _ids(XH_PROMOTE_REFUSED, "folder-gone"), TXH),
+    ("XH14 a folder that is not there passes for no store", STORE_USABLE,
+     "    elif folder.kind == FolderKind.ABSENT:\n        return _build_stale_pointer_reason(folder.path, source)\n", "",
+     SU_STALE | {SU_IN_REPO}, TSU),
+    ("XH15 git data gone passes for a store (the sentence)", STORE_USABLE,
+     "        return history_missing_message(folder.path, folder.pointer.target)\n", "        return None\n",
+     {"test_git_data_gone_is_step_3_2s_sentence_word_for_word"}, TSU),
+    ("XH16 git data gone passes for a store (the handoff)", STORE_USABLE,
+     "        return history_missing_message(folder.path, folder.pointer.target)\n", "        return None\n",
+     _ids(XH_STAGE_REFUSED, "git-data-gone") | _ids(XH_PROMOTE_REFUSED, "git-data-gone"), TXH),
+    ("XH17 a folder that is no store passes", STORE_USABLE,
+     "        return _build_not_a_store_reason(folder.path, source, folder.kind)\n", "        return None\n",
+     SU_NO_STORE, TSU),
+    ("XH18 a store whose git data is there is refused", STORE_USABLE,
+     "    if folder.kind == FolderKind.STORE:\n        return None\n", "    if False:\n        return None\n",
+     {"test_a_store_whose_git_data_is_there_has_no_reason_to_refuse", "test_a_usable_external_store_passes",
+      SU_DETACHED, SU_UNTAKEN}, TSU),
+    ("XH19 a store on a detached HEAD passes", STORE_USABLE,
+     "    if answer.returncode == 0:\n        return None\n", "    if answer.returncode in (0, DETACHED):\n        return None\n",
+     {SU_DETACHED}, TSU),
+    ("XH20 a store on a detached HEAD takes a handoff", STORE_USABLE,
+     "    if answer.returncode == 0:\n        return None\n", "    if answer.returncode in (0, DETACHED):\n        return None\n",
+     _ids(XH_STAGE_REFUSED, "store-detached") | _ids(XH_PROMOTE_REFUSED, "store-detached"), TXH),
+    ("XH21 git data git will not take passes", STORE_USABLE,
+     "    said = (answer.stderr or answer.stdout).strip()", "    return None\n    said = (answer.stderr or answer.stdout).strip()",
+     {SU_UNTAKEN}, TSU),
+    ("XH22 an in-repo root is asked whether it is a store", STORE_USABLE,
+     "    if not roots.is_external:\n        return\n", "", {SU_IN_REPO}, TSU),
+    ("XH23 an in-repo root runs git to find its runs folder", RUNLOG,
+     "    if not roots.is_external:\n        return roots.handoff_runs\n",
+     "    read_git_common_dir(roots.project)\n    if not roots.is_external:\n        return roots.handoff_runs\n",
+     {XH_RUNS_NO_GIT}, TXH),
+    ("XH24 a worktree's own git dir, not the clone's common dir", ROOTS,
+     '["git", "rev-parse", "--git-common-dir"],', '["git", "rev-parse", "--git-dir"],',
+     {XH_WORKTREE, XH_OTHER_WORKTREE, XH_RUNS_WORKTREE}, TXH),
+    ("XH25 an in-repo root gets a second adapter", HANDOFF_CLI,
+     "SubprocessGit(roots.tracking) if roots.is_external else project)", "SubprocessGit(roots.tracking) if True else project)",
+     {XH_SAME_ADAPTER}, TXH),
+    ("XH26 AB-D23 is skipped in-repo too", SCHEMA2,
+     "    if not roots.is_external:\n        _refuse_an_arc_moved_on_elsewhere(",
+     "    if False:\n        _refuse_an_arc_moved_on_elsewhere(", {XH_D23_ASKED}, TXH),
+    ("XH27 the amend's transaction is handed the project's adapter", HANDOFF_CLI,
+     "schema2.amend(target, payload, git=repos.store,", "schema2.amend(target, payload, git=repos.project,",
+     {XH_AMEND}, TXH),
+    # ---- step 3.4 round 2 — predicted before their first run ----
+    ("XS44 the shared detection never sees a linked work tree (init)", STORE_OWNERSHIP,
+     "    if git_dir is None or common_dir is None or git_dir == common_dir:\n", "    if True:\n",
+     _ids(XS_LINKED_OTHER, "committed", "unborn", "unborn-fresh-history"), TXI),
+    ("XS45 the shared detection never sees core.worktree (init)", STORE_OWNERSHIP,
+     "    return value if value else None\n", "    return None\n", {XS_OWN_WORK_TREE}, TXI),
+    ("XH28 the shared detection never sees a linked work tree (handoff)", STORE_OWNERSHIP,
+     "    if git_dir is None or common_dir is None or git_dir == common_dir:\n", "    if True:\n",
+     XH_LINKED_ELSEWHERE, TXH),
+    ("XH29 the shared detection never sees core.worktree (handoff)", STORE_OWNERSHIP,
+     "    return value if value else None\n", "    return None\n", {XH_OWN_WORK_TREE}, TXH),
+    ("XH30 the usable-store check never asks whose git data it is", STORE_USABLE,
+     "              or _foreign_git_data_reason(roots.tracking, source)\n", "", XH_LINKED_ELSEWHERE | {XH_OWN_WORK_TREE},
+     TXH),
+    ("XH31 a root inside another work tree is told to run init", STORE_USABLE,
+     "    reason = (_another_work_tree_reason(roots, source)\n              or unusable_store_reason(",
+     "    reason = (unusable_store_reason(", {XH_ANOTHER_WORK_TREE}, TXH),
 ]
 
 
