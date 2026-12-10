@@ -237,6 +237,24 @@ sends a subagent to `generate_code` names `model=` and sizes the call (Python ro
 default: verdicts 1 / 0 / 0, then 0 and 2 on the 14B with one function asked).
 Next: Phase 3 (the external store), on the user's go-ahead. *(T-132 compaction still owed.)*
 
+Session 151 (2026-12-09): **Session-arcs — Phase 3 BEGUN: `st-tracking init --external` (step 3.1) and
+the handoff against an external store (step 3.4 slice A) BUILT** on `feat/session-arcs`. Measured
+first: with a tracking root outside the project `st-handoff` and `st-arc` refused, `st-resume`
+crashed, and ONE git object was doing two jobs — project questions and store actions. **AB-D25
+(user, four rulings):** a new row 3.4 and the order 3.1 → 3.4 → 3.2 → 3.3; run directories in the
+clone's git folder; the conflict-copy check for every schema-2 repository; `init` creates or adopts
+and takes a flag for the rest. **Both reviews found one hazard through two doors:** `init` adopted
+another repository's linked work tree — a fresh history was committed INTO it, reproduced — and a
+pointer set by hand at one was accepted by the handoff. Both are refused now, by structure
+(`store/ownership.py`). Package suite 1868 → **2005**; mutation table 594 → **670**, all caught,
+both re-run by the main session. **Carried:** a brief that LISTS the convention documents binds
+nobody — the user corrected a subagent mid-task, then asked; a brief now STATES the rules and the
+report answers them. **Session-tracking's tests adopt the executable-spec style** (user ruling; new
+files first). **Nothing is deleted** — the user rejected a command containing `rm -rf ./*`; scratch
+work takes a fresh `mktemp -d`. Next: slice B (`st-arc`), its brief written under
+`.claude/local/session-arcs-phase3/briefs/`; then slice C (`st-resume`), 3.2, 3.3, the Exit. A
+proposed row 4.7 (a new store's starter register) awaits a ruling. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
