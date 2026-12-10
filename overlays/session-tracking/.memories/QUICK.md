@@ -40,9 +40,9 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1868 in the package (21 skipped; measured 2026-12-09), plus 9 ref-indexing and 73
-  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-08); mutation table 594 rows,
-  594/594 on 2026-12-09
+- **Tests:** 1957 in the package (21 skipped; measured 2026-12-09, after step 3.1), plus 9
+  ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-09);
+  mutation table 637 rows, 637/637 on 2026-12-09
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
@@ -77,6 +77,21 @@
   split in three in the live guide — the handoff of 2026-12-09 does that (user ruling). Measured
   that day on a split copy:
   P3 25 rows, session-arcs 18, any other arc 16, no arc 16; 53–60 KB against 96,808 bytes.
+- **`st-tracking init --external F` exists since step 3.1** (`src/sessiontracking/store/`: `layout`
+  pure, `init`, `cli`; `tests/test_store_layout.py`, `tests/test_tracking_init.py`; rows XS1–XS43).
+  Absent or empty F → a store (`git init -b main --separate-git-dir=<data>`, `.gitignore` =
+  `local/` + `*.st-tmp`, one commit); a store with its data → adopted (never `git init`; an omitted
+  `--git-data` means the store's own); data gone → `history_missing` in step 3.2's sentence
+  (`layout.history_missing_message`), and `--fresh-history` replaces the dead pointer and commits
+  every file. Every refusal runs before the first change; nothing is undone; the clone's pointer
+  is set LAST; a failed run is completed by the same command. **Adopt takes only git data that is
+  a store's own** — a linked work tree (git dir ≠ common dir) or git data with `core.worktree` set
+  is refused: before that check `--fresh-history` on an unborn linked work tree committed its
+  files into the other repository.
+  It seeds no register, so right after `init` every other `st-*` command of the clone answers
+  "File not found". **No command but `init` runs against an external root yet** — the handoff and
+  `st-arc` refuse it, `st-resume` crashes (step 3.4). The launcher is on PATH only after
+  `uv tool install --editable` is re-run.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout

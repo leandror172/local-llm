@@ -210,6 +210,22 @@ Around it:
   backstop (two stages in one second each get a run), reachable in tests by pinning the suffix.
   A run is only ever RENAMED to its next status (`_retitle`), and refused when that name is taken:
   `shutil.move` moved it INSIDE the existing directory, where `--id` could not find it.
+- `store/` (step 3.1; ARC-D9, ARC-D16, AB-D25) — the EXTERNAL tracking store and `st-tracking init
+  --external`. `layout.py` is PURE (no git, no writes): `default_git_data`
+  (`%LOCALAPPDATA%` / `~/AppData/Local` on `nt`, `~/.local/share` elsewhere, then
+  `session-tracking/<repo>.git`; `XDG_DATA_HOME` is not consulted), `repo_name(common_dir)` (the
+  MAIN work tree's folder name — `.git`'s parent, else the dir's own name minus one `.git`),
+  `read_gitdir_file` (a REGULAR file of exactly one `gitdir:` line, else `None`; never raises),
+  `missing_git_data` + `history_missing_message` (step 3.2's sentence — the other commands import
+  them), `classify_folder` (eight `FolderKind`s). `init.py`: `plan` — EVERY refusal, reading only —
+  then `carry_out` (the steps; a failure becomes `InitFailed`, whose reason is re-read from the
+  DISK, never from what the run believes it did). **Nothing is undone and the clone's pointer is
+  set LAST.** Convergence rule: a run stopped part-way leaves "a store with no commit yet", which
+  the next run finishes — `.gitignore` alone without the flag (refused if other files are there),
+  everything with `--fresh-history`. Adopt never runs `git init`, and takes only git data that is
+  a store's OWN: not a linked work tree (git dir ≠ common dir) and no `core.worktree` — structural
+  checks, no marker in the store's config. `store/` runs git through its own two small helpers
+  (duplicate before abstracting; step 3.4 is where a second caller appears).
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
@@ -552,6 +568,30 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   would create.** Under mutation the guard is gone and the run really writes there: a mutation of
   the split dry run's this-repository check built a scratch repository inside llm's `tests/`
   folder, and four unrelated mutation rows read red until it was removed (2026-12-09).
+- **When the X is OUTSIDE the repository, watch it instead of cleaning it** (step 3.1; the user's
+  rule of 2026-12-09: delete nothing). `tests/test_tracking_init.py` redirects `HOME` and
+  `LOCALAPPDATA` into `tmp_path`, and an autouse fixture compares the REAL
+  `~/.local/share/session-tracking` before and after each test, failing with the path and removing
+  nothing. **That fixture asserts in teardown, which pytest reports as an ERROR — and the mutation
+  tool reads only FAILED lines**, so a mutated run that wrote there is not caught by its row: after
+  a table run, look at the folder directly. (The two rules pull apart for a guard on a folder
+  INSIDE the repository — the bullet above removes what a drifted run made; the user has not ruled
+  on that case.)
+- **`git init --separate-git-dir`, measured on git 2.34.1 (2026-12-09) — every case exits 0 unless
+  said.** Two folders given ONE git-data path are JOINED silently (the second shows the first's
+  history, and its files as deleted) — so `init` refuses git data that exists. A re-run on an
+  initialised folder with a DIFFERENT path MOVES the history. A re-run on an existing store
+  rewrites `F/.git` and the data's `config` (a new mtime and inode — how a test sees a stray
+  re-init). It FAILS when the git data's parent folder is missing (`fatal: Invalid path`): create
+  the parent first. When it cannot create the data (a read-only parent) it has ALREADY written the
+  new `F/.git`. Over a pointer whose data is gone — or names an EMPTY directory — it fails with
+  exit 128, `fatal: not a git repository: <path>`, which is also what every git command says
+  there. `core.worktree` stays unset, so the folder can move; a LINKED WORKTREE's `.git` is a
+  `gitdir:` file too, and before the round-2 fix `init --fresh-history` on an UNBORN one committed
+  that folder's files into the other repository, on a new branch there (reproduced with the check
+  disabled in a scratch copy of `src/`). A commit with no identity fails reliably only with
+  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true` and no
+  `GIT_AUTHOR_*` / `GIT_COMMITTER_*` — without it git may auto-detect one.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
