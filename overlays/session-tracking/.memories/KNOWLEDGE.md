@@ -100,7 +100,8 @@ Around it:
   the guards — a committed run says so wherever the checkout has moved; (5) a branch or arc
   refusal at promote leaves the run `-pending` (its payload is not wrong); (6) the trailer is
   read with git's trailer parser, `--grep` only pre-filters. `st-rotate` refuses a schema-2
-  repository; a tracking root outside the project waits for Phase 3.
+  repository; a tracking root outside the project runs since step 3.4 (two adapters — see
+  `handoff/cli.Repositories`; `run(project_git=)` gives an arc its `last_handoff_head`).
 - `handoff/schema2.py` `--amend` (step 1.7, AB-D21 (6)) — a regions-only handoff, `check_amend` /
   `amend` beside `check` / `run`: append blocks and `checkoffs:` only. No entry, number, `LATEST`
   or `arc.yaml` write, so the arc's harvest boundary does not move. Subject `… session <newest
@@ -168,7 +169,11 @@ Around it:
   loads the register (the layout says where `arc.yaml` is); without `--arc` harvest reads none.
   `main` binds `sys.stdout`/`sys.stderr` as DEFAULT ARGUMENTS — a test must pass its own streams,
   `capsys` captures nothing.
-- `handoff/runlog.py` — per-run dir `.claude/local/handoff-runs/session-<N>-<ts>-<suffix>-<status>/`
+- `handoff/runlog.py` — per-run dir in `runlog.runs_folder(roots)`, the ONE answer `create_run_dir`,
+  `find_pending_run` and `count_runs_by_status` share: `<root>/local/handoff-runs/` in-repo (no git
+  run), `<git-common-dir>/session-tracking/handoff-runs/` under an external root (AB-D25 (2)) — one
+  folder for every worktree, so a run staged in one is promoted from another, and a synced store
+  never holds a payload. Named `session-<N>-<ts>-<suffix>-<status>/`
   holding `input.md` (verbatim payload = recovery artifact) + `report.md` (audit). The name minus
   its status is the run's HANDLE; `<suffix>` is six random hex digits (step 1.6), and a run with no
   session number yet (register schema 2 mints it at promote) is `handoff-<ts>-<suffix>-<status>`.
@@ -192,6 +197,10 @@ Around it:
   `check_v1_register_fits(roots, register)` — schema 2 fits any root (step 1.4); `st-rotate`
   loads no register and refuses via `check_default_root` until 1.6. `register_root(roots,
   register)` is the ONE rule for which root a `file:` joins: schema 1 → project, 2 → tracking.
+  **`Roots.is_external` is THE test of "external"** (step 3.4): the tracking root resolves outside
+  the project's work tree. `Roots.source` records which setting named the root (`FROM_ENV` /
+  `FROM_GIT_CONFIG`; not part of a root's identity), and `read_git_common_dir(project)` finds the
+  clone's shared git folder.
 - `resume/region.py` — **fetch with hash** (step 1.4; ARC-D12, ARC-D17): `st-resume --region
   <role> [--arc NAME]` prints `base: <hash>` on line 1, then the region's interior byte for
   byte. Base = `locator.region_base` (SHA-256 of the interior, 16 hex) — the value the handoff's
@@ -225,7 +234,30 @@ Around it:
   everything with `--fresh-history`. Adopt never runs `git init`, and takes only git data that is
   a store's OWN: not a linked work tree (git dir ≠ common dir) and no `core.worktree` — structural
   checks, no marker in the store's config. `store/` runs git through its own two small helpers
-  (duplicate before abstracting; step 3.4 is where a second caller appears).
+  (duplicate before abstracting).
+- `store/ownership.py` (step 3.4, round 2) — whose git data is a folder's: `linked_work_tree(folder)`
+  (its git dir and common dir when they differ) and `work_tree_of_its_own(folder)` (the
+  `core.worktree` value). Detection only — it never raises or prints. TWO callers word their own
+  refusals: `init` (adopting) and `usable` (a pointer set by hand). Prediction against reality at
+  the extraction: yes/no answers were expected; both callers needed the VALUES for their sentences.
+- `store/usable.py` (step 3.4) — `check_usable_store(roots)`: a no-op in-repo (no git run). Under an
+  external root, in this order: the root is inside ANOTHER work tree of this clone (its own
+  sentence — a configured in-repo root is one absolute path every work tree shares) →
+  `classify_folder` (ABSENT = a stale pointer, named by `Roots.source`, with `st-tracking init
+  --external <new path>` for a moved folder; data gone = `layout.history_missing_message` word for
+  word; any other kind = not a tracking store) → the two ownership questions → the store's
+  `git symbolic-ref --quiet HEAD` (exit 1 = detached, refused; any other failure = git refuses the
+  data, in git's words). `StoreUnusable` is a `RootError`, so every CLI that reports a `RootError`
+  reports it (`st-handoff`: exit 2, `error`). About seven git processes per call. **In `st-handoff`
+  it runs AFTER a register that loads** — schema 1 keeps its own refusal of a non-default root —
+  **and BEFORE reporting a register that does not**: a stale pointer is not "File not found".
+  `--abort` is gated by it too (stricter than an abort needs).
+- `handoff/cli.py` `Repositories(project, store)` (step 3.4) — the two git adapters of a schema-2
+  handoff: the PROJECT's for the branch and detached-HEAD guards, the other refs (AB-D23) and an
+  arc's `last_handoff_head`; the STORE's for the clean-tree check, `add`, `commit`, the rollback
+  and the run's trailer. In-repo they are ONE object (a test pins the identity). **AB-D23 is not
+  asked under an external root** (`schema2.resolve`): one folder holds one record of each arc.
+  Handed the wrong adapter the handoff mostly still COMMITS — rows XH1–XH9 pin each call.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
@@ -568,6 +600,9 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   would create.** Under mutation the guard is gone and the run really writes there: a mutation of
   the split dry run's this-repository check built a scratch repository inside llm's `tests/`
   folder, and four unrelated mutation rows read red until it was removed (2026-12-09).
+- **A mutation that deletes the `if` of an if/elif chain is a SyntaxError, and the table reads it
+  as "all green"** — a collection error is not a FAILED line. Replace the condition with `False`
+  instead (row XH18's first run, step 3.4).
 - **When the X is OUTSIDE the repository, watch it instead of cleaning it** (step 3.1; the user's
   rule of 2026-12-09: delete nothing). `tests/test_tracking_init.py` redirects `HOME` and
   `LOCALAPPDATA` into `tmp_path`, and an autouse fixture compares the REAL

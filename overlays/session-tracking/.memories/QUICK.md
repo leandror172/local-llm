@@ -40,9 +40,9 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 1957 in the package (21 skipped; measured 2026-12-09, after step 3.1), plus 9
+- **Tests:** 2005 in the package (21 skipped; measured 2026-12-09, after step 3.4 slice A), plus 9
   ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-09);
-  mutation table 637 rows, 637/637 on 2026-12-09
+  mutation table 670 rows, 670/670 on 2026-12-09
   (`overlays/scripts/mutate-goldens.sh`, ~20 min — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
@@ -89,8 +89,15 @@
   is refused: before that check `--fresh-history` on an unborn linked work tree committed its
   files into the other repository.
   It seeds no register, so right after `init` every other `st-*` command of the clone answers
-  "File not found". **No command but `init` runs against an external root yet** — the handoff and
-  `st-arc` refuse it, `st-resume` crashes (step 3.4). The launcher is on PATH only after
+  "File not found". **Since step 3.4 slice A the schema-2 HANDOFF runs against an external root** — `st-arc` still
+  refuses it and `st-resume` still crashes (slices B, C). It asks TWO git adapters
+  (`handoff/cli.Repositories`): the project's for the branch guards and an arc's
+  `last_handoff_head`, the store's for the clean check, commit, rollback and the run's trailer;
+  in-repo they are one object. Its run directories live in
+  `<git-common-dir>/session-tracking/handoff-runs/` (`runlog.runs_folder`).
+  `store/usable.check_usable_store` refuses — before anything is staged — a missing folder
+  (naming the setting), lost git data (3.2's sentence), a non-store, another repository's work
+  tree, a root inside another work tree of this clone, and a detached store HEAD. The launcher is on PATH only after
   `uv tool install --editable` is re-run.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
@@ -108,6 +115,12 @@
   arc-scoped, `replace`) and two `region` steps; pinned end to end by `tests/test_watch_list.py`.
   **Rule (user, 2026-12-09), for the skill and the migration, not enforced:** an arc's handoff
   writes the arc's own list; the shared list changes only for what concerns every arc.
+- **New test files use the executable-spec style** (user, 2026-12-09, from step 3.4 on;
+  `docs/patterns/test-authoring-executable-spec.md`): per test, a story that varies a sequence
+  reads `given_ / when_ / then_`; a state-to-verdict family is builder nouns plus one verdict
+  predicate; a structural one-off stays imperative and says so. The vocabulary stays INSIDE the
+  test file (the mutation tool copies one test file plus `conftest.py`), and a helper must FAIL,
+  not ERROR. The 60 older files — and step 3.1's two — are not converted yet.
 - **`tests/mutate_goldens.py` constants and row labels share ONE namespace** — a reused name
   silently points rows at another test file (`TW`, step 2.4), a reused label hides a row in the
   output (`CC1`–`CC6`, step 2.3). Grep the file for the name before adding one.

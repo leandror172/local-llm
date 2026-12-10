@@ -6,6 +6,14 @@ second test file (task T-100). Origin: the user's review comment that a test bod
 English-written, coding-language-compiler-grammar-constrained executable specification of the scenario
 and expected behavior, with the called functions (and constants too) working as a form of DSL."*
 
+**Adopted for `overlays/session-tracking/tests/` (user, 2026-12-09)** — for NEW test files from
+session-arcs step 3.4 on. Until that day no test file of that package used the style (measured: no
+`given_` / `when_` / `then_` in 60 files). The existing files are not converted yet: that is a
+separate task, since the package's mutation table pins exact test ids per file and each converted
+file's rows must be re-derived. Two constraints that package adds: the vocabulary lives INSIDE the
+test file (the mutation tool copies one test file plus `conftest.py`), and a helper must FAIL, not
+ERROR — the tool reads FAILED lines only.
+
 <!-- ref:test-executable-spec -->
 
 ## The idea
