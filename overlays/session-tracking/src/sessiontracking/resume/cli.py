@@ -8,6 +8,14 @@ reads the newest session ENTRY — the arc's, or the one outside any arc. An arc
 this checkout is read from the working tree (slice A); one that is not, from the ref that names
 itself as its branch (slice B, ``arcref``) — said in the summary, or refused when no single ref does.
 The summary opens with the arc and where this checkout stands to it (slice C, ``arcwhere``).
+
+**Under an EXTERNAL tracking root (step 3.4)** no ref of the project holds an arc: whether one can is
+ONE answer, ``arcs.keys.refs_hold_arcs(roots)``, asked once in ``_build_context`` — where the roots are
+known — and carried to every reader: the arc's ref lookup (``arcref.arc_on_a_ref``) and, on the
+``Context``, the two generated views (``arcviews``). The arcs and their entries are then read from the
+store's folder alone; an arc that is not in it is refused, and no ref is read. A ``gitio.StoreError`` is
+NOT among the refusals ``main`` words: it means a store path reached the project's adapter — a defect to
+see, never an outcome.
 """
 
 import argparse
@@ -19,12 +27,13 @@ from pathlib import Path
 from sessiontracking.console import use_utf8_output
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, parse_arc
+from sessiontracking.arcs.keys import refs_hold_arcs
 from sessiontracking.roots import Roots, RootError, check_v1_register_fits, register_root, resolve_roots
 from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
 )
 
-from .arcref import ArcRefRefusal, arc_on_its_branch
+from .arcref import ArcRefRefusal, arc_on_a_ref
 from .arcwhere import where_lines
 from .config import ResumeConfigError, load_resume_config
 from .region import RegionFetchError, fetch_region
@@ -96,22 +105,31 @@ def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
             instantiate(register, arc)  # refuses: arcs need register schema 2
         return Context(roots.project, register, date)
     root = register_root(roots, register)
+    arcs_on_refs = refs_hold_arcs(roots)  # THE one answer, asked ONCE, here where the roots are known
     if arc is None:
-        return Context(roots.project, register, date, files_root=root,
+        return Context(roots.project, register, date, files_root=root, refs_hold_arcs=arcs_on_refs,
                        sessions=root / shared_sessions_folder(register))
     own = instantiate(register, arc)  # the arc-name rules, before any path is joined
     arc_file = root / arc_metadata_file(register, arc)
-    on_ref = None
-    if arc_file.is_file():
-        meta = _record(fileio.read_text, arc_file, str(arc_file), arc)
-    else:
-        on_ref = arc_on_its_branch(roots.project, arc_file, arc)
-        meta = _record(on_ref.read, arc_file, on_ref.name(arc_file), arc)
-    ctx = Context(roots.project, own, date, files_root=root, arc=arc,
+    meta, on_ref = _arc_record(roots.project, arc_file, arc, refs_hold_arcs=arcs_on_refs)
+    ctx = Context(roots.project, own, date, files_root=root, arc=arc, refs_hold_arcs=arcs_on_refs,
                   sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
     ctx.header = where_lines(roots.project, arc, meta)
     ctx.loaded_register = register
     return ctx
+
+
+def _arc_record(project: Path, arc_file: Path, arc: str, *, refs_hold_arcs: bool):
+    """``(the arc's record, the ref it was read from)`` — the ref is ``None`` when the tracking root's
+    folder holds the arc. One the folder lacks is looked for on a ref only where a ref can hold an arc
+    (``arcref.arc_on_a_ref``): under an external root it is refused there, and no ref is read."""
+    on_ref = None
+    if arc_file.is_file():
+        meta = _record(fileio.read_text, arc_file, str(arc_file), arc)
+    else:
+        on_ref = arc_on_a_ref(project, arc_file, arc, refs_hold_arcs=refs_hold_arcs)
+        meta = _record(on_ref.read, arc_file, on_ref.name(arc_file), arc)
+    return meta, on_ref
 
 
 def _record(read, arc_file: Path, shown: str, arc: str):

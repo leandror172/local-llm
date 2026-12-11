@@ -779,6 +779,51 @@ XA_EVERY = ({XA_START, XA_WORKTREE, XA_HANDOFF, XA_STORE_DIRTY, XA_UNDO_WORKTREE
 XA_READS_ARCS = (XA_EVERY - XA_UNUSABLE_ALL - {XA_SAME_ADAPTER, XA_STORE_ADAPTER} - XA_D23_ASKED
                  - {XB_UNBORN_ADOPT, XB_KEYS_IN_REPO})
 
+# ---- step 3.4 slice C: st-resume against an external store (test_resume_external.py) ----
+TXR = "test_resume_external.py"
+XR_ON_BRANCH = "test_an_open_arc_on_the_checked_out_branch_is_listed_with_how_far_that_branch_is_ahead"
+XR_OTHER_BRANCH = "test_an_open_arc_bound_to_another_branch_is_listed_while_the_project_is_on_main"
+XR_BRANCH_GONE = "test_an_open_arc_whose_branch_is_gone_is_listed_from_the_store_as_having_no_branch"
+XR_CLOSED = "test_a_closed_arc_is_not_listed"
+XR_TWO = "test_two_open_arcs_are_listed_by_name_each_with_its_own_branchs_state"
+XR_STARTED = "test_a_just_started_arc_is_not_said_to_be_merged"
+XR_MERGED = "test_an_arc_whose_branch_was_merged_is_said_to_be_merged_only_where_that_can_be_told"
+XR_RECENT = "test_recent_sessions_lists_both_arcs_handoffs_newest_first_from_a_branch_that_is_neither_arcs"
+XR_ARC = "test_an_arcs_own_summary_on_its_branch_shows_its_status_its_last_session_and_the_recent_sessions"
+XR_ARC_FROM_MAIN = "test_an_arcs_own_summary_from_another_branch_reads_the_arc_where_the_layout_keeps_it"
+XR_NO_SUCH = "test_a_summary_for_an_arc_the_folder_does_not_hold_is_refused_in_the_words_true_for_the_layout"
+XR_FORCED = "test_told_that_refs_hold_arcs_under_an_external_root_each_reader_hands_a_store_path_to_the_projects_adapter"
+XR_NO_REF_READ = "test_under_an_external_root_no_ref_is_read_for_an_arc_the_store_does_not_hold"
+XR_REFS_READ_IN_REPO = "test_in_repo_the_refs_are_still_read_for_an_arc_the_working_tree_does_not_hold"
+XR_ONCE = "test_one_summary_asks_whether_refs_hold_arcs_once_and_of_the_real_roots"
+XR_EXT, XR_IN = "external", "in-repo"
+#: The seven stories of the open-arc list; the ones whose line carries a state counted against the default branch.
+XR_ARC_LIST = (XR_ON_BRANCH, XR_OTHER_BRANCH, XR_BRANCH_GONE, XR_CLOSED, XR_TWO, XR_STARTED, XR_MERGED)
+XR_STATED = (XR_ON_BRANCH, XR_OTHER_BRANCH, XR_TWO, XR_STARTED, XR_MERGED)
+
+
+def _xr(layout: str, *tests: str) -> set:
+    """Each story of test_resume_external.py in ONE layout."""
+    return {f"{test}[{layout}]" for test in tests}
+
+
+#: Every external story that renders a view with NO arc named, and the two that render one for an arc.
+XR_VIEWS_NO_ARC = _xr(XR_EXT, *XR_ARC_LIST, XR_RECENT)
+XR_VIEWS_FOR_AN_ARC = _xr(XR_EXT, XR_ARC, XR_ARC_FROM_MAIN)
+XR_FORCED_ALL = _ids(XR_FORCED, "the-arc-list", "recent-sessions", "an-arc-not-in-the-folder")
+XR_ONCE_ALL = _ids(XR_ONCE, "no-arc", "an-arc")
+# step 3.4 C2 (the review's fixes): the mirror controls (B2), the default's pin (C1), the two "no repository"
+# characterizations (C6) — none parametrized
+XR_MIRROR_MERGED = "test_told_that_no_ref_holds_an_arc_in_repo_a_merged_branch_is_said_as_counted"
+XR_MIRROR_RECENT = ("test_told_that_no_ref_holds_an_arc_in_repo_an_open_arcs_entries_are_read_from_the_folder_not_its"
+                    "_branch")
+XR_DEFAULT = "test_a_context_built_without_the_answer_lists_an_arc_that_is_on_a_ref_only"
+XR_NO_REPO_LIST = "test_from_a_folder_that_is_no_repository_the_arc_list_prints_its_fallback_over_an_open_arc"
+XR_NO_REPO_RECENT = "test_from_a_folder_that_is_no_repository_recent_sessions_still_lists_the_stores_entries"
+#: Every story that ends in `then_nothing_was_written` run from the project, in both layouts (22).
+XR_STORIES = (_xr(XR_EXT, *XR_ARC_LIST, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN, XR_NO_SUCH)
+              | _xr(XR_IN, *XR_ARC_LIST, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN, XR_NO_SUCH))
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -2660,16 +2705,18 @@ MUTATIONS = [
      "    from .arcviews import open_arc_lines", {AV_SCHEMA1}, TV),
     ("AV9 a branch with no local copy is not said to be one", ARCVIEWS,
      '("" if ref.startswith(HEADS) else " (no local branch)")', '""', {AV_REMOTE}, TV),
+    # Re-anchored at step 3.4 slice C: the phrase moved into `_state`, where an external root also says the count.
     ("AV10 a merged branch is said as 0 ahead", ARCVIEWS,
-     'if ahead else f"merged into {short(default)}"', 'if True else f"merged into {short(default)}"',
+     "    if ahead == 0 and refs_hold_arcs:\n", "    if False:\n",
      {AV_LIST, AV_BOUNDARY}, TV),
     # step 2.2 slice B — recent sessions (test_resume_recent_sessions.py); predicted before their first run
     ("SV1 the oldest entries come first", ARCVIEWS,
      "    entries.sort(key=lambda entry: entry.written, reverse=True)\n", "    entries.sort(key=lambda entry: entry.written)\n",
      {RS_ALL, RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_ONELINE, RS_BROKEN, RS_WT, RS_OWN, RS_ONCE}, TS),
+    # Re-anchored at step 3.4 slice C: the choice of a ref moved into `_ref_holding_its_entries`.
     ("SV2 no arc is read from its branch", ARCVIEWS,
-     '        ref = _branch_ref(refs, meta.branch) if meta.status == "open" and meta.branch != current else None\n',
-     "        ref = None\n", {RS_ALL, RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_BROKEN, RS_WT, RS_OWN, RS_ONCE}, TS),
+     '    return _branch_ref(refs, meta.branch) if meta.status == "open" and meta.branch != current else None\n',
+     "    return None\n", {RS_ALL, RS_COUNT, RS_DEFAULT, RS_NUMBER, RS_BROKEN, RS_WT, RS_OWN, RS_ONCE}, TS),
     ("SV3 a closed arc is read from its branch too", ARCVIEWS,
      'if meta.status == "open" and meta.branch != current else None', "if meta.branch != current else None",
      {RS_CLOSED}, TS),
@@ -3423,6 +3470,151 @@ MUTATIONS = [
     ("XB28 bind is not refused on an unborn project branch", LIFECYCLE,
      '    branch = _current_branch_with_a_commit(here.project, "bind")\n',
      '    branch = _require_a_branch(here.project, "bind")\n', XB_UNBORN_BIND, TXA),
+    # ---- step 3.4 slice C: st-resume against an external store (test_resume_external.py) — XR1–XR18 as built:
+    # ---- seventeen of the eighteen sets predicted before their first run; XR16's gained one member after its
+    # ---- first run (said there). Step 3.4 C2 (the review's fixes) re-derived every XR set for the five tests it
+    # ---- added and wrote XR19–XR26 — every C2 set written, and snapshotted, before its first run (each row's
+    # ---- own comment says what joined and why) ----
+    # the one answer (5.1): asked once in cli, carried to each reader
+    ("XR1 st-resume takes refs to hold arcs without asking", RESUME_CLI,
+     "    arcs_on_refs = refs_hold_arcs(roots)", "    arcs_on_refs = True",
+     # every external summary and the refusal crash; the spy of refs is reached; the answer is never asked.
+     # The forced-answer controls stay green: the crash they expect is what the mutation gives.
+     # C2: + both mirrors — told nothing, in-repo `cli` hands on True: "merged" said, the branch's entry read.
+     XR_VIEWS_NO_ARC | XR_VIEWS_FOR_AN_ARC | _xr(XR_EXT, XR_NO_SUCH) | {XR_NO_REF_READ} | XR_ONCE_ALL
+     | {XR_MIRROR_MERGED, XR_MIRROR_RECENT}, TXR),
+    ("XR2 refs are said to hold arcs under an external root (the answer itself)", ARC_KEYS,
+     "    return not roots.is_external\n", "    return True\n",
+     # as XA29: st-arc's own key checks crash too, so every external story fails at its first `given`
+     # C2: + the two "no repository" stories — external worlds, so they too die in their `st-arc` given.
+     XR_VIEWS_NO_ARC | XR_VIEWS_FOR_AN_ARC | _xr(XR_EXT, XR_NO_SUCH) | {XR_NO_REF_READ} | XR_ONCE_ALL | XR_FORCED_ALL
+     | {XR_NO_REPO_LIST, XR_NO_REPO_RECENT}, TXR),
+    ("XR3 st-resume takes refs to hold no arc, in-repo too", RESUME_CLI,
+     "    arcs_on_refs = refs_hold_arcs(roots)", "    arcs_on_refs = False",
+     # in-repo: an arc on a ref only is unseen (list, sessions, its own summary), zero ahead is no longer
+     # "merged", the refusal is the store's; externally nothing moves but the pins of WHO is asked
+     _xr(XR_IN, XR_OTHER_BRANCH, XR_TWO, XR_MERGED, XR_RECENT, XR_ARC_FROM_MAIN, XR_NO_SUCH)
+     | {XR_REFS_READ_IN_REPO} | XR_FORCED_ALL | XR_ONCE_ALL, TXR),
+    ("XR4 the open-arc list scans the refs whatever it is told", ARCVIEWS,
+     "{} if memo is None else memo, on_refs=refs_hold_arcs)", "{} if memo is None else memo, on_refs=True)",
+     _xr(XR_EXT, *XR_ARC_LIST) | _ids(XR_ONCE, "no-arc"), TXR),
+    ("XR5 recent sessions scans the refs whatever it is told", ARCVIEWS,
+     "_scan_and_refs(git, arcs_folder, memo, on_refs=refs_hold_arcs)", "_scan_and_refs(git, arcs_folder, memo, on_refs=True)",
+     # with no arc named the list ran first and its folder-only scan is in the summary's memo: only the arc's
+     # own summary (the list skipped) reaches this scan
+     _xr(XR_EXT, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN) | _ids(XR_ONCE, "an-arc"), TXR),
+    ("XR6 the project's summary is not told the answer", RESUME_CLI,
+     "files_root=root, refs_hold_arcs=arcs_on_refs,\n                       sessions=root / shared_sessions_folder",
+     "files_root=root, refs_hold_arcs=True,\n                       sessions=root / shared_sessions_folder",
+     # C2: + both mirrors — the context is handed True whatever `cli` was told.
+     XR_VIEWS_NO_ARC | _ids(XR_ONCE, "no-arc") | {XR_MIRROR_MERGED, XR_MIRROR_RECENT}, TXR),
+    ("XR7 an arc's summary is not told the answer", RESUME_CLI,
+     "files_root=root, arc=arc, refs_hold_arcs=arcs_on_refs,\n", "files_root=root, arc=arc, refs_hold_arcs=True,\n",
+     XR_VIEWS_FOR_AN_ARC | _ids(XR_ONCE, "an-arc"), TXR),
+    ("XR8 the open-arc list is handed the in-repo answer by its step", STEPS,
+     "ctx.register.layout.arcs, ctx.memo,\n                                    refs_hold_arcs=ctx.refs_hold_arcs))",
+     "ctx.register.layout.arcs, ctx.memo,\n                                    refs_hold_arcs=True))",
+     # C2: + the list's mirror ("merged" said at zero ahead).
+     _xr(XR_EXT, *XR_ARC_LIST) | _ids(XR_ONCE, "no-arc") | {XR_MIRROR_MERGED}, TXR),
+    ("XR9 recent sessions is handed the in-repo answer by its step", STEPS,
+     "step.count or DEFAULT_RECENT, ctx.memo,\n                                           refs_hold_arcs=ctx.refs_hold_arcs))",
+     "step.count or DEFAULT_RECENT, ctx.memo,\n                                           refs_hold_arcs=True))",
+     # C2: + the recent sessions' mirror (the arc's branch read).
+     _xr(XR_EXT, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN) | _ids(XR_ONCE, "an-arc") | {XR_MIRROR_RECENT}, TXR),
+    # recent sessions (5.3): the ref of an open arc's branch is not a place its entries are
+    ("XR10 under an external root an open arc on another branch is read from that branch's ref", ARCVIEWS,
+     "    if not refs_hold_arcs:\n        return None\n    return _branch_ref(",
+     "    if False:\n        return None\n    return _branch_ref(",
+     # C2: + the recent sessions' mirror — the guard gone, in-repo the arc's branch is chosen whatever it is told.
+     _xr(XR_EXT, XR_RECENT, XR_ARC_FROM_MAIN) | {XR_MIRROR_RECENT}, TXR),
+    ("XR11 in-repo no arc is read from its branch's ref", ARCVIEWS,
+     "    if not refs_hold_arcs:\n        return None\n    return _branch_ref(",
+     "    if True:\n        return None\n    return _branch_ref(",
+     _xr(XR_IN, XR_RECENT, XR_ARC_FROM_MAIN), TXR),
+    # an arc that is not in the folder (5.4)
+    ("XR12 an arc the store lacks is looked for on the project's refs", ARCREF,
+     "    if not refs_hold_arcs:\n        raise _not_in_the_store(arc, arc_file)\n",
+     "    if False:\n        raise _not_in_the_store(arc, arc_file)\n",
+     _xr(XR_EXT, XR_NO_SUCH) | {XR_NO_REF_READ}, TXR),
+    ("XR13 in-repo an arc the working tree lacks is refused as a store's, unread", ARCREF,
+     "    if not refs_hold_arcs:\n        raise _not_in_the_store(arc, arc_file)\n",
+     "    if True:\n        raise _not_in_the_store(arc, arc_file)\n",
+     _xr(XR_IN, XR_ARC_FROM_MAIN, XR_NO_SUCH) | {XR_REFS_READ_IN_REPO} | _ids(XR_FORCED, "an-arc-not-in-the-folder"),
+     TXR),
+    # zero ahead (5.5)
+    ("XR14 merged is said at zero ahead under an external root", ARCVIEWS,
+     "    if ahead == 0 and refs_hold_arcs:\n", "    if ahead == 0:\n",
+     # C2: + the list's mirror (zero ahead, told no ref holds an arc).
+     _xr(XR_EXT, XR_TWO, XR_STARTED, XR_MERGED) | {XR_MIRROR_MERGED}, TXR),
+    ("XR15 merged is not said at zero ahead in-repo", ARCVIEWS,
+     "    if ahead == 0 and refs_hold_arcs:\n", "    if False:\n", _xr(XR_IN, XR_MERGED), TXR),
+    # the derived state (5.2): asked of the PROJECT, and asked at all
+    ("XR16 the open-arc list asks the tracking root for the branches and the default branch", STEPS,
+     "open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs",
+     "open_arc_lines(ctx.files_root, ctx.files_root / ctx.register.layout.arcs",
+     # a store has no branch of the arc's name and no origin/HEAD: every arc reads "no current branch" — which
+     # is what the branch-gone story expects, so it stays green. In-repo the adapter is rooted in the tracking
+     # folder: the arcs folder's pathspec no longer finds an arc on a ref.
+     # NOT predicted, added after the first run (2026-12-10): the forced-answer control of the list goes red too
+     # — the adapter is now rooted in the store, so the store path it is handed is inside it and no StoreError
+     # is raised: the control's crash IS "a store path reached the PROJECT's adapter".
+     # C2: + the default's pin (in-repo, the arc on a ref only: as XR_OTHER_BRANCH in-repo) and the "no
+     # repository" list — the adapter rooted in the STORE, which IS a repository: no `except`, the arc is listed
+     # with "no current branch" instead of the fallback.
+     _xr(XR_EXT, *XR_STATED) | _xr(XR_IN, XR_OTHER_BRANCH, XR_TWO) | _ids(XR_FORCED, "the-arc-list")
+     | {XR_DEFAULT, XR_NO_REPO_LIST}, TXR),
+    ("XR17 the arc's header asks the tracking root where the checkout stands", RESUME_CLI,
+     "    ctx.header = where_lines(roots.project, arc, meta)\n", "    ctx.header = where_lines(root, arc, meta)\n",
+     XR_VIEWS_FOR_AN_ARC, TXR),
+    ("XR18 the default branch is asked of nothing", ARCVIEWS,
+     "    default = _default_branch(git)\n", "    default = None\n",
+     # C2: + the list's mirror and the default's pin — both lines carry a state.
+     _xr(XR_EXT, *XR_STATED) | _xr(XR_IN, *XR_STATED) | {XR_MIRROR_MERGED, XR_DEFAULT}, TXR),
+    # step 3.4 C2 — B2: a SECOND, path-derived answer handed to the two later readers; only the mirror sees it
+    # (forced the other way, external, the scan raises before either reader)
+    ("XR19 `_state` is handed an answer derived from where the arcs folder lies", ARCVIEWS,
+     "        lines.append(_arc_line(git, row, refs, default, refs_hold_arcs=refs_hold_arcs))",
+     "        lines.append(_arc_line(git, row, refs, default,"
+     " refs_hold_arcs=arcs_folder.resolve().is_relative_to(project.resolve())))",
+     {XR_MIRROR_MERGED}, TXR),
+    ("XR20 the ref of an arc's entries is chosen on an answer derived from where the arcs folder lies", ARCVIEWS,
+     "        ref = _ref_holding_its_entries(meta, refs, current, refs_hold_arcs=refs_hold_arcs)",
+     "        ref = _ref_holding_its_entries(meta, refs, current,"
+     " refs_hold_arcs=arcs_folder.resolve().is_relative_to(Path(git.repo_root).resolve()))",
+     {XR_MIRROR_RECENT}, TXR),
+    # C1: the default of `steps.Context(refs_hold_arcs=…)` — only a context built without the keyword reads it
+    ("XR21 a context built without the answer takes no ref to hold an arc", STEPS,
+     "arc_on_ref=None, refs_hold_arcs: bool = True):", "arc_on_ref=None, refs_hold_arcs: bool = False):",
+     {XR_DEFAULT}, TXR),
+    # C6: the two "no repository" answers of `arcviews`, made to re-raise (a traceback, exit 1)
+    ("XR22 the open-arc list does not answer for a project that is no repository", ARCVIEWS,
+     "    except (subprocess.CalledProcessError, FileNotFoundError):\n        return []\n    default = _default_branch(git)",
+     "    except (subprocess.CalledProcessError, FileNotFoundError):\n        raise\n    default = _default_branch(git)",
+     {XR_NO_REPO_LIST}, TXR),
+    ("XR23 recent sessions does not answer for a project that is no repository", ARCVIEWS,
+     "        return [(name, None) for name in here]  # no repository: this checkout is all there is\n",
+     "        raise\n", {XR_NO_REPO_RECENT}, TXR),
+    # B1: "nothing was written" sees the clone's git folder, its config, and what is beside an external store. Each
+    # drift is written so it cannot raise (a plain folder has no `.git`; `git config` there fails quietly).
+    ("XR24 st-resume makes a folder in the clone's git folder", RESUME_CLI,
+     "    root = register_root(roots, register)\n",
+     "    root = register_root(roots, register)\n    _g = roots.project / \".git\"; _g.is_dir() and (_g / \"session-tracking\""
+     " / \"handoff-runs\" / \"stray\").mkdir(parents=True, exist_ok=True)\n",
+     # every story, both layouts (in-repo the clone's git folder is listed too); the plain folder has no `.git`
+     XR_STORIES, TXR),
+    ("XR25 st-resume sets a key in the clone's git config", RESUME_CLI,
+     "    root = register_root(roots, register)\n",
+     "    root = register_root(roots, register)\n    subprocess.run([\"git\", \"-C\", str(roots.project), \"config\", \"--local\","
+     " \"st.stray\", \"1\"], capture_output=True)\n",
+     XR_STORIES, TXR),
+    ("XR26 st-resume writes a file beside the tracking root", RESUME_CLI,
+     "    root = register_root(roots, register)\n",
+     "    root = register_root(roots, register)\n    (root.parent / \"stray.txt\").write_bytes(b\"\")\n",
+     # in-repo the file is the project's (its status); external it is beside the store — the two "no repository"
+     # stories' root is the world's store too
+     XR_STORIES | {XR_NO_REPO_LIST, XR_NO_REPO_RECENT}, TXR),
+    # Re-anchored at step 3.4 slice C: the phrase moved into `_state` (AV10) and the choice of a ref into
+    # `_ref_holding_its_entries` (SV2) — same drifts, same red sets.
 ]
 
 

@@ -339,7 +339,8 @@ def _produce_arcs(step: Step, ctx: "Context") -> str:
     if getattr(ctx.register, "version", 1) != 2:
         return ""
     from .arcviews import open_arc_lines  # here, not at load: a schema-1 summary reads no arc module
-    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo))
+    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo,
+                                    refs_hold_arcs=ctx.refs_hold_arcs))
 
 
 def _produce_recent_sessions(step: Step, ctx: "Context") -> str:
@@ -349,7 +350,8 @@ def _produce_recent_sessions(step: Step, ctx: "Context") -> str:
         return ""
     from .arcviews import DEFAULT_RECENT, recent_session_lines
     return "\n".join(recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register,
-                                           step.count or DEFAULT_RECENT, ctx.memo))
+                                           step.count or DEFAULT_RECENT, ctx.memo,
+                                           refs_hold_arcs=ctx.refs_hold_arcs))
 
 
 def _produce_open_tasks(step: Step, ctx: "Context") -> str:
@@ -461,11 +463,16 @@ class Context:
     the one for sessions outside any arc). ``register`` is then that arc's own (``instantiate``).
     ``arc_on_ref`` (slice B; ``arcref.ArcOnRef``): set when the arc's folder is not in the working
     tree — its ``scope: arc`` regions and its entries are then read from that ref.
+    ``refs_hold_arcs`` (step 3.4): whether a ref of the project can hold an arc — the answer
+    ``arcs.keys.refs_hold_arcs`` gave for this summary's roots, asked ONCE where they are known
+    (``cli._build_context``) and carried here for the two generated views. False under an external
+    tracking root. The default is the in-repo answer, as ``files_root``'s is the in-repo root: a context
+    built with neither is in-repo.
     """
 
     def __init__(self, repo_root: Path, register: Dict[str, Any], date: str, *,
                  files_root: Optional[Path] = None, arc: Optional[str] = None, sessions: Optional[Path] = None,
-                 arc_on_ref=None):
+                 arc_on_ref=None, refs_hold_arcs: bool = True):
         self.repo_root = repo_root
         self.register = register
         self.date = date
@@ -473,6 +480,7 @@ class Context:
         self.arc = arc
         self.sessions = sessions
         self.arc_on_ref = arc_on_ref
+        self.refs_hold_arcs = refs_hold_arcs
         #: The register AS LOADED (step 2.2): what every arc's folders are found from. ``register``
         #: is one arc's own when an arc is named.
         self.loaded_register = register

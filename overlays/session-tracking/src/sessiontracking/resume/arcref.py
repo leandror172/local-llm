@@ -14,6 +14,11 @@ Refs are read AS THEY ARE; nothing is fetched.
 Only the ARC's own files are read from the ref — its ``scope: arc`` regions and its session entries.
 Shared regions are the checkout's own.
 
+**Under an EXTERNAL tracking root none of this arises** (step 3.4; ARC-D14: "In external mode none of
+this arises"): the store's one folder holds every arc and no ref of the project holds a tracking file.
+``arc_on_a_ref`` is what the command calls: told that no ref holds an arc (``arcs.keys.refs_hold_arcs``,
+asked once in ``resume.cli``), it reads no ref and refuses an arc the folder lacks in words true there.
+
 Git is read through ``handoff.gitio.SubprocessGit`` (``read_objects``, ``_pathspecs``, and
 ``arcs.elsewhere.records_on_refs`` over it). That is ``resume`` importing from ``handoff``, which
 the package's layering says not to do: the adapter is the store seam, a primitive that lives in
@@ -90,6 +95,33 @@ def arc_on_its_branch(project: Path, arc_file: Path, arc: str) -> ArcOnRef:
         f"arc {arc!r} is not in this checkout, and {len(chosen)} refs each name themselves as its branch: "
         f"{says(chosen)}. An arc is on one branch — check out the one it is really on, and read it "
         f"there. ({NOT_FETCHED}.)")
+
+
+def arc_on_a_ref(project: Path, arc_file: Path, arc: str, *, refs_hold_arcs: bool) -> ArcOnRef:
+    """The arc whose record the tracking root's folder does not hold, on the ref that does: in-repo,
+    ``arc_on_its_branch``. Where no ref can hold an arc — ``refs_hold_arcs`` false, the answer
+    ``arcs.keys.refs_hold_arcs`` gives for an EXTERNAL tracking root (session-arcs step 3.4) — there is no
+    such ref: raises ``ArcRefRefusal`` in the words true there."""
+    # NOT looked for on a ref where no ref holds an arc (AB-D25), as ``arcs.lifecycle._news_elsewhere``: the
+    # store's ONE folder holds every arc, so one that is not in it does not exist. Decided from the answer
+    # handed in — never learnt by catching the ``StoreError`` a store path raises in the project's adapter.
+    if not refs_hold_arcs:
+        raise _not_in_the_store(arc, arc_file)
+    return arc_on_its_branch(project, arc_file, arc)
+
+
+def _not_in_the_store(arc: str, arc_file: Path) -> ArcRefRefusal:
+    """What ``st-resume <arc>`` says of an arc an EXTERNAL store's folder does not hold. The in-repo
+    sentences — "not in this checkout", "no branch this clone has holds it", "nothing was fetched" — are
+    false there: no checkout holds tracking files, and no ref was read. (``st-arc bind`` / ``close`` say the
+    same kind of thing in their own words, ``arcs.lifecycle._uncommitted_in_the_store`` — duplicated, not
+    imported: ``resume`` does not import the arc commands.)"""
+    arcs_folder = arc_file.parent.parent
+    return ArcRefRefusal(
+        f"arc {arc!r} is not in the tracking store: there is no {arc_file}, and under an external tracking "
+        f"root the store's folder {arcs_folder} is the only place an arc lives — no branch of the project "
+        f"holds one, so no ref was read. The summary takes the arc's FOLDER name; `st-arc list` shows the "
+        f"arcs that exist.")
 
 
 def _records(git: SubprocessGit, arc_file: Path) -> List[Tuple[str, ArcMeta]]:

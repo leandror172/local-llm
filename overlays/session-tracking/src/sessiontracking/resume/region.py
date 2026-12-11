@@ -7,8 +7,8 @@ role exactly as the handoff does: the register's own `locate()`, and the root th
 names (`roots.register_root`). It replaces `ref-lookup.sh` in the skill, which is bash and returns
 no hash.
 
-This is the first consumer that RUNS register schema 2. The render path (`st-resume` with no
-`--region`) still runs schema 1 only, until step 2.1.
+This was the first consumer that RAN register schema 2. The render path (`st-resume` with no
+`--region`) runs it too since step 2.1 (`cli.SUMMARY_SCHEMAS`).
 
 Only a role with content to replace can be fetched: `ref_block` and `field`. A `structural` role is
 an insertion point and a `checklist` role needs a task id — neither has a region a second session

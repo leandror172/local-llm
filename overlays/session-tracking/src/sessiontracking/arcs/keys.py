@@ -277,8 +277,8 @@ def refs_hold_arcs(roots: Roots) -> bool:
     it would read arcs on refs, so its readers cannot disagree: ``scan_arcs`` is given it as ``on_refs=``
     (by ``check_new_arc`` and ``lifecycle.Checkout.scan``), and ``lifecycle._news_elsewhere`` does not ask
     AB-D23's question (``elsewhere.news_elsewhere``, over ``records_on_refs``) when it is false. (The
-    handoff decides the same from ``Roots.is_external`` itself, in ``schema2.resolve``; ``resume/`` calls
-    both readers with no answer — as in-repo.)
+    handoff decides the same from ``Roots.is_external`` itself, in ``schema2.resolve``; ``resume/`` asks
+    this function once per schema-2 summary, in ``resume.cli``, and carries the answer to its readers.)
 
     In-repo the tracking files are committed with the project: every branch and remote-tracking ref
     carries its own record of each arc. Under an EXTERNAL root (``Roots.is_external``; AB-D25) they
