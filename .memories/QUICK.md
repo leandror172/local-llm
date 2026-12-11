@@ -271,6 +271,31 @@ workflow agents inherit the session's model and effort unless each call pins the
 (`st-resume`), its brief and reconnaissance written, on the user's go-ahead.
 *(T-132 compaction still owed.)*
 
+Session 153 (2026-12-10): **Session-arcs — step 3.4 slice C BUILT: `st-resume` runs against an external
+store; row 3.4 is built**, on `feat/session-arcs`. Whether a ref can hold an arc is asked ONCE per
+schema-2 summary (`keys.refs_hold_arcs`, in `resume/cli`) and carried to three readers; under an
+external root the arcs and their entries come from the store's folder alone and git is asked nothing
+about a store path. In-repo nothing moved: 24 of 24 schema-2 commands and all five repositories
+byte-identical against the previous engine. **Reviewed by three reviewers who had not read the
+builder's report, every finding re-run by a second agent: no defect in what ships, and eight verdicts
+or sentences that claimed more than they checked** — all closed. The one worth carrying: **a
+forced-answer control reaches only the readers BEFORE the first crash**, so a second, path-derived
+definition survived 29 of 29 tests until the MIRROR control (the opposite answer forced where nothing
+crashes) was added. Package suite 2063 → **2097**; mutation table 740 → **766**, all caught, run
+whole by the main session. **Two choices are Claude's and not ruled:** zero commits ahead prints
+"0 ahead of origin/main", never "merged", under an external root; and a configured in-repo root seen
+from a linked work tree — which `st-resume` now answers as a store where the old engine crashed —
+is left to step 3.2 (T-185: **a case on a "not this slice" list is excused only while it fails the
+same way**). **Kept measuring tools** under `.claude/local/session-arcs-phase3/tools/` (the
+five-repository comparison, an in-repo schema-2 replay, an external-world maker): written by one
+agent, attacked by another in two rounds, about 1.3M subagent tokens — more than twice the build
+(0.5M); the session's subagents used about 4M in all. Filed: T-181 to T-189 (four pre-existing
+tracebacks or silent wrong outputs in `st-resume`, both layouts). **User, this session:** Fable
+subagents are allowed again; every brief names the files to read (`.memories`, the convention
+documents) and its report carries memory suggestions, which the main session judges and applies.
+Next: step 3.2 — what is left of it is the usable-store check in `st-resume` — on the user's
+go-ahead; then 3.3, the Exit (T-177 before it). *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
