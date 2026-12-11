@@ -282,8 +282,12 @@ Around it:
   inputs said that one fact (`on_refs`, and `store is project`), and a caller could write a
   `StoreError` or a doubled listing — both reproduced by the review. Under an external root the
   second `check_new_arc` in a new checkout still matters: it reads the branch point's PROJECT
-  text. `resume/` still calls the readers as in-repo (`arcviews.py:54`, `arcref.py:97`, and the
-  ref chosen at `arcviews.py:159`) — slice C. Rows XA1–XA45 (three retired) and XB1–XB28 (XB7
+  text. `resume/` asks the same function once per schema-2 summary (`resume/cli._build_context`)
+  and carries the answer to its three readers — the scan (`arcviews._scan_and_refs(…, on_refs=)`),
+  the choice of a ref for an open arc's entries (`arcviews._ref_holding_its_entries`) and the arc's
+  ref lookup (`arcref.arc_on_a_ref`) — slice C, rows XR1–XR26; the default of
+  `steps.Context.refs_hold_arcs` (`True`, the in-repo answer) is pinned by one test (row XR21).
+  Rows XA1–XA45 (three retired) and XB1–XB28 (XB7
   retired into XA11: adopt's branch and unborn questions are one call,
   `_current_branch_with_a_commit`, which `bind` shares); SB24 is XB28's in-repo twin.
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
@@ -624,6 +628,10 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **Which engine a launcher imports can be MEASURED, not assumed:** `PYTHONVERBOSE=1 st-resume
   --help` prints the path of the `sessiontracking/__init__.py` it imported on stderr
   (`split_dryrun.engine_imported`). Use it wherever a run must "print the copy it imported".
+  Where a launcher on PATH is forbidden (a replay, a review on a snapshot), ask without one:
+  `PYTHONPATH=<src> python3 -c "import sessiontracking; print(sessiontracking.__file__)"` in the
+  arm's own environment and working folder — as a SEPARATE run, since `PYTHONVERBOSE` on a compared
+  run puts arm-specific paths into the stderr being compared.
 - **A test of a "refuse to write inside X" guard must remove, in `finally`, what a drifted run
   would create.** Under mutation the guard is gone and the run really writes there: a mutation of
   the split dry run's this-repository check built a scratch repository inside llm's `tests/`
@@ -653,6 +661,69 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   project got no file" is asked in EVERY worktree of the project. A second review found each of
   those four blind spots by mutation, after the first had found the files-only one: a verdict's
   NAME is a claim, and each claim wants its own control. Rows XB14 and XB18–XB22.
+- **"Nothing was written" lists the clone's git FOLDER too** (step 3.4 slice C, review finding B1).
+  Under an external root the engine's own run directories are in `<git-common-dir>/session-tracking/`
+  (AB-D25 (2)), and no git answer (`log`, `for-each-ref`, `status`, `diff`) shows a new folder there
+  or a `git config` key. `tests/test_resume_external.py`'s `World.project_state` holds the NAMES
+  under `git rev-parse --git-common-dir` and the bytes of its `config`, and `store_state` the names
+  BESIDE an external store (rows XR24–XR26). Still blind: a key in the STORE's own git config (its
+  git data under the redirected home); `tests/test_arc_external.py` has the whole gap (T-187).
+- **A forced-answer control reaches only the readers BEFORE the first crash** (slice C, B2): "refs
+  hold arcs" forced under an external root raises in the scan, so `arcviews._state` and
+  `_ref_holding_its_entries` were never reached, and a second, path-derived answer there survived
+  29 of 29 tests. A carried decision wants its control in BOTH directions — the mirror forces "no
+  ref holds an arc" in an IN-REPO world, where nothing crashes (rows XR19, XR20). The same family: a
+  spy that replaces ONE imported name pins that name only (to say "nothing of this kind is read",
+  patch the adapter class in the module under test), and a spy on `cli.refs_hold_arcs` counts
+  `cli`'s calls only.
+- **A default can be a mutant no test sees** (slice C, C1): `Context(refs_hold_arcs=True)` flipped to
+  `False` left the whole suite green — every production caller passed the keyword. To show a
+  default's value matters, build the object WITHOUT the keyword in a world where the two answers
+  differ (row XR21). An assignment that changes nothing observable (`ctx.loaded_register = register`:
+  `instantiate` keeps the layout) is an EQUIVALENT mutant, not a gap — mutate it to `None` before
+  calling the line untested.
+- **"Red against the previous engine" is a partition, not a count** (slice C): the tests that force
+  the old crash, the in-repo controls and the characterization tests are GREEN there by design — 16
+  red and 18 green of 34, each for a stated reason. And one summary's memo hides the second reader:
+  with no arc named the `arcs` step fills `Context.memo` and `recent_sessions` reads it, so a drift
+  in the second view's own scan shows only in an ARC's summary (the list is skipped there) or with
+  that view alone in resume.yaml (rows XR5, XR9).
+- **A worked example's literal ends up in the code** (slice C): asked for the phrase said of an
+  arc's branch with five examples that all used `origin/main`, the local coder returned
+  `"merged into origin/main"` as a constant — and no test or row would have gone red, because no
+  fixture has another default branch (T-188). Give examples that DIFFER in the part that must be
+  computed.
+- **A replay's "identical" and "unchanged" are only as wide as what it hashes and what its world
+  produces** (the step 3.4 replay tools, 2026-12-10). Hashing the work tree with `.git` pruned let
+  an arm that wrote `.git/session-tracking/handoff-runs/x`, a hook, or a file under the redirected
+  HOME pass as "world unchanged": hash the whole world, leave out only `.git/index` and
+  `.git/worktrees/*/index` (a read-only git command may rewrite them), and ask git for
+  `ls-files --stage` AND `ls-files -v` in each checkout (`--stage` omits the assume-unchanged and
+  skip-worktree bits). Run the arms from an EMPTY folder that is itself hashed. Judge each arm
+  before comparing: two tracebacks, or two "No module named …", compare equal byte for byte — and
+  equal SIZES prove nothing. An arm imports from its working folder first (`python3 -m` puts the
+  cwd before `PYTHONPATH`): check that the `sessiontracking/__init__.py` it imported, RESOLVED, lies
+  under its own src, and that the two arms imported DIFFERENT packages.
+- **A census of string literals measures string reach, not behaviour reach** (same tools, check
+  round 2): with every message of `resume/{arcviews,arcref,arcwhere,region}.py` in the captures,
+  four one-line engine changes still passed 23× IDENTICAL — a precedence rule (`local or own`), a
+  cap (`entries[:count]`, 4 entries against count 5), an empty source (no session outside an arc)
+  and a locator kind the register lacked (`field`). For each choice the code makes, the world needs
+  the state where the choice MATTERS: both candidates present, more items than the cap, each source
+  non-empty. States one checkout cannot hold at once (a detached HEAD, committed-unreadable
+  records) go in LINKED WORK TREES of the same repository; build the unreadable-record branch LAST —
+  `st-arc start` refuses while any ref holds an unreadable `arc.yaml`.
+- **"External" is asked of ONE work tree** (slice C review, A3; T-185): `Roots.is_external` is true
+  whenever the root resolves outside THIS work tree, so an in-repo root configured by an absolute
+  path reads as external from every linked work tree — although every branch carries the arcs.
+  `st-handoff` and `st-arc` refuse that root (`check_usable_store`); `st-resume` checks no store
+  before step 3.2 and answers it as one. **A case on a "not this slice" list is excused only while
+  it fails the SAME way:** the previous engine crashed there, the slice made it answer. Run both
+  engines before calling a finding the slice's — and before excusing one.
+- **A docstring-only change is shown by comparing code objects** — `compile(text, name, "exec",
+  optimize=2)` of the file as found and as changed, compared with `marshal.dumps`. Keep the line
+  count: line numbers are in the code object, so a line added above a function reads as a code
+  change (slice C: `arcs/keys.py`, `resume/region.py`).
 - **A row's stray git step can be refused by the fixture it runs in** (step 3.4 slice B): XB14's
   stray `git commit` before an in-place start was rejected by the store's own rejecting
   `pre-commit` hook in two undo tests, which then died on `KeyError: 'rolled_back'` — red, in the

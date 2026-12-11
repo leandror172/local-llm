@@ -3,7 +3,10 @@
 *Working memory. Current-state only, keep under ~30 lines — chronology lives in
 `.claude/archive/session-tracking-handoff-history.md`; concepts in `KNOWLEDGE.md`.*
 
-## Current State (2026-07-09, session 111)
+*(Measured 2026-12-10: about 200 lines against that rule — the session-arcs v12 build has appended its
+state here since November. A compaction is owed; until then the newest bullets are the truest.)*
+
+## Current State (v11 as of 2026-07-09, session 111; the session-arcs v12 bullets run to 2026-12-10)
 
 - **Version:** v11 — **R-D9 packaging flip.** Code ships as the `session-tracking` Python
   package; the overlay installs config + docs only. `always_user_files:` is gone.
@@ -40,10 +43,13 @@
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2063 in the package (21 skipped; measured 2026-12-10, after step 3.4 slice B), plus 9
+- **Tests:** 2097 in the package (21 skipped; measured 2026-12-10, after step 3.4 slice C and its
+  review's fixes — a COPY of the package outside the checkout runs two fewer and skips two more, so
+  compare a copy with a copy), plus 9
   ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-10);
-  mutation table 740 rows, 740/740 on 2026-12-10
-  (`overlays/scripts/mutate-goldens.sh`, ~45 min at about 3 s a row — over the foreground cap: run ONE copy in the
+  mutation table 766 rows, 766/766 on 2026-12-11
+  (`overlays/scripts/mutate-goldens.sh`, 56 minutes that night: about 3 s a row, but the 26 XR rows each run a
+  30–50 s test file — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
 - **Schema-2 tasks and `--amend` exist since step 1.7** (AB-D21): `handoff/tasks.py`,
@@ -90,7 +96,7 @@
   files into the other repository.
   It seeds no register, so right after `init` every other `st-*` command of the clone answers
   "File not found". **Since step 3.4 slices A and B the schema-2 HANDOFF and `st-arc` run against an external root** —
-  `st-resume` still crashes there (slice C). The handoff asks TWO git adapters
+  `st-resume` runs there since slice C (its own bullet, below). The handoff asks TWO git adapters
   (`handoff/cli.Repositories`): the project's for the branch guards and an arc's
   `last_handoff_head`, the store's for the clean check, commit, rollback and the run's trailer;
   in-repo they are one object. Its run directories live in
@@ -113,6 +119,39 @@
   greps the `KEY-N` ids in the project AND the store. `start --worktree` is allowed there (refused
   only for a configured root INSIDE the project). Detail: KNOWLEDGE.md, `handoff-pipeline-map`.
   Open decisions: T-173 (a store switched to another branch hides its arcs), T-174.
+- **`st-resume` under an external root (step 3.4 slice C):** `resume/cli._build_context` asks
+  `keys.refs_hold_arcs(roots)` ONCE per schema-2 summary and carries the answer as the keyword
+  `refs_hold_arcs=` — to `arcref.arc_on_a_ref` (an arc the store's folder lacks is refused there, "is
+  not in the tracking store", and no ref is read) and on `steps.Context` to the two views. There the
+  arcs and every arc's entries are read from the FOLDER alone (an open arc bound to another project
+  branch is NOT read from that branch's ref — `arcviews._ref_holding_its_entries`); the derived state
+  still asks the PROJECT (the branch exists, N ahead of `origin/HEAD`'s branch). **Zero ahead is said
+  as "0 ahead of origin/main" there, never "merged"** (`arcviews._state`; Claude's choice, not ruled):
+  the scaffold commit is the store's, so a new branch and a merged one both stand at zero.
+  `gitio.StoreError` is caught nowhere in `resume/`, on purpose. `Context.refs_hold_arcs` defaults to
+  `True` (the in-repo answer) only because three older test helpers build a `Context` without it —
+  pinned by a test, to become required (T-186). **Not built (step 3.2):** `st-resume` checks no
+  store — with the git data gone it prints its whole summary and no `!` line; a pointer at a folder
+  that is gone says `File not found: …/resume.yaml`; and **an in-repo root configured by an absolute
+  path, seen from a LINKED work tree, is answered as an external store** (T-185: `Roots.is_external`
+  is asked of one work tree; `st-handoff` and `st-arc` refuse that root). Known tracebacks, both
+  layouts: an unborn project branch under `st-resume <arc>` (T-181), an `origin/HEAD` naming a ref
+  that is gone (T-182), `--repo-root .` in-repo (T-184). `tests/test_resume_external.py` (34 tests,
+  every story in both layouts, executable-spec style), rows XR1–XR26.
+- **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
+  `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
+  five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),
+  `inrepo-replay.sh <old-src> <new-src>` (the in-repo SCHEMA-2 proof: one world built by the OLD
+  engine — 8 arcs, a session outside any arc, a detached and a `broken` work tree, a `field` role,
+  `recent_sessions` capped below its entries — 24 commands under both engines from an empty hashed
+  `cwd/`, stdout + stderr + exit code, plus "world unchanged" over the whole world, `.git/` and HOME
+  included), `make-external-world.sh <src> [--out <folder outside any repository>]` (one
+  external-store world; prints the exact `st-resume` line). Pin the old arm with
+  `git archive <sha>` (src + pyproject.toml + tests/conftest.py), never HEAD. Exit 0 only when every
+  pair is IDENTICAL, each arm ended as expected and imported its own src, and the two arms imported
+  DIFFERENT packages. **A traceback in BOTH arms reads as IDENTICAL** — the replay proves "did not
+  move", not "is right". What the world does not reach is listed in `inrepo_replay.py`'s docstring —
+  read it before trusting a green. Controls: `reports/3.4-C0-replay-tools-report.md`, beside the tools.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout
