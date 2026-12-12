@@ -253,7 +253,15 @@ Around it:
   reports it (`st-handoff`: exit 2, `error`). About seven git processes per call. **In `st-handoff`
   it runs AFTER a register that loads** — schema 1 keeps its own refusal of a non-default root —
   **and BEFORE reporting a register that does not**: a stale pointer is not "File not found".
-  `--abort` is gated by it too (stricter than an abort needs).
+  `--abort` is gated by it too (stricter than an abort needs). **Since step 3.2 the chain is
+  `store_finding(roots)`** → `StoreFinding(reason, in_another_work_tree)` / `None` (in-repo: `None`,
+  no git); `check_usable_store` raises `StoreUnusable(finding.reason)`, so the writers did not move.
+  `st-resume` asks it through `resume/cli._store_finding_for_a_reader` (a chain that RAISES reads as
+  no finding — the writers' crashes there are T-191's) and decides what a finding means:
+  `_load_resume_config` / `_load_register` (a failed load → the finding's sentence),
+  `_fitting_register` then `_refuse_another_work_trees_root` (T-185), `_warning_lines` →
+  `_render_all(…, warning=)` (the `!` line first, one line), `_refuse_a_fetch_under` (`--region`:
+  any finding). AB-D27 holds the rulings.
 - `handoff/cli.py` `Repositories(project, store)` (step 3.4) — the two git adapters of a schema-2
   handoff: the PROJECT's for the branch and detached-HEAD guards, the other refs (AB-D23) and an
   arc's `last_handoff_head`; the STORE's for the clean-tree check, `add`, `commit`, the rollback
@@ -716,10 +724,34 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **"External" is asked of ONE work tree** (slice C review, A3; T-185): `Roots.is_external` is true
   whenever the root resolves outside THIS work tree, so an in-repo root configured by an absolute
   path reads as external from every linked work tree — although every branch carries the arcs.
-  `st-handoff` and `st-arc` refuse that root (`check_usable_store`); `st-resume` checks no store
-  before step 3.2 and answers it as one. **A case on a "not this slice" list is excused only while
+  `st-handoff` and `st-arc` refuse that root (`check_usable_store`); `st-resume` refuses it too
+  since step 3.2 (`StoreFinding.in_another_work_tree`). **A case on a "not this slice" list is excused only while
   it fails the SAME way:** the previous engine crashed there, the slice made it answer. Run both
   engines before calling a finding the slice's — and before excusing one.
+- **`check_usable_store`'s ORDER is load-bearing, and its questions are not safe asked alone**
+  (step 3.2's measurement, 2026-12-11; each question run by itself in 20 scratch worlds).
+  `_another_work_tree_reason` refuses the root of the work tree it is asked FROM — it does not
+  exclude the current one — so only the `is_external` guard ahead of it keeps a configured in-repo
+  root usable. T-185's root classifies `FOREIGN`: a classification asked first would word it "not a
+  tracking store" and advise `init` on the project's own folder. `_foreign_git_data_reason` and
+  `_branch_reason` RAISE on a root that is absent or a file (`subprocess` `cwd`), so the
+  classification stays ahead of them; and `_foreign_git_data_reason` answers `None` when git cannot
+  answer (exit 128, the git data gone or broken) — "its own git data" and "could not be asked" are
+  one answer there, and in a store whose data git will not take `_branch_reason` is the only
+  question that notices. **A second caller asks the CHAIN, never one of its questions** — since
+  step 3.2 the chain is `store_finding`.
+- **A drift of the shared store chain reddens `test_resume_store_check.py`'s in-repo worlds in their
+  BUILDER** (step 3.2, row XU11): they make their arcs with the real `st-arc`, which asks the same
+  chain, so the row reads red without `st-resume` being the one that failed. `XH22`
+  (`test_store_usable.py`) is the direct pin; the in-repo replay and probe row 8c pin `st-resume`.
+- **A path the user can spell is compared by IDENTITY, never by spelling (T-190, 2026-12-11)** —
+  `roots.same_folder` / `roots.relative_parts` (`(st_dev, st_ino)` of the nearest existing folder;
+  the absent tail by spelling), and every command's project is `roots.work_tree_top` of its
+  `--repo-root` or cwd. Measured before the build: identity at the root checks ALONE turned the
+  letter-case doors' warnings into tracebacks, because `gitio._pathspecs` and harvest still compared
+  spellings — those comparisons must change TOGETHER; and identity cannot fix a subdirectory (it is
+  another folder) — only normalizing the project does. Never add a `resolve() ==`, `relative_to`
+  or `.parents` comparison of such a path.
 - **A docstring-only change is shown by comparing code objects** — `compile(text, name, "exec",
   optimize=2)` of the file as found and as changed, compared with `marshal.dumps`. Keep the line
   count: line numbers are in the code object, so a line added above a function reads as a code

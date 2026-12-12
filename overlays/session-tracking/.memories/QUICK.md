@@ -43,12 +43,14 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2097 in the package (21 skipped; measured 2026-12-10, after step 3.4 slice C and its
-  review's fixes — a COPY of the package outside the checkout runs two fewer and skips two more, so
-  compare a copy with a copy), plus 9
-  ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-10);
-  mutation table 766 rows, 766/766 on 2026-12-11
-  (`overlays/scripts/mutate-goldens.sh`, 56 minutes that night: about 3 s a row, but the 26 XR rows each run a
+- **Tests:** 2223 in the package (21 skipped; measured 2026-12-11, after step 3.2, its fix round
+  and T-190 — a COPY of the package outside the checkout runs two fewer and skips two more, so
+  compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
+  plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
+  mutation table 808 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
+  82 minutes); since then only the rows touched were run (the fix round 25/25 plus 46/46 flagged
+  rows; T-190 17/17 new plus 7/7 re-anchored) — **a whole run is owed**
+  (`overlays/scripts/mutate-goldens.sh`: about 3 s a row, but the XR and XU rows each run a
   30–50 s test file — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
   narrow with `overlays/scripts/test-session-tracking.sh -k …`.
@@ -130,14 +132,37 @@ state here since November. A compaction is owed; until then the newest bullets a
   the scaffold commit is the store's, so a new branch and a merged one both stand at zero.
   `gitio.StoreError` is caught nowhere in `resume/`, on purpose. `Context.refs_hold_arcs` defaults to
   `True` (the in-repo answer) only because three older test helpers build a `Context` without it —
-  pinned by a test, to become required (T-186). **Not built (step 3.2):** `st-resume` checks no
-  store — with the git data gone it prints its whole summary and no `!` line; a pointer at a folder
-  that is gone says `File not found: …/resume.yaml`; and **an in-repo root configured by an absolute
-  path, seen from a LINKED work tree, is answered as an external store** (T-185: `Roots.is_external`
-  is asked of one work tree; `st-handoff` and `st-arc` refuse that root). Known tracebacks, both
-  layouts: an unborn project branch under `st-resume <arc>` (T-181), an `origin/HEAD` naming a ref
-  that is gone (T-182), `--repo-root .` in-repo (T-184). `tests/test_resume_external.py` (34 tests,
+  pinned by a test, to become required (T-186). **Since step 3.2 (2026-12-11; AB-D27, the user's
+  rulings) it asks whether the store can be used** — `store.usable.store_finding`, the chain the
+  writers refuse with, ONCE per command before anything loads (`resume/cli._store_finding_for_a_reader`).
+  With a finding: a `resume.yaml` or register that fails to LOAD is refused in the store's sentence
+  (any failed load — ruled (a)); a schema-1 register keeps "schema 1"; a root inside ANOTHER work
+  tree (T-185) is refused; any other finding prints the summary whole under ONE first line
+  `! a handoff would be refused here — <the sentence>` (`cli.WARNING_LEAD_IN`; the sentence's line
+  breaks folded by `_on_one_line` — ruled (g)). `--region` refuses ANY finding (the register loads,
+  schema 1, then the finding — not even the `base:` line). A store the chain cannot even ask (a
+  symlink loop, a root that can be searched but not listed, a branch name that is not UTF-8) is read
+  as before 3.2: the reader catches `OSError`, `RuntimeError` and `UnicodeDecodeError` from the chain
+  and goes on with no finding (ruled (f)) — the writers still crash there (T-191). +7 git processes
+  under an external root, none in-repo. `tests/test_resume_store_check.py` (98 tests), rows
+  XU1–XU25; the kept probe `unusable-store-probe.sh` gives the 20-state table before and after.
+  Known tracebacks, both layouts: an unborn project branch under `st-resume <arc>` (T-181), an
+  `origin/HEAD` naming a ref that is gone (T-182). `tests/test_resume_external.py` (34 tests,
   every story in both layouts, executable-spec style), rows XR1–XR26.
+- **T-190 — BUILT 2026-12-11, NOT YET REVIEWED (its review is owed): every command's project is its
+  work tree's TOP, and a path the user can spell is compared by IDENTITY.** `roots.work_tree_top`
+  (git asked once; the given spelling kept when it already names the top — `~/workspaces/…` stays;
+  a path in no work tree, or one that does not exist, taken as given), `roots.same_folder` /
+  `roots.relative_parts` (`(st_dev, st_ino)` of the nearest existing folder, the absent tail by
+  spelling), used at every derivation site (each CLI's `--repo-root` or cwd; the consumer copies in
+  `handoff/cli`, `harvest` and `st-arc start --worktree`) and every comparison (`Roots.is_default`,
+  `is_external`, `store/init._within` / `_same`, `gitio._pathspecs`, harvest's relative root).
+  Costs one git process per command where `--repo-root` is given; nothing else moved in the five
+  repositories, the in-repo replay or step 3.2's probe (216/216 captures). Closed T-184 as a side
+  effect. `tests/test_project_identity.py` (28 tests), rows TI1–TI17; the 13 letter-case tests need
+  a case-insensitive folder — here `/mnt/i/workspaces/tmp`, where each run leaves 13 folders
+  (T-193: decide before the whole table runs). Measured first: `.claude/local/session-arcs-phase3/
+  reports/T-190-0-*`; the kept probe `tools/path-identity-probe.sh`.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),
@@ -152,6 +177,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   DIFFERENT packages. **A traceback in BOTH arms reads as IDENTICAL** — the replay proves "did not
   move", not "is right". What the world does not reach is listed in `inrepo_replay.py`'s docstring —
   read it before trusting a green. Controls: `reports/3.4-C0-replay-tools-report.md`, beside the tools.
+  **`unusable-store-probe.sh <src> [--out F] [--only ids]`** (step 3.2's measurement, 2026-12-11):
+  one fresh world per unusable-store state — what `classify_folder` and `check_usable_store` answer,
+  each sub-check asked ALONE (git processes counted by a logging shim), and four `st-resume`
+  commands per state; exit 1 and `NOT THE STATE IT NAMES` for a state whose builder broke nothing.
+  About 4 minutes for the 20 states. Its table is step 3.2's BEFORE: run it again after the build.
 - **Two generated views since step 2.2** (`resume/arcviews.py`), as resume.yaml step kinds —
   `arcs` (open arcs on every ref, with N ahead of `origin/HEAD`'s branch / merged / no current
   branch) and `recent_sessions` (`count:`, default 5; newest entries across arcs from this checkout

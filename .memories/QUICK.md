@@ -46,7 +46,7 @@ Evidence: 2-agent prior-art comparison + clones survey (`docs/research/coding-su
 mining (10.7% coverage; ~1/3 of "improved" = compile-class). web-research field report shipped cross-repo.
 Session 98 (2026-06-30): **`my-go-qcoder` HTTP 500 = host-RAM ENOMEM, NOT VRAM.** 30B partial-offload reads ~10–15 GiB of weights into RAM > old WSL2 15.5 GiB. **Fix = WSL `.wslconfig` memory=24GB (load-bearing).** T-67 ext4 store move EXECUTED (`/mnt/ollama-store/models`, ext4 vhdx on I:) but did NOT free RAM — Ollama keeps mmap off for partially-offloaded models on any fs; payoff was cold load 33s→15.6s + clean store. Health: `make -C ~/workspaces ollama-store-check`. See KNOWLEDGE.md "Host-RAM budget". **T-68 DONE (session, 2026-07-01):** reboot-persistence self-heals (udev `SYSTEMD_WANTS` recover service + attach-only logon task — device matched by UUID, survived a real reboot cold PASS incl. sde→sdd letter change); old 162 GB on I: reclaimed (394 GB free).
 
-Session 125 (2026-07-21): **Verdict harness repaired (T-105). Coverage 9.6% → 18.7% (106/566).** *(One measurement, three published numbers — reconcile before citing: **9.6%** = 54/562 at investigation start · **10.2%** = 58/566 in the archived pre-backfill snapshot · **18.7%** = 106/566 post-repair. **48** prose verdicts were recovered; the findings doc's "49 recoverable" counts one whose subagent transcript had already been collected.)* Every durable doc taught an inline phrase (`2 — ~300 est. …`) while the capture regex accepted only a `[VERDICT …]` block **taught nowhere durable**; the harness worked, it was never fed (live probe captured cleanly). **Judgeable set NARROWED — supersedes "0/1/2 on every local model output" above:** `generate_code` + `ask_ollama` per-call; **oficina per-RUN** via `run_result` (it bypasses the MCP tools via the `GenerateFn` seam); NOT summarize/translate/classify_text. **`call_id` replaces `prompt_hash` as verdict identity** — `prompt_hash` is a content address and collided (1 hash = 24 calls / 8 models), so a sweep could record exactly one verdict. The hook now injects **only on a confirmed response-content match, with no positional fallback** — a stale id mislabels, which is worse than a miss. **81.4% of calls carry no judgment at all**: format was the minority of the gap; gate deferred pending measurement. Findings `docs/findings/verdict-coverage-collapse-2026-07-21.md`, plan `docs/plans/verdict-capture-repair.md`.
+Session 125 (2026-07-21): **Verdict harness repaired (T-105). Coverage 9.6% → 18.7% (106/566).** *(One measurement, three published numbers — reconcile before citing: **9.6%** = 54/562 at investigation start · **10.2%** = 58/566 in the archived pre-backfill snapshot · **18.7%** = 106/566 post-repair. **48** prose verdicts were recovered; the findings doc's "49 recoverable" counts one that had already been captured before the repair.)* Every durable doc taught an inline phrase (`2 — ~300 est. …`) while the capture regex accepted only a `[VERDICT …]` block **taught nowhere durable**; the harness worked, it was never fed (live probe captured cleanly). **Judgeable set NARROWED — supersedes "0/1/2 on every local model output" above:** `generate_code` + `ask_ollama` per-call; **oficina per-RUN** via `run_result` (it bypasses the MCP tools via the `GenerateFn` seam); NOT summarize/translate/classify_text. **`call_id` replaces `prompt_hash` as verdict identity** — `prompt_hash` is a content address and collided (1 hash = 24 calls / 8 models), so a sweep could record exactly one verdict. The hook now injects **only on a confirmed response-content match, with no positional fallback** — a stale id mislabels, which is worse than a miss. **81.4% of calls carry no judgment at all**: format was the minority of the gap; gate deferred pending measurement. Findings `docs/findings/verdict-coverage-collapse-2026-07-21.md`, plan `docs/plans/verdict-capture-repair.md`.
 
 Session 131 (2026-07-27/28): **P3-vs-P4 sequencing decided (P4 first) and P4 BUILT + ACCEPTED** —
 judge gate + delivery report, T1–T9 on `feature/oficina-p4-judge-gate` (unmerged), suite 340→369.
@@ -295,6 +295,26 @@ subagents are allowed again; every brief names the files to read (`.memories`, t
 documents) and its report carries memory suggestions, which the main session judges and applies.
 Next: step 3.2 — what is left of it is the usable-store check in `st-resume` — on the user's
 go-ahead; then 3.3, the Exit (T-177 before it). *(T-132 compaction still owed.)*
+
+Session 154 (2026-12-11): **Session-arcs — step 3.2 BUILT, reviewed and fixed, and T-190 BUILT with it
+(not yet reviewed)**, on `feat/session-arcs`. `st-resume` now asks the store check the writers refuse
+with (`store.usable.store_finding`, once per command): the four kinds with nothing to read are refused
+in the store's own sentence, an in-repo root seen from a linked work tree (T-185) in its own, the eight
+other kinds print the summary under ONE `! a handoff would be refused here — …` line, and `--region`
+refuses every finding. **AB-D27 — the user ruled every choice, each from a measured table** (20 states,
+measured first by a kept probe). The review — four unanchored lenses on a frozen snapshot, every finding
+reproduced on both engines, then a completeness critic — gave 32 findings; the step's own (among them a
+chain that RAISES where the previous engine answered) were closed in a fix round, each closure re-run by
+the main session against the reviewers' own reproductions. The user then ruled **T-190 fixed everywhere
+before the commit**: every command's project is its work tree's top, and a path is compared by identity,
+not spelling — measured first, and the measurement showed that identity at the root checks ALONE would
+have turned warnings into tracebacks. Package suite 2097 → **2223**; mutation table 766 → 808 rows (the
+whole table last ran on 3.2 as built, 781/781 — a whole run is owed). **Carried:** a first builder was
+stopped by a safeguards flag (`reasoning_extraction`; trigger unknown) — every brief now forbids opening
+session transcripts or agent logs, and a workflow no longer resumes a dead agent on its own; Fable hit
+its usage limit (resets 2026-12-14), so the day ran on Opus. Filed: T-190 (built), T-191, T-192, T-193.
+Next: T-193, then T-190's review and the whole mutation table; then step 3.3, the wording slice (T-175,
+its own), and the Exit (T-177 before it). *(T-132 compaction still owed.)*
 
 ## Repo Structure
 
