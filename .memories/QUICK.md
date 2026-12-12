@@ -316,6 +316,22 @@ its usage limit (resets 2026-12-14), so the day ran on Opus. Filed: T-190 (built
 Next: T-193, then T-190's review and the whole mutation table; then step 3.3, the wording slice (T-175,
 its own), and the Exit (T-177 before it). *(T-132 compaction still owed.)*
 
+Session 155 (2026-12-12): **Session-arcs — T-193 done, T-190 REVIEWED (five defects of the change, none
+fixed yet), T-177 ruled "all of it, now" and NOT started.** Three unanchored reviewers on a frozen
+snapshot; every defect re-run by the main session on both engines. **The worst is live in all five
+repositories:** since T-190 an inherited `GIT_WORK_TREE` overrides `--repo-root`, so a handoff run inside
+another repository's `git rebase --exec` is committed THERE and answers `committed` — **do not hand off
+from inside one until T-177 is built.** The others need an unusual spelling or folder name (T-194,
+T-195). Why 17 of 17 mutation rows said nothing: the tests re-spelled only the folders ABOVE the project.
+T-193: each letter-case test removes the one folder it made (the user's exception to "delete nothing").
+Step 3.3 measured, not ruled: the conflict-copy rule matches none of about 740 names ever kept under
+`.claude/` in the five repositories; it needs a separator after the stem. **The builder of the fixes was
+stopped by a safeguards flag before it wrote anything** (the second in two days; the cause is unknown;
+the user sent feedback) — it was not relaunched, and how to build them is the user's choice. The contract
+is written: `.claude/local/session-arcs-phase3/briefs/T-177-T-190-fix.md`. Package suite 2223 → **2224**.
+Filed: T-194 to T-199. Next: T-177, then T-194 to T-196, the whole mutation table, then 3.3's open
+choices. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```

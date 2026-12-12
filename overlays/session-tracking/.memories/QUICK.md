@@ -43,8 +43,8 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2223 in the package (21 skipped; measured 2026-12-11, after step 3.2, its fix round
-  and T-190 — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2224 in the package (21 skipped; measured 2026-12-12, after step 3.2, its fix round,
+  T-190 and T-193 — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
   mutation table 808 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
@@ -149,8 +149,13 @@ state here since November. A compaction is owed; until then the newest bullets a
   Known tracebacks, both layouts: an unborn project branch under `st-resume <arc>` (T-181), an
   `origin/HEAD` naming a ref that is gone (T-182). `tests/test_resume_external.py` (34 tests,
   every story in both layouts, executable-spec style), rows XR1–XR26.
-- **T-190 — BUILT 2026-12-11, NOT YET REVIEWED (its review is owed): every command's project is its
-  work tree's TOP, and a path the user can spell is compared by IDENTITY.** `roots.work_tree_top`
+- **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, its defects NOT YET FIXED (T-177, T-194, T-195):
+  every command's project is its work tree's TOP, and a path the user can spell is compared by
+  IDENTITY.** Open: `GIT_WORK_TREE` in the environment overrides `--repo-root` and the handoff lands in
+  THAT repository (**no handoff from inside `git rebase --exec`**); a root spelled in another case below
+  the top (`…/proj/.CLAUDE`) commits without its files; a top ending in white space names its sibling;
+  `--repo-root ..` makes a worktree inside the project. The doors listed next hold.
+  `roots.work_tree_top`
   (git asked once; the given spelling kept when it already names the top — `~/workspaces/…` stays;
   a path in no work tree, or one that does not exist, taken as given), `roots.same_folder` /
   `roots.relative_parts` (`(st_dev, st_ino)` of the nearest existing folder, the absent tail by
@@ -159,9 +164,9 @@ state here since November. A compaction is owed; until then the newest bullets a
   `is_external`, `store/init._within` / `_same`, `gitio._pathspecs`, harvest's relative root).
   Costs one git process per command where `--repo-root` is given; nothing else moved in the five
   repositories, the in-repo replay or step 3.2's probe (216/216 captures). Closed T-184 as a side
-  effect. `tests/test_project_identity.py` (28 tests), rows TI1–TI17; the 13 letter-case tests need
-  a case-insensitive folder — here `/mnt/i/workspaces/tmp`, where each run leaves 13 folders
-  (T-193: decide before the whole table runs). Measured first: `.claude/local/session-arcs-phase3/
+  effect. `tests/test_project_identity.py` (29 tests, about 140 s), rows TI1–TI17; the 13 letter-case tests need
+  a case-insensitive folder — here `/mnt/i/workspaces/tmp` — and each removes the one folder it made,
+  passed or failed (T-193, user 2026-12-12); `$ST_TEST_CASE_INSENSITIVE_DIRS` names another. Measured first: `.claude/local/session-arcs-phase3/
   reports/T-190-0-*`; the kept probe `tools/path-identity-probe.sh`.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the

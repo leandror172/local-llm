@@ -752,6 +752,23 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   spellings — those comparisons must change TOGETHER; and identity cannot fix a subdirectory (it is
   another folder) — only normalizing the project does. Never add a `resolve() ==`, `relative_to`
   or `.parents` comparison of such a path.
+- **Identity decides WHERE a path lies; git still needs the part below the root as the DISK spells it**
+  (T-190's review, 2026-12-12; git 2.34.1 on drvfs, `core.ignorecase=true`). With `.claude/x` dirty,
+  `git status -- .CLAUDE/x` prints nothing with exit 0 and `git add -- .CLAUDE/x` is a silent no-op, so a
+  clean check through a re-spelled pathspec passes VACUOUSLY and the commit lacks the file.
+  `relative_parts` returns the caller's spelling — not fixed yet (T-194). The tests re-spelled only the
+  folders ABOVE the project, which is why 17 of 17 rows were caught and the defect was not.
+- **`git rev-parse --show-toplevel` answers `GIT_WORK_TREE`, not the folder it runs in** (same review):
+  git 2.34's `rebase --exec` exports `GIT_DIR` and `GIT_WORK_TREE`, so the top of a path the user NAMED
+  must never be asked with the inherited environment (T-177). Git lists its repository-bound variables
+  itself: `git rev-parse --local-env-vars`.
+- **`Path.absolute()` keeps `..`**: `work_tree_top("..")` is `<cwd>/..`, and whatever takes the project's
+  `.name` or `.parent` (`lifecycle.worktree_path`) sees `..` (T-195). And `.strip()` on a path git prints
+  eats a folder name's own trailing space: remove one newline.
+- **On drvfs two capture files whose names differ only in case are ONE file** — a reviewer's `sub` and
+  `SUB` captures overwrote each other and the comparison was void (2026-12-12).
+- **`pytest --basetemp F` empties F first** (pytest 9.0.2, `getbasetemp` calls `rm_rf`): never point it at
+  a folder that holds anything.
 - **A docstring-only change is shown by comparing code objects** — `compile(text, name, "exec",
   optimize=2)` of the file as found and as changed, compared with `marshal.dumps`. Keep the line
   count: line numbers are in the code object, so a line added above a function reads as a code
