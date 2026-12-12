@@ -903,6 +903,88 @@ TPI_EVERY_WORKING_FOLDER = (_ids(TPI_WORKING_FOLDER, "default-root", "git-config
 
 TPE = "test_process_environment.py"
 TPE_EVERY_START = "test_every_process_the_engine_starts_gets_the_clean_environment"
+# ---- step 3.3, the conflicted copies: tests/test_conflicts.py and tests/test_conflicted_copies.py ----
+CONFLICTS = "src/sessiontracking/conflicts.py"
+TCF, TCC = "test_conflicts.py", "test_conflicted_copies.py"
+CF_LAYOUTS = ("external", "in-repo")
+CF_NAME = "test_a_name_is_a_copy_only_with_the_stem_a_separator_more_and_the_same_extension"
+CF_OWNED = "test_the_owned_files_are_the_shared_ones_then_the_no_arc_sessions_then_each_arcs_by_name"
+CF_EVERY = "test_every_copy_is_found_shared_first_then_the_sessions_then_the_arcs_by_name"
+CF_ORIGINAL = "test_a_name_that_matches_more_than_one_owned_file_has_one_original"
+CF_TRACKED = "test_a_file_git_tracks_is_no_copy_and_one_it_ignores_still_is"
+CF_BESIDE = "test_beside_one_owned_file_only_its_own_copies_are_found"
+CF_ASKED = "test_git_is_asked_once_and_only_when_a_name_matches"
+CF_UNANSWERED = _ids("test_what_git_cannot_answer_is_raised_and_never_read_as_untracked", "every-copy", "beside-one-file")
+CF_UNLISTED = "test_a_folder_that_cannot_be_listed_shows_no_copy_and_hides_none_elsewhere"
+CF_ADAPTER = "test_the_adapter_takes_each_name_literally_and_answers_for_gits_index"
+CF_USES = "test_a_copy_refuses_the_command_that_uses_its_original"
+CF_SAID = "test_each_sentence_names_the_copies_and_hands_the_choice_to_the_user"
+CF_WHOSE = "test_only_a_warning_says_whose_files_they_are_and_no_copy_gives_no_warning"
+CF_NOT_UTF8 = "test_a_name_that_is_not_utf_8_is_looked_up_and_said_in_text_any_output_can_print"
+# …and the fix round's
+CF_CLOSEST = "test_the_original_is_the_longest_name_that_is_no_copy_itself"
+CF_NO_SCHEMA_1 = "test_a_register_of_schema_1_has_no_copy"
+CF_SPELLED = "test_a_file_git_tracks_is_no_copy_however_its_path_is_spelled"
+CF_SPELLINGS = ("as-git-spells-them", "the-root-in-another-case", "the-arcs-folder-in-another-case")
+CF_SAME_NAME = "test_a_tracked_file_of_the_same_name_excuses_no_copy_in_another_folder"
+CF_ON_DISK = "test_an_arc_and_its_file_are_known_by_what_they_are_on_disk_not_by_their_spelling"
+CF_ITS_NUMBER = "test_a_name_is_compared_only_with_the_entries_that_carry_its_number"
+CF_NOT_ANOTHERS = "test_beside_one_file_git_is_not_asked_about_another_files_copy"
+CF_ANY_NAME = "test_the_adapter_finds_a_tracked_name_whatever_it_holds_and_no_file_outside_its_repository"
+CF_PRINTABLE = "test_an_original_and_an_arc_whose_names_are_not_utf_8_are_said_in_text_any_output_can_print"
+
+
+def _cf(test: str, *cases: str) -> set:
+    """``test``'s ids for each of ``cases`` in both layouts; with no case, the layouts alone."""
+    return {f"{test}[{case}{'-' if case else ''}{layout}]" for case in (cases or ("",)) for layout in CF_LAYOUTS}
+
+
+CF_REFUSED = _cf("test_a_handoff_is_refused_for_a_copy_of_a_file_it_uses_and_nothing_is_staged",
+                 "arc-shared-file", "arc-its-own-file", "arc-its-record", "arc-its-entry", "no-arc-shared-file",
+                 "no-arc-latest", "no-arc-entry")
+CF_WARNED = _cf("test_a_handoff_goes_on_and_warns_of_a_copy_of_a_file_it_does_not_use",
+                "arc-another-arcs-file", "arc-every-kind", "no-arc-every-kind")
+CF_WAITS = _cf("test_a_copy_that_arrives_after_the_stage_leaves_the_run_waiting_until_it_is_dealt_with",
+               "handoff-shared-file", "handoff-the-arcs-entry", "amend-shared-file")
+CF_AMEND = {"test_an_amend_is_refused_at_its_stage_too_and_goes_through_once_the_copy_is_moved_out"}
+CF_COMMITTED = _cf("test_a_promote_that_was_already_committed_still_says_so_over_a_copy")
+CF_TWO_ARCS = _cf("test_one_copy_warns_the_other_arc_and_stops_its_own")
+CF_ARC_REFUSED = "test_st_arc_is_refused_for_a_copy_of_a_file_it_uses_and_commits_nothing"
+CF_ARC_WARNED = "test_st_arc_goes_on_and_warns_of_every_other_copy"
+CF_TERMINAL = {"test_close_says_its_warning_in_the_text_for_a_terminal_too"}
+CF_SUMMARY = "test_the_summary_opens_with_what_a_handoff_from_here_would_meet"
+CF_SUMMARY_CASES = ("an-arcs-both", "an-arcs-refusal-alone", "an-arcs-warning-alone", "no-arc-both")
+CF_UNDER_A_FINDING = {"test_under_a_store_a_handoff_cannot_use_the_copies_are_not_looked_for"}
+CF_NO_GIT = {"test_where_git_cannot_answer_the_summary_goes_on_without_the_line_and_a_fetch_is_refused"}
+CF_REGION = _cf("test_a_region_is_refused_for_a_copy_of_its_own_file", "shared", "an-arcs")
+CF_REGION_AS_BEFORE = "test_a_region_is_fetched_as_before_over_anything_else"
+CF_CANNOT_SAY = "test_a_command_that_writes_is_refused_when_git_cannot_say_whether_a_file_is_tracked"
+CF_COST = "test_looking_for_copies_costs_one_git_process_and_only_where_a_name_matches"
+CF_SCHEMA_1 = {"test_under_register_schema_1_nothing_is_looked_for"}
+# …and the fix round's
+CF_ADVICE = _cf("test_doing_what_the_refusal_says_lets_the_same_run_go_through", "handoff", "amend")
+CF_FIRST = {"test_a_refused_promote_names_what_to_deal_with_first_and_lists_no_warning"}
+CF_FAILS = {"test_a_promote_that_fails_in_its_transaction_still_says_its_warning"}
+CF_TICK = _cf("test_a_tick_in_another_arcs_task_file_that_has_a_copy_is_refused_at_stage_and_at_promote", "handoff", "amend")
+CF_TICK_NO_ARC = {"test_a_tick_in_an_arcs_task_file_is_refused_outside_any_arc_too"}
+CF_TICK_WARNED = _ids("test_a_tick_beside_a_copy_of_a_file_it_does_not_edit_goes_on_and_warns",
+                      "a-tick-in-its-own-file", "a-copy-of-another-file-of-that-arc")
+CF_SEARCH_REFUSES = "test_a_tick_the_search_refuses_is_refused_in_the_searchs_own_words"
+CF_TICK_NOWHERE = _ids(CF_SEARCH_REFUSES, "no-such-task", "a-folder-that-is-no-arcs", "not-utf-8", "unreadable")
+CF_TWO_TICKS = "test_one_tick_among_others_is_enough_to_refuse_the_handoff"
+CF_DISK_ONCE = "test_the_disk_is_asked_about_a_folder_once_and_only_where_git_spells_a_path_otherwise"
+CF_AHEAD = "test_tasks_are_searched_for_ahead_only_where_a_tick_may_meet_a_copy"
+CF_OTHER_BRANCH = "test_an_arc_on_a_branch_of_another_name_is_refused_for_its_own_files_copy"
+CF_LETTER_CASE = _cf("test_an_arc_named_in_another_letter_case_is_refused_for_its_own_files_copy")
+CF_BOTH_WARNINGS = {"test_adopt_says_both_its_warnings"}
+CF_ONE_LINE = {"test_the_summary_says_a_copy_whose_name_holds_a_line_break_on_one_line"}
+CF_GONE = {"test_a_copy_is_refused_though_its_original_is_gone"}
+CF_GOES_ON = "test_where_git_cannot_say_a_command_that_writes_new_files_goes_on_with_its_message"
+CF_NO_GIT_AT_ALL = {"test_with_no_git_on_the_path_the_summary_goes_on_and_a_fetch_is_refused"}
+CF_OUTSIDE = "test_a_copy_in_another_arcs_folder_outside_the_repository_only_warns"
+CF_OUTSIDE_ALL = _ids(CF_OUTSIDE, "handoff", "close", "adopt")
+CF_BEFORE = "test_st_arc_looks_for_copies_before_it_commits"
+
 
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
@@ -3761,8 +3843,8 @@ MUTATIONS = [
      _ids(XU_OTHER, "an-arc-name-that-is-no-folder"), TXU),
     ("XU17 a step that cannot run is refused in the store's sentence (StepError caught around the render)",
      RESUME_CLI,
-     "    return _render_all(config, ctx, warning=_warning_lines(finding)) + \"\\n\"\n",
-     "    try:\n        return _render_all(config, ctx, warning=_warning_lines(finding)) + \"\\n\"\n"
+     "    return _render_all(config, ctx, warning=warning) + \"\\n\"\n",
+     "    try:\n        return _render_all(config, ctx, warning=warning) + \"\\n\"\n"
      "    except StepError:\n        _refuse_with(finding)\n        raise\n",
      _ids(XU_OTHER, "a-step-that-cannot-run"), TXU),
     # the fix round (K9): the `!` line is ONE line
@@ -3923,6 +4005,367 @@ MUTATIONS = [
      'errors="replace", env=git_environment(),\n', 'errors="replace",\n', {TPE_EVERY_START}, TPE),
     ("GE4 a starter is imported by its bare name", HARVEST_PY,
      "import subprocess\n", "import subprocess\nfrom subprocess import run\n", {TPE_EVERY_START}, TPE),
+    # ---- step 3.3: the conflicted copies. CF1-CF31, CF58, CF62-CF79, CF102, CF104 and CF105 the module (and `SubprocessGit.tracked`) in
+    # ---- test_conflicts.py; CF32-CF57, CF59-CF61, CF80-CF101, CF103 and CF106-CF110 the commands, through their launchers, in
+    # ---- test_conflicted_copies.py (about half a minute a row) ----
+    ("CF1 no separator has to follow the stem", CONFLICTS,
+     "    return len(inserted) >= 2 and inserted[0] in SEPARATORS\n", "    return len(inserted) >= 2\n",
+     _ids(CF_NAME, "no-separator", "a-character-that-is-no-separator") | {CF_EVERY} | _ids(CF_ASKED, "only-near-misses"), TCF),
+    ("CF2 a separator with nothing after it is enough", CONFLICTS,
+     "    return len(inserted) >= 2 and", "    return len(inserted) >= 1 and",
+     _ids(CF_NAME, "nothing-after-the-separator"), TCF),
+    ("CF3 the stem's case does not count", CONFLICTS,
+     "not (name.startswith(stem) and", "not (name.lower().startswith(stem.lower()) and",
+     _ids(CF_NAME, "other-case"), TCF),
+    ("CF4 the extension is not compared", CONFLICTS,
+     "not (name.startswith(stem) and name.endswith(extension))", "not name.startswith(stem)",
+     _ids(CF_NAME, "other-extension", "other-case-extension"), TCF),
+    ("CF5 the engine's temporary file may be a copy", CONFLICTS,
+     "    if name.endswith(fileio.TMP_SUFFIX) or not (", "    if not (",
+     _ids(CF_NAME, "temporary-file-no-extension"), TCF),
+    ("CF6 a file a role owns may be a copy of another's", CONFLICTS,
+     " for name in _file_names(folder) if name not in owned_by_name]", " for name in _file_names(folder)]",
+     _ids(CF_ORIGINAL, "an-owned-file-is-no-copy"), TCF),
+    ("CF7 an entry is never a copy either", CONFLICTS,
+     "{file.path.name for file in singles}", "{file.path.name for file in owned}",
+     _ids(CF_ORIGINAL, "an-entrys-copy-is-an-entry-too", "two-copies-of-one-entry") | {CF_EVERY, CF_ITS_NUMBER, CF_PRINTABLE}
+     | _ids(CF_CLOSEST, "a-tracked-entry", "not-another-copy"), TCF),
+    ("CF8 of several entries the original may be a copy itself", CONFLICTS,
+     "(file for file in found.originals if file.path not in copies)", "(file for file in found.originals)",
+     _ids(CF_ORIGINAL, "two-copies-of-one-entry") | _ids(CF_CLOSEST, "not-another-copy"), TCF),
+    ("CF9 of several files the shortest name is the original", CONFLICTS,
+     "    return max((file for", "    return min((file for",
+     _ids(CF_ORIGINAL, "the-closest-owned-file") | {CF_BESIDE}
+     | _ids(CF_CLOSEST, "a-tracked-entry"), TCF),
+    ("CF10 a tracked file is a copy too", CONFLICTS,
+     "[found for found in look_alikes if found.path not in tracked]", "look_alikes",
+     _ids(CF_TRACKED, "committed", "staged") | {CF_NOT_UTF8, CF_SAME_NAME}
+     | _ids(CF_CLOSEST, "a-tracked-entry") | _ids(CF_SPELLED, *CF_SPELLINGS), TCF),
+    ("CF11 what git cannot answer is read as untracked", CONFLICTS,
+     "        raise CopiesUnknown(_unknown_message(_as_copies(look_alikes), exc)) from exc\n", "        tracked = set()\n",
+     CF_UNANSWERED, TCF),
+    ("CF12 git is asked though no name matches", CONFLICTS,
+     "    if not look_alikes:\n        return []\n    try:\n        tracked", "    try:\n        tracked",
+     _ids(CF_ASKED, "no-file-at-all", "only-near-misses") | {CF_NOT_ANOTHERS}, TCF),
+    ("CF13 the copies are ordered by path alone", CONFLICTS,
+     "key=lambda copy: (copy.owner, copy.path))", "key=lambda copy: copy.path)", {CF_EVERY, CF_SAME_NAME} | _ids(CF_SPELLED, *CF_SPELLINGS), TCF),
+    ("CF14 an arc's arc.yaml is not owned", CONFLICTS,
+     "OwnedFile(root / arc_metadata_file(own, arc), owner),", "", {CF_OWNED, CF_EVERY}, TCF),
+    ("CF15 sessions/LATEST is not owned", CONFLICTS,
+     "[OwnedFile(sessions / LATEST, NO_ARC_SESSIONS), *_entries", "[*_entries", {CF_OWNED, CF_EVERY}, TCF),
+    ("CF16 every file in a sessions folder is an entry", CONFLICTS,
+     " for name in _file_names(sessions)\n            if number_of(name) is not None]\n",
+     " for name in _file_names(sessions)]\n", {CF_OWNED}, TCF),
+    ("CF17 a folder that cannot be an arc's stops the search", CONFLICTS,
+     "    except RegistryError:\n        return []\n", "    except RegistryError:\n        raise\n", {CF_OWNED}, TCF),
+    ("CF18 a command's single files do not count", CONFLICTS,
+     "copy.owner in owners or copy.original in files", "copy.owner in owners",
+     _ids(CF_USES, "one-file", "an-arc-and-one-file"), TCF),
+    ("CF19 a command's owners do not count", CONFLICTS,
+     "copy.owner in owners or copy.original in files", "copy.original in files",
+     _ids(CF_USES, "a-handoff-for-alpha", "a-handoff-outside-any-arc", "an-arc-and-one-file"), TCF),
+    ("CF20 a handoff outside any arc does not use the no-arc sessions", CONFLICTS,
+     "    return SHARED, (NO_ARC_SESSIONS if arc is None else owner_of_arc(arc, copies, root, loaded))\n",
+     "    return SHARED, owner_of_arc(arc or '', copies, root, loaded)\n",
+     _ids(CF_USES, "a-handoff-outside-any-arc"), TCF),
+    ("CF21 an arc's handoff uses the no-arc sessions too", CONFLICTS,
+     "    return SHARED, (NO_ARC_SESSIONS if arc is None else owner_of_arc(arc, copies, root, loaded))\n",
+     "    return SHARED, NO_ARC_SESSIONS, *([] if arc is None else [owner_of_arc(arc, copies, root, loaded)])\n",
+     _ids(CF_USES, "a-handoff-for-alpha"), TCF),
+    ("CF22 two copies are named before the rest is counted", CONFLICTS,
+     "NAMED_AT_MOST = 3\n", "NAMED_AT_MOST = 2\n", _ids(CF_SAID, "three", "five") | {CF_WHOSE}, TCF),
+    ("CF23 the sentence says to delete the copy", CONFLICTS,
+     "then move the \"\n              \"copy out of the folder", "then delete the \"\n              \"copy",
+     _ids(CF_SAID, "one", "three", "five"), TCF),
+    ("CF24 a warning does not say whose files they are", CONFLICTS,
+     "with_owner=True)", "with_owner=False)", {CF_WHOSE, CF_PRINTABLE}, TCF),
+    ("CF25 a name that is not UTF-8 is printed as it is", CONFLICTS,
+     "    return name.encode(fileio.ENCODING, \"backslashreplace\").decode(fileio.ENCODING)\n", "    return name\n",
+     {CF_NOT_UTF8, CF_PRINTABLE}, TCF),
+    ("CF26 the copies beside one file are also those of a file with a longer name", CONFLICTS,
+     "[copy for copy in _untracked(root, beside) if copy.original == owned]", "_untracked(root, beside)", {CF_BESIDE}, TCF),
+    ("CF27 a folder may be a copy", CONFLICTS,
+     " for entry in listing if _is_a_file(entry))", " for entry in listing)", {CF_EVERY}, TCF),
+    ("CF28 a folder that cannot be listed stops the search", CONFLICTS,
+     "if _is_a_file(entry))\n    except OSError:\n", "if _is_a_file(entry))\n    except FileNotFoundError:\n",
+     _ids(CF_UNLISTED, "arcs/beta/sessions"), TCF),
+    ("CF62 an arcs folder that cannot be listed stops the search", CONFLICTS,
+     "        return arcs_on_disk(root, loaded)\n    except OSError:\n        return []\n",
+     "        return arcs_on_disk(root, loaded)\n    except OSError:\n        raise\n",
+     _ids(CF_UNLISTED, "arcs"), TCF),
+    ("CF29 git reads a name as a pathspec", GITIO,
+     "{_as_no_pattern(name)}", "{name}", {CF_ANY_NAME}, TCF),
+    ("CF30 a symlink is asked about as the file it points at", GITIO,
+     "        files = {Path(path) for path in paths}\n", "        files = {Path(path).resolve() for path in paths}\n",
+     {CF_ADAPTER, CF_DISK_ONCE}, TCF),
+    ("CF31 git's answer must be UTF-8", GITIO,
+     "errors=\"surrogateescape\",  # a name", " # a name", {CF_NOT_UTF8}, TCF),
+    # the handoff
+    ("CF32 the handoff looks for no copy", SCHEMA2,
+     "    return target, _conflict_warnings(target, payload)\n", "    return target, ()\n",
+     CF_REFUSED | CF_WARNED | CF_WAITS | CF_AMEND | CF_TWO_ARCS | _ids(CF_CANNOT_SAY, "handoff")
+     | _ids(CF_COST, "handoff-external", "handoff-in-repo") | CF_ADVICE | CF_FIRST | CF_FAILS | CF_TICK | CF_TICK_WARNED
+     | _ids(CF_AHEAD, "that-copy") | _ids(CF_OTHER_BRANCH, "handoff") | CF_LETTER_CASE | _ids(CF_OUTSIDE, "handoff")
+     | CF_TICK_NO_ARC
+     | _ids(CF_TWO_TICKS, "first-of-two", "last-of-two"), TCC),
+    ("CF33 a promote refused for a copy ends the run", HANDOFF_CLI,
+     "print(json.dumps(_result_v2(handle, schema2.status_of(e), run_dir, roots, reason=str(e))))",
+     "print(json.dumps(_result_v2(handle, schema2.status_of(e), mark_run_failed(run_dir), roots, reason=str(e))))",
+     CF_WAITS | CF_ADVICE | CF_FIRST | CF_TICK, TCC),
+    ("CF34 a run already committed is asked about copies", HANDOFF_CLI,
+     "    if entry is not None:\n        print(json.dumps(_result_v2(handle, \"committed\", promote_run_dir(run_dir)",
+     "    if False:\n        print(json.dumps(_result_v2(handle, \"committed\", promote_run_dir(run_dir)",
+     CF_COMMITTED, TCC),
+    ("CF35 the refusal is no tracking error", SCHEMA2,
+     "class ConflictRefusal(TrackingRefusal):\n", "class ConflictRefusal(Exception):\n",
+     CF_REFUSED | CF_WAITS | CF_AMEND | CF_TWO_ARCS | _ids(CF_CANNOT_SAY, "handoff")
+     | CF_ADVICE | CF_FIRST | CF_TICK | _ids(CF_OTHER_BRANCH, "handoff") | CF_LETTER_CASE | CF_TICK_NO_ARC
+     | _ids(CF_TWO_TICKS, "first-of-two", "last-of-two"), TCC),
+    ("CF36 the stage keeps its warnings to itself", HANDOFF_CLI,
+     "run_dir, roots, report=report,\n                                warnings=warnings)))", "run_dir, roots, report=report)))",
+     CF_WARNED | CF_TICK_WARNED | _ids(CF_OUTSIDE, "handoff"), TCC),
+    ("CF37 the promote keeps its warnings to itself", HANDOFF_CLI,
+     "entry=report.entry, warnings=warnings)))", "entry=report.entry)))", 
+     CF_WARNED | CF_TWO_ARCS | CF_TICK_WARNED | CF_FIRST, TCC),
+    ("CF38 what git cannot say ends the handoff in a traceback", SCHEMA2,
+     "        raise ConflictRefusal(str(exc)) from exc\n", "        raise\n", _ids(CF_CANNOT_SAY, "handoff"), TCC),
+    # st-arc
+    ("CF39 bind is refused for no copy", LIFECYCLE,
+     "warnings_of(_copies_allowing(here, files=[arc_file]))", "warnings_of(_copies_here(here))",
+     _cf(CF_ARC_REFUSED, "bind-its-record", "bind-already-bound-here"), TCC),
+    ("CF40 bind is refused for any file of the arc", LIFECYCLE,
+     "warnings_of(_copies_allowing(here, files=[arc_file]))", "warnings_of(_copies_allowing(here, arc=name))",
+     _cf(CF_ARC_WARNED, "bind-another-file-of-the-arc"), TCC),
+    ("CF41 close is refused for its record alone", LIFECYCLE,
+     "    copies = _copies_allowing(here, arc=name)\n", "    copies = _copies_allowing(here, files=[arc_file])\n",
+     _cf(CF_ARC_REFUSED, "close-another-file-of-the-arc", "close-an-entry") | _ids(CF_OTHER_BRANCH, "close"), TCC),
+    ("CF42 close moves tasks beside a copy of the shared task file", LIFECYCLE,
+     "    _refuse_for(partition(copies, files=[path])[0])\n", "",
+     _cf(CF_ARC_REFUSED, "close-the-shared-tasks") | CF_GONE, TCC),
+    ("CF43 close is refused for the shared task file though no task moves", LIFECYCLE,
+     "    copies = _copies_allowing(here, arc=name)\n",
+     "    copies = _copies_allowing(here, arc=name, files=[here.roots.tracking / 'tasks.md'])\n",
+     _cf(CF_ARC_WARNED, "close-no-task-moves"), TCC),
+    ("CF44 start keeps its warnings to itself", LIFECYCLE,
+     " warnings=plan.warnings,", "", _cf(CF_ARC_WARNED, "start", "start-in-a-worktree") | _ids(CF_GOES_ON, "start"), TCC),
+    ("CF45 adopt looks for no copy", LIFECYCLE,
+     "    warnings += _copy_warnings(here)\n", "", 
+     _cf(CF_ARC_WARNED, "adopt") | CF_BOTH_WARNINGS | _ids(CF_GOES_ON, "adopt") | _ids(CF_OUTSIDE, "adopt")
+     | _ids(CF_BEFORE, "adopt"), TCC),
+    ("CF46 a bind that changes nothing keeps its warnings to itself", LIFECYCLE,
+     "meta.key, branch, warnings=warnings,\n", "meta.key, branch,\n", _cf(CF_ARC_WARNED, "bind-already-bound-here"), TCC),
+    ("CF47 a bind that commits keeps its warnings to itself", LIFECYCLE,
+     "        warnings=warnings, next=f\"hand off", "        next=f\"hand off",
+     _cf(CF_ARC_WARNED, "bind-another-file-of-the-arc", "bind-every-other-kind"), TCC),
+    ("CF48 close leaves its warnings out of the JSON", ARC_CLI,
+     "\"warnings\": list(closed.warnings), ", "\"warnings\": [], ",
+     _cf(CF_ARC_WARNED, "close-no-task-moves", "close-every-other-kind") | _ids(CF_OUTSIDE, "close"), TCC),
+    ("CF49 close leaves its warnings out of the text for a terminal", ARC_CLI,
+     "    lines += [f\"! {warning}\" for warning in closed.warnings]\n", "", CF_TERMINAL, TCC),
+    ("CF50 what git cannot say is reported as a defect of st-arc", LIFECYCLE,
+     "        raise CheckoutRefusal(str(exc)) from exc\n", "        raise\n", _ids(CF_CANNOT_SAY, "close", "bind"), TCC),
+    # st-resume
+    ("CF51 the summary looks for no copy", RESUME_CLI,
+     "[*_warning_lines(finding), *_copy_lines(ctx, finding)]", "_warning_lines(finding)",
+     _cf(CF_SUMMARY, *CF_SUMMARY_CASES) | _ids(CF_COST, "summary-external", "summary-in-repo") | CF_ONE_LINE
+     | CF_LETTER_CASE, TCC),
+    ("CF52 the summary looks for copies under a store finding", RESUME_CLI,
+     "    if finding is not None:\n        return []\n    copies", "    copies",
+     CF_UNDER_A_FINDING, TCC),
+    ("CF53 the summary looks for copies under schema 1", CONFLICTS,
+     "    if loaded.version == 1:\n        return []\n", "", CF_SCHEMA_1, TCC),
+    ("CF54 the summary speaks for a handoff outside any arc, whatever arc it names", RESUME_CLI,
+     "owners_a_handoff_uses(ctx.arc, copies", "owners_a_handoff_uses(None, copies",
+     _cf(CF_SUMMARY, "an-arcs-both", "an-arcs-warning-alone") | CF_LETTER_CASE, TCC),
+    ("CF55 a summary is refused where git cannot answer", RESUME_CLI,
+     "    except CopiesUnknown:\n        return []\n", "    except CopiesUnknown:\n        raise\n",
+     CF_NO_GIT | CF_NO_GIT_AT_ALL, TCC),
+    ("CF56 the summary looks through one arc's register", RESUME_CLI,
+     "conflicted_copies(ctx.files_root, ctx.loaded_register)", "conflicted_copies(ctx.files_root, ctx.register)",
+     _cf(CF_SUMMARY, "an-arcs-both") | CF_LETTER_CASE, TCC),
+    ("CF57 the fetch looks for no copy", REGION,
+     "    _refuse_a_conflicted_copy(roots, register, target)\n", "", 
+     CF_REGION | CF_NO_GIT | _ids(CF_COST, "region") | CF_LETTER_CASE | CF_GONE | CF_NO_GIT_AT_ALL | CF_OUTSIDE_ALL, TCC),
+    ("CF58 the finders look for copies under schema 1", CONFLICTS,
+     "    if loaded.version == 1:\n        return []\n", "", {CF_NO_SCHEMA_1}, TCF),
+    ("CF59 the fetch is refused for any copy", REGION,
+     "copies_beside(roots.tracking, loaded, target)",
+     "__import__('sessiontracking.conflicts', fromlist=['x']).conflicted_copies(roots.tracking, loaded)",
+     _cf(CF_REGION_AS_BEFORE, "copies-of-other-files") | CF_GONE, TCC),
+    ("CF60 what git cannot say ends the fetch in a traceback", REGION,
+     "        raise RegionFetchError(str(exc)) from exc\n    if copies:", "        raise\n    if copies:", 
+     CF_NO_GIT | CF_NO_GIT_AT_ALL, TCC),
+    # step 3.3 as first built refused every writer, and the fetch, for a folder that cannot be listed
+    ("CF61 a command is stopped by another arc's folder it cannot list", CONFLICTS,
+     "if _is_a_file(entry))\n    except OSError:\n        return []\n",
+     "if _is_a_file(entry))\n    except FileNotFoundError:\n        return []\n"
+     "    except OSError as exc:\n        raise CopiesUnknown(str(exc)) from exc\n",
+     _ids("test_another_arcs_folder_that_cannot_be_listed_stops_no_command", "handoff", "adopt"), TCC),
+    # the fix round: what a copy is, and what git is asked (test_conflicts.py)
+    ("CF63 git is asked for the name in its own letter case alone", GITIO,
+     ":(top,icase,glob)", ":(top,glob)", _ids(CF_SPELLED, *CF_SPELLINGS), TCF),
+    ("CF64 git is asked from the tracking root, not from its repository's top", GITIO,
+     ":(top,icase,glob)", ":(icase,glob)", _ids(CF_SPELLED, "the-root-in-another-case"), TCF),
+    ("CF65 a name in another letter case is the same file on every disk", GITIO,
+     "\n            if path.name == file.name or _same_directory_entry(path, file)}\n", "}\n", {CF_SAME_NAME}, TCF),
+    ("CF66 a tracked file of that name in any folder will do", GITIO,
+     "    place = lru_cache(maxsize=None)(folder_identity)\n", "    place = lambda folder: None\n",
+     {CF_SAME_NAME, CF_ANY_NAME, CF_DISK_ONCE}, TCF),
+    ("CF67 a symlink is the file it points at", GITIO,
+     "os.path.samestat(os.lstat(a), os.lstat(b))", "os.path.samestat(os.stat(a), os.stat(b))", {CF_SAME_NAME}, TCF),
+    ("CF68 two folders are compared by their spelling", GITIO,
+     "    place = lru_cache(maxsize=None)(folder_identity)\n", "    place = lambda folder: folder\n",
+     _ids(CF_SPELLED, "the-root-in-another-case", "the-arcs-folder-in-another-case") | {CF_DISK_ONCE}, TCF),
+    ("CF69 the environment may make every pathspec literal", GITIO,
+     "[\"git\", \"--no-literal-pathspecs\", \"ls-files\",", "[\"git\", \"ls-files\",", {CF_ANY_NAME}, TCF),
+    ("CF70 a backslash in a name is git's escape", GITIO,
+     "glob.escape(name.replace(\"\\\\\", \"\\\\\\\\\"))", "glob.escape(name)", {CF_ANY_NAME}, TCF),
+    ("CF71 the one owned file is known by its spelling", CONFLICTS,
+     "    owned = _the_one_that_is(original, [file.path for found in look_alikes for file in found.originals])\n",
+     "    owned = original\n", {CF_ON_DISK}, TCF),
+    ("CF72 an arc is known by the spelling the command gave", CONFLICTS,
+     "    folder = _the_one_that_is(arcs / arc, [arcs / copy.owner.arc for copy in copies if copy.owner.arc])\n",
+     "    folder = None\n", {CF_ON_DISK}, TCF),
+    ("CF73 an arc's name is printed as it is", CONFLICTS,
+     "{_printable(self.arc)}", "{self.arc}", {CF_PRINTABLE}, TCF),
+    ("CF74 an original's name is printed as it is", CONFLICTS,
+     "{_shown(copy.original)}", "{copy.original}", {CF_PRINTABLE}, TCF),
+    ("CF75 a name is compared with every entry", CONFLICTS,
+     "*entries.get(_leading_digits(name), ())", "*(file for group in entries.values() for file in group)",
+     {CF_ITS_NUMBER}, TCF),
+    ("CF76 a name's number is the one an entry's name carries", CONFLICTS,
+     "    return name[:len(name) - len(name.lstrip(\"0123456789\"))]\n", "    return str(number_of(name) or \"\")\n",
+     _ids(CF_CLOSEST, "an-entry-without-a-title"), TCF),
+    ("CF77 beside one file git is asked about every look-alike", CONFLICTS,
+     "[found for found in look_alikes if owned in [file.path for file in found.originals]]", "look_alikes",
+     {CF_NOT_ANOTHERS}, TCF),
+    ("CF78 a tilde separates too", CONFLICTS,
+     "SEPARATORS = \" -_.(\"\n", "SEPARATORS = \" -_.(~\"\n", _ids(CF_NAME, "a-character-that-is-no-separator"), TCF),
+    ("CF79 the sentence does not say to commit the right version", CONFLICTS,
+     "put it in the owned file and commit that, then", "put it in the owned file, then",
+     _ids(CF_SAID, "one", "three", "five"), TCF),
+    # the fix round: the commands (test_conflicted_copies.py)
+    ("CF80 a tick's file is not one the handoff uses", SCHEMA2,
+     "owners=owners, files=_files_ticked(target, payload, elsewhere))", "owners=owners)",
+     CF_TICK | CF_TICK_NO_ARC | _ids(CF_AHEAD, "that-copy") | _ids(CF_TWO_TICKS, "first-of-two", "last-of-two"), TCC),
+    ("CF81 a tick is refused for any copy elsewhere", SCHEMA2,
+     "files=_files_ticked(target, payload, elsewhere))", "files=[copy.original for copy in elsewhere if payload.checkoffs])",
+     CF_TICK_WARNED | CF_TICK_NOWHERE | _ids(CF_AHEAD, "that-copy", "a-copy-of-another-file"), TCC),
+    ("CF82 every tick is searched for ahead", SCHEMA2,
+     "        if not partition(copies, files=[target.base / task.file for task in book])[0]:\n            return []\n", "",
+     _ids(CF_AHEAD, "a-copy-of-another-file"), TCC),
+    ("CF83 a task the search refuses ends the handoff in a traceback", SCHEMA2,
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n",
+     "    except (tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n", _ids(CF_SEARCH_REFUSES, "no-such-task"), TCC),
+    ("CF84 the handoff's arc is judged by its branch", SCHEMA2,
+     "owners_a_handoff_uses(target.arc, copies", "owners_a_handoff_uses(target.meta.branch if target.meta else None, copies",
+     _ids(CF_OTHER_BRANCH, "handoff"), TCC),
+    ("CF85 the arc to close is judged by its branch", LIFECYCLE,
+     "    copies = _copies_allowing(here, arc=name)\n", "    copies = _copies_allowing(here, arc=branch)\n",
+     _ids(CF_OTHER_BRANCH, "close"), TCC),
+    ("CF86 a promote that fails keeps its warnings to itself", HANDOFF_CLI,
+     "mark_run_failed(run_dir), roots, report=report, warnings=warnings)", "mark_run_failed(run_dir), roots, report=report)",
+     CF_FAILS, TCC),
+    ("CF87 bind says it has nothing to do before it looks at its own record's copy", LIFECYCLE,
+     "    warnings = warnings_of(_copies_allowing(here, files=[arc_file]))\n"
+     "    _require_unchanged(here.store, arc_file)\n    meta = _open_record(name, arc_file)\n",
+     "    _require_unchanged(here.store, arc_file)\n    meta = _open_record(name, arc_file)\n"
+     "    warnings = warnings_of(_copies_allowing(here, files=[] if meta.branch == branch else [arc_file]))\n",
+     _cf(CF_ARC_REFUSED, "bind-already-bound-here") | _ids(CF_CANNOT_SAY, "bind"), TCC),
+    ("CF88 adopt looks for copies after its commit", LIFECYCLE,
+     "    warnings += _copy_warnings(here)\n"
+     "    files = scaffold_arc(here.register, name, ArcMeta(key=key, status=\"open\", branch=branch,\n"
+     "                                                       created=today(), title=title))\n"
+     "    message = f\"{SUBJECT_PREFIX}adopt {name} ({key})\"\n"
+     "    return _transaction(lambda undo: Outcome(\n"
+     "        \"committed\", name, key, branch, _commit_new_files(here, files, message, undo), warnings=warnings,\n",
+     "    files = scaffold_arc(here.register, name, ArcMeta(key=key, status=\"open\", branch=branch,\n"
+     "                                                       created=today(), title=title))\n"
+     "    message = f\"{SUBJECT_PREFIX}adopt {name} ({key})\"\n"
+     "    return _transaction(lambda undo: Outcome(\n"
+     "        \"committed\", name, key, branch, _commit_new_files(here, files, message, undo),\n"
+     "        warnings=warnings + _copy_warnings(here),\n", _ids(CF_BEFORE, "adopt"), TCC),
+    ("CF89 adopt says one of its two warnings", LIFECYCLE,
+     "    warnings += _copy_warnings(here)\n", "    warnings = _copy_warnings(here) or warnings\n", CF_BOTH_WARNINGS, TCC),
+    ("CF90 adopt is refused for a copy of a shared file", LIFECYCLE,
+     "    warnings += _copy_warnings(here)\n",
+     "    warnings += warnings_of(_copies_allowing(here, files=[here.roots.tracking / 'context.md']))\n",
+     _cf(CF_ARC_WARNED, "adopt") | CF_BOTH_WARNINGS | _ids(CF_GOES_ON, "adopt"), TCC),
+    ("CF91 start is refused for a copy in the no-arc sessions", LIFECYCLE,
+     "title, today, _copy_warnings(here))",
+     "title, today, warnings_of(_copies_allowing(here, files=[here.roots.tracking / 'sessions/LATEST'])))",
+     _cf(CF_ARC_WARNED, "start") | _ids(CF_GOES_ON, "start"), TCC),
+    ("CF92 bind is refused for a copy in the no-arc sessions", LIFECYCLE,
+     "_copies_allowing(here, files=[arc_file])", "_copies_allowing(here, files=[arc_file, here.roots.tracking / 'sessions/LATEST'])",
+     _cf(CF_ARC_WARNED, "bind-every-other-kind"), TCC),
+    ("CF93 close is refused for a copy in the no-arc sessions", LIFECYCLE,
+     "_copies_allowing(here, arc=name)", "_copies_allowing(here, arc=name, files=[here.roots.tracking / 'sessions/LATEST'])",
+     _cf(CF_ARC_WARNED, "close-every-other-kind"), TCC),
+    ("CF94 a close that moves tasks is refused for another shared file", LIFECYCLE,
+     "partition(copies, files=[path])", "partition(copies, files=[path, here.roots.tracking / 'context.md'])",
+     _cf(CF_ARC_WARNED, "close-every-other-kind") | CF_GONE, TCC),
+    ("CF95 the shared task file's copy is looked at once the file is there", LIFECYCLE,
+     "    _refuse_for(partition(copies, files=[path])[0])\n    if not path.is_file():\n",
+     "    _refuse_for(partition(copies, files=[path])[0] if path.is_file() else [])\n    if not path.is_file():\n", CF_GONE, TCC),
+    ("CF96 start and adopt are refused where git cannot say", LIFECYCLE,
+     "        return (str(exc),)\n", "        raise CheckoutRefusal(str(exc)) from exc\n",
+     _ids(CF_GOES_ON, "start", "adopt"), TCC),
+    ("CF97 one git process per name", GITIO,
+     "        listing = subprocess.run(\n"
+     "            [\"git\", \"--no-literal-pathspecs\", \"ls-files\", \"-z\", \"--\", *specs], cwd=self.repo_root,\n"
+     "            capture_output=True, encoding=\"utf-8\",\n"
+     "            errors=\"surrogateescape\",  # a name that is not UTF-8, as `pathlib` spells it\n"
+     "            check=True, env=git_environment())\n"
+     "        return [name for name in listing.stdout.split(\"\\0\") if name]\n",
+     "        return [name for spec in specs for name in subprocess.run(\n"
+     "            [\"git\", \"--no-literal-pathspecs\", \"ls-files\", \"-z\", \"--\", spec], cwd=self.repo_root,\n"
+     "            capture_output=True, encoding=\"utf-8\", errors=\"surrogateescape\",\n"
+     "            check=True, env=git_environment()).stdout.split(\"\\0\") if name]\n",
+     _ids(CF_COST, "handoff-external", "handoff-in-repo", "close", "bind", "summary-external", "summary-in-repo", "region"), TCC),
+    ("CF98 a git that cannot be started ends the command in a traceback", CONFLICTS,
+     "    except (subprocess.CalledProcessError, OSError) as exc:\n", "    except subprocess.CalledProcessError as exc:\n",
+     CF_NO_GIT_AT_ALL, TCC),
+    ("CF99 a file outside the repository is an error", GITIO,
+     "        self._pathspecs(file for file in files if not file.is_absolute())", "        self._pathspecs(files)",
+     CF_OUTSIDE_ALL, TCC),
+    ("CF100 the fetch looks for a copy once the file is there", REGION,
+     "    _refuse_a_conflicted_copy(roots, register, target)\n", "    if target.exists():\n        _refuse_a_conflicted_copy(roots, register, target)\n",
+     CF_GONE | CF_OUTSIDE_ALL, TCC),
+    ("CF101 a copy's line is printed with the breaks its name holds", RESUME_CLI,
+     "    return [_on_one_line(line) for line in [*said,", "    return [line for line in [*said,", CF_ONE_LINE, TCC),
+    ("CF102 a symlink is no file", CONFLICTS,
+     " or (entry.is_symlink() and os.path.isfile(entry.path))\n", "\n", {CF_SAME_NAME}, TCF),
+    ("CF103 start looks for copies after its commit", LIFECYCLE,
+     "title, today, _copy_warnings(here))\n    if worktree is None:\n"
+     "        _refuse_an_unborn_branch(here.project, \"start\")\n        _refuse_tracked_changes(here.project)\n"
+     "        return _transaction(lambda undo: _start_in_place(here, plan, undo))\n",
+     "title, today, () if worktree is None else _copy_warnings(here))\n    if worktree is None:\n"
+     "        _refuse_an_unborn_branch(here.project, \"start\")\n        _refuse_tracked_changes(here.project)\n"
+     "        return replace(_transaction(lambda undo: _start_in_place(here, plan, undo)), warnings=_copy_warnings(here))\n",
+     _ids(CF_BEFORE, "start"), TCC),
+    # after the fix round's own review
+    ("CF104 a path git lists as it is spelled is looked up on disk all the same", GITIO,
+     "        as_spelled = files.intersection(listed)\n", "        as_spelled = set()\n", {CF_DISK_ONCE}, TCF),
+    ("CF105 a folder is looked up on disk once per file in it", GITIO,
+     "    place = lru_cache(maxsize=None)(folder_identity)\n", "    place = folder_identity\n", {CF_DISK_ONCE}, TCF),
+    ("CF106 only the first task ticked is looked for", SCHEMA2,
+     "filed).file for task_id in payload.checkoffs]", "filed).file for task_id in payload.checkoffs[:1]]",
+     _ids(CF_TWO_TICKS, "last-of-two"), TCC),
+    ("CF107 only the last task ticked is looked for", SCHEMA2,
+     "filed).file for task_id in payload.checkoffs]", "filed).file for task_id in payload.checkoffs[-1:]]",
+     _ids(CF_TWO_TICKS, "first-of-two"), TCC),
+    ("CF108 a folder that is no arc's ends the check ahead in a traceback", SCHEMA2,
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n",
+     "    except (tasks.TaskRefusal, OSError, UnicodeDecodeError):\n",
+     _ids(CF_SEARCH_REFUSES, "a-folder-that-is-no-arcs"), TCC),
+    ("CF109 a task file that cannot be read ends the check ahead in a traceback", SCHEMA2,
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n",
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, UnicodeDecodeError):\n",
+     _ids(CF_SEARCH_REFUSES, "unreadable"), TCC),
+    ("CF110 a task file that is not UTF-8 ends the check ahead in a traceback", SCHEMA2,
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n",
+     "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError):\n",
+     _ids(CF_SEARCH_REFUSES, "not-utf-8"), TCC),
 ]
 
 

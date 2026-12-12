@@ -10,12 +10,15 @@
 # of the project: the v1 layout, a tracking root inside the project, and Phase 3's
 # external store (this class pointed at the tracking folder) all use this one class.
 
+import glob
+import os
 import subprocess
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from sessiontracking.gitenv import git_environment
-from sessiontracking.roots import relative_parts
+from sessiontracking.roots import folder_identity, relative_parts
 
 
 class StoreError(Exception):
@@ -124,6 +127,30 @@ class SubprocessGit:
                 return subject
         return None
 
+    def tracked(self, paths: Iterable) -> Set[Path]:
+        """Those of the ABSOLUTE file ``paths`` that git tracks — in its index: committed or staged; a file
+        ``.gitignore`` names is not, unless it was added, nor is one outside this repository that the index does
+        not name. ONE ``git ls-files`` (session-arcs step 3.3). A path is tracked when git lists it as it is spelled,
+        or lists a name that IS that very file (``_listed_otherwise``): on a case-insensitive disk git may spell the
+        name, or a folder above it, in another letter case."""
+        files = {Path(path) for path in paths}
+        self._pathspecs(file for file in files if not file.is_absolute())  # refuses a relative one, in its words
+        listed = [Path(self.repo_root) / name for name in self._tracked_names_like({file.name for file in files})]
+        as_spelled = files.intersection(listed)
+        return as_spelled | _listed_otherwise(files - as_spelled, listed)
+
+    def _tracked_names_like(self, names: Iterable[str]) -> List[str]:
+        """Every path git tracks, anywhere in the repository and relative to this adapter's root, whose file name is
+        one of ``names`` without regard to letter case. Asked from the repository's top (``top``), because git
+        matches the folder it runs in by case even under ``icase``."""
+        specs = [f":(top,icase,glob)**/{_as_no_pattern(name)}" for name in names]
+        listing = subprocess.run(
+            ["git", "--no-literal-pathspecs", "ls-files", "-z", "--", *specs], cwd=self.repo_root,
+            capture_output=True, encoding="utf-8",
+            errors="surrogateescape",  # a name that is not UTF-8, as `pathlib` spells it
+            check=True, env=git_environment())
+        return [name for name in listing.stdout.split("\0") if name]
+
     def status_short(self) -> str:
         return self._run(["status", "--porcelain"]).stdout
 
@@ -226,6 +253,33 @@ class SubprocessGit:
         commit (a branch with no commit yet holds nothing)."""
         return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
                               cwd=self.repo_root, capture_output=True, env=git_environment()).returncode == 0
+
+
+def _as_no_pattern(name: str) -> str:
+    """``name`` as a git glob that matches that name alone (``glob.escape`` leaves the backslash, git's own escape)."""
+    return glob.escape(name.replace("\\", "\\\\"))
+
+
+def _listed_otherwise(files: Set[Path], listed: Sequence[Path]) -> Set[Path]:
+    """Those of ``files`` that ARE one of the tracked paths ``listed``, spelled otherwise: in the same folder, under
+    the same name — or under one that differs only in letter case and is the same file on disk. (On a case-sensitive
+    disk those are two files.) The disk is asked about each folder ONCE: every arc may hold a file of one name, and a
+    question costs milliseconds on a Windows folder under WSL."""
+    names = {file.name.lower() for file in files}
+    place = lru_cache(maxsize=None)(folder_identity)
+    held: Dict[tuple, List[Path]] = {}
+    for path in (path for path in listed if path.name.lower() in names):
+        held.setdefault((place(path.parent), path.name.lower()), []).append(path)
+    return {file for file in files for path in held.get((place(file.parent), file.name.lower()), ())
+            if path.name == file.name or _same_directory_entry(path, file)}
+
+
+def _same_directory_entry(a: Path, b: Path) -> bool:
+    """Whether two paths are one file on disk, a symlink being itself and not what it points at."""
+    try:
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    except OSError:
+        return False
 
 
 #: A folder's mode in a raw tree object; a submodule's. Every other entry is a file (or a link).

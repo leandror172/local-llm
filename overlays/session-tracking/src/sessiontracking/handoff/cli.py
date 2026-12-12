@@ -19,7 +19,7 @@ import json
 import shutil
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from sessiontracking import fileio
 from sessiontracking.handoff.payload import parse, validate, PayloadError
@@ -257,7 +257,10 @@ def _check_v2_can_run(args, roots: Roots) -> None:
 
 
 def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=None, reason: str = "",
-               entry: Optional[str] = None) -> dict:
+               entry: Optional[str] = None, warnings: Sequence[str] = ()) -> dict:
+    """What a staged or promoted run prints. ``warnings`` (step 3.3): the conflicted copies it did not stop
+    for. Empty on a run found already committed, which looks for none, and on one refused BEFORE its transaction (a
+    branch, an arc or a copy), whatever copies there are: its reason names what to deal with first."""
     return {
         "handle": handle,
         "status": status,
@@ -268,6 +271,7 @@ def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=
         "regions": [e.role for e in report.edits] if report else [],
         "report_path": str(run_dir / "report.md"),
         "reason": reason or (report.reason if report else ""),
+        "warnings": list(warnings),
         "run_counts": count_runs_by_status(roots),
     }
 
@@ -287,8 +291,9 @@ def _stage_v2(args, roots: Roots, register, repos: Repositories) -> int:
         print(json.dumps({"status": "validation_failed", "reason": "; ".join(errors)}))
         return 2
     try:
-        target = schema2.resolve(roots, register, args.arc, repos.project.current_branch(), git=repos.project)
-    except (BranchError, schema2.ArcRefusal) as e:
+        target, warnings = schema2.admit(payload, roots, register,
+                                         args.arc, repos.project.current_branch(), git=repos.project)
+    except (BranchError, schema2.ArcRefusal, schema2.ConflictRefusal) as e:
         print(json.dumps({"status": schema2.status_of(e), "reason": str(e)}))
         return 1
 
@@ -307,16 +312,15 @@ def _stage_v2(args, roots: Roots, register, repos: Repositories) -> int:
         report = _staged_amend(target, payload) if args.amend else _staged_handoff(target, payload)
         write_report(run_dir, report)
     except Exception as e:
-        run_dir = mark_run_failed(run_dir)
-        status = schema2.status_of(e)
-        reason = str(e)
+        run_dir, status, reason = mark_run_failed(run_dir), schema2.status_of(e), str(e)
         if status == "internal_tool_bug" and "input.md" not in reason:
             reason += f"  (report this with {run_dir}/input.md)"
         print(json.dumps({"status": status, "reason": reason}))
         return 1
 
     payload_path.unlink()
-    print(json.dumps(_result_v2(_handle_from_run_dir(run_dir), "stage_ok", run_dir, roots, report=report)))
+    print(json.dumps(_result_v2(_handle_from_run_dir(run_dir), "stage_ok", run_dir, roots, report=report,
+                                warnings=warnings)))
     return 0
 
 
@@ -361,10 +365,13 @@ def _promote_v2(args, roots: Roots, register, repos: Repositories) -> int:
         return 0
 
     try:
-        target = schema2.resolve(roots, register, arc, repos.project.current_branch(), git=repos.project)
-    except (BranchError, schema2.ArcRefusal) as e:
-        # The run stays -pending: its payload is not wrong and its original file is gone — switch
-        # branch (or fix the arc) and promote again.
+        target, warnings = schema2.admit(payload, roots,
+                                         register, arc, repos.project.current_branch(), git=repos.project)
+    except (BranchError, schema2.ArcRefusal, schema2.ConflictRefusal) as e:
+        # The run stays -pending: its payload is not wrong and its original file is gone — switch branch
+        # (or fix the arc, or deal with the conflicted copy: the right version committed in the owned file, the
+        # copy out of the folder) and promote again. A run that REPLACES a region which that commit changed is
+        # then refused as stale, and is staged again from the new text.
         print(json.dumps(_result_v2(handle, schema2.status_of(e), run_dir, roots, reason=str(e))))
         return 1
 
@@ -375,14 +382,18 @@ def _promote_v2(args, roots: Roots, register, repos: Repositories) -> int:
                              handle=handle, clock=schema2.now)
     if report.committed:
         print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots,
-                                    report=report, entry=report.entry)))
+                                    report=report, entry=report.entry, warnings=warnings)))
         return 0
-    reason = report.reason or ""
-    status = next((name for prefix, name in (("[payload]", "payload_error"), ("[internal]", "internal_tool_bug"),
-                                             ("[tracking]", "tracking_error")) if reason.startswith(prefix)),
-                  "failed")
-    print(json.dumps(_result_v2(handle, status, mark_run_failed(run_dir), roots, report=report)))
+    status = _status_of_a_failure(report.reason or "")
+    print(json.dumps(_result_v2(handle, status, mark_run_failed(run_dir), roots, report=report, warnings=warnings)))
     return 1
+
+
+def _status_of_a_failure(reason: str) -> str:
+    """The JSON ``status`` of a run its transaction ended, by the kind its ``reason`` is labelled with."""
+    return next((name for prefix, name in (("[payload]", "payload_error"), ("[internal]", "internal_tool_bug"),
+                                           ("[tracking]", "tracking_error")) if reason.startswith(prefix)),
+                "failed")
 
 
 def _abort_path(args, roots: Roots, register: dict, git) -> int:

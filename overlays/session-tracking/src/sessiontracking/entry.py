@@ -55,6 +55,8 @@ NO_ARC_HANDLE = re.compile(r"s[1-9][0-9]*")
 NUMBER_WIDTH = 3
 #: The longest slug a file name carries.
 SLUG_MAX = 40
+#: The pointer to the newest entry of the sessions outside any arc, beside those entries.
+LATEST = "LATEST"
 #: ``sessions/LATEST`` holds one entry stem: a number, then optionally ``-`` and a slug.
 _LATEST_LINE = re.compile(r"([0-9]+)(?:-[a-z0-9]+)*")
 #: A name that starts like an entry's: digits, then ``-``, ``.`` or nothing.

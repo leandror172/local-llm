@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Optional
 
 from sessiontracking import fileio
+from sessiontracking.conflicts import CopiesUnknown, copies_beside, refusal_sentence
 from sessiontracking.register import (
     LocatorError, Register, instantiate, load_register, locate, region_base,
 )
@@ -59,6 +60,7 @@ def fetch_region(roots: Roots, registry_path: Path, role_name: str, arc: Optiona
     check_v1_register_fits(roots, register)
     role = _role(register, role_name, arc)
     target = register_root(roots, register) / role["file"]
+    _refuse_a_conflicted_copy(roots, register, target)
     if not target.exists():
         raise RegionFetchError(f"role {role_name!r} points at a file that does not exist: {target}")
     try:
@@ -66,6 +68,19 @@ def fetch_region(roots: Roots, registry_path: Path, role_name: str, arc: Optiona
     except LocatorError as exc:
         raise RegionFetchError(str(exc)) from exc
     return Fetched(region_base(region), region.interior)
+
+
+def _refuse_a_conflicted_copy(roots: Roots, loaded: Register, target: Path) -> None:
+    """Refuse when a sync tool's conflicted copy lies beside the file ``target`` (session-arcs step 3.3; AB-D28
+    (4)): what is fetched is the text the next handoff replaces, and the copy may hold the right one. It is
+    refused too when git cannot say whether what lies there is tracked. Copies of other files are not this
+    fetch's to report; under schema 1 there is none (``conflicts``)."""
+    try:
+        copies = copies_beside(roots.tracking, loaded, target)
+    except CopiesUnknown as exc:
+        raise RegionFetchError(str(exc)) from exc
+    if copies:
+        raise RegionFetchError(refusal_sentence(copies))
 
 
 def _role(register: Register, name: str, arc: Optional[str]) -> dict:

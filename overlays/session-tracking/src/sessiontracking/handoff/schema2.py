@@ -41,6 +41,11 @@ What differs from schema 1:
   where a handoff runs: ``resolve`` and the same precondition, ``sessions/`` and ``arc.yaml``
   included — the amend reads them for its handle and its filing key. Everything it writes is a file
   git knows (the precondition proved it clean), so its rollback restores them and removes nothing.
+- **A sync tool's conflicted copy of a file this handoff uses refuses it (step 3.3; AB-D28)** —
+  ``admit``, right after ``resolve``: a copy of a shared file, of any file of this arc (outside an
+  arc: of the no-arc ``sessions/``), or of another arc's task file that a checkoff of this payload
+  would edit (AB-D28 (5)). Every other copy is a warning in the JSON result. What a copy is, and the
+  sentences, are ``conflicts``'. ``run`` and ``amend`` are handed a target already admitted.
 - No rotation, no header fields.
 """
 
@@ -57,8 +62,11 @@ from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
 # does, is not imported).
 from sessiontracking.arcs.elsewhere import leftover, news_elsewhere, says, short
 from sessiontracking.arcs.keys import NOT_FETCHED
+from sessiontracking.conflicts import (
+    ConflictedCopy, CopiesUnknown, conflicted_copies, owners_a_handoff_uses, partition, refusal_sentence, warnings_of,
+)
 from sessiontracking.entry import (
-    Entry, EntryError, dump_entry, entry_stem, handle_for, highest_number, latest_number, render_body,
+    LATEST, Entry, EntryError, dump_entry, entry_stem, handle_for, highest_number, latest_number, render_body,
 )
 from sessiontracking.handoff.guards import (
     BranchError, check_arc_on_a_branch, check_bound_branch, check_on_a_branch,
@@ -86,7 +94,6 @@ TRAILER = "Handoff-Run"
 #: Every handoff commit's subject starts with this, under both schemas (AB-D19 (4)): the legacy
 #: harvest boundary, and an older engine reading a branch that holds schema-2 handoffs, match on it.
 SUBJECT_PREFIX = "chore(session-handoff): session "
-LATEST = "LATEST"
 NOT_MINTED = "(minted at promote)"
 #: What an amend's commit says where a handoff's says its title (AB-D21 (6)).
 AMEND_TITLE = "amend"
@@ -103,6 +110,11 @@ class TrackingRefusal(Exception):
 
 class NothingToAmend(TrackingRefusal):
     """An amend with no entry for its commit to name: nothing has been handed off here yet."""
+
+
+class ConflictRefusal(TrackingRefusal):
+    """A sync tool's conflicted copy of a file this handoff uses lies beside it (session-arcs step 3.3) — or
+    git could not say whether a file that looks like one is tracked."""
 
 
 class EntryDefect(Exception):
@@ -168,6 +180,45 @@ def resolve(roots: Roots, register: Register, arc: Optional[str], branch: Option
     if not roots.is_external:
         _refuse_an_arc_moved_on_elsewhere(git, arc, meta, arc_file)
     return Target(arc, meta, own, base, sessions, arc_file, register)
+
+
+def admit(payload: HandoffPayload, roots: Roots, register: Register, arc: Optional[str], branch: Optional[str], *,
+          git) -> Tuple[Target, Tuple[str, ...]]:
+    """``(the target, the warnings)`` of a handoff of ``payload`` that may run here: ``resolve``, then the
+    conflicted copies. Raises what ``resolve`` raises, and ``ConflictRefusal``. Called at stage AND at promote —
+    an amend's included."""
+    target = resolve(roots, register, arc, branch, git=git)
+    return target, _conflict_warnings(target, payload)
+
+
+def _conflict_warnings(target: Target, payload: HandoffPayload) -> Tuple[str, ...]:
+    """What the handoff says of the conflicted copies it does not stop for: those of another arc's files it does
+    not edit, or of the no-arc sessions' when it is an arc's. Refuses for one of a file it uses (AB-D28 (3), (5))."""
+    try:
+        copies = conflicted_copies(target.base, target.loaded)
+    except CopiesUnknown as exc:
+        raise ConflictRefusal(str(exc)) from exc
+    owners = owners_a_handoff_uses(target.arc, copies, target.base, target.loaded)
+    elsewhere = partition(copies, owners=owners)[1]
+    refusing, others = partition(copies, owners=owners, files=_files_ticked(target, payload, elsewhere))
+    if refusing:
+        raise ConflictRefusal(refusal_sentence(refusing))
+    return warnings_of(others)
+
+
+def _files_ticked(target: Target, payload: HandoffPayload, copies: List[ConflictedCopy]) -> List[Path]:
+    """The task files this payload's checkoffs would edit, looked for as ``_collect`` looks for them — but only where
+    one of ``copies`` (none of a file the handoff uses anyway) is of a task file: else none, and no file is read
+    twice. A search that cannot end — refused, or a file that cannot be read — names none here: the handoff's own
+    search comes next and says why."""
+    try:
+        book = tasks.existing_task_files(target.base, target.loaded) if payload.checkoffs and copies else []
+        if not partition(copies, files=[target.base / task.file for task in book])[0]:
+            return []
+        texts, filed = _Texts(target.base), _filed(target, payload)
+        return [target.base / tasks.holder_of(task_id, book, texts, filed).file for task_id in payload.checkoffs]
+    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):
+        return []
 
 
 def _refuse_an_arc_moved_on_elsewhere(git, arc: str, meta: ArcMeta, arc_file: Path) -> None:
@@ -311,11 +362,16 @@ def _collect(target: Target, payload: HandoffPayload) -> Tuple[Grouped, _Texts]:
     found it in — with the texts they were located in. Refuses a task the task files cannot take."""
     texts = _Texts(target.base)
     blocks = _block_edits(target, payload, texts)
-    filed = tasks.filed_tasks(target.register, payload.blocks, filing_key(target), target.arc)
+    filed = _filed(target, payload)
     book = tasks.existing_task_files(target.base, target.loaded) if filed or payload.checkoffs else []
     tasks.refuse_ids_taken(filed, book, texts)
     checkoffs = _checkoff_edits(payload, filed, book, texts)
     return _grouped([*blocks, *checkoffs]), texts
+
+
+def _filed(target: Target, payload: HandoffPayload) -> List[tasks.FiledTask]:
+    """The tasks the payload's blocks file, their ids checked (``tasks.filed_tasks``)."""
+    return tasks.filed_tasks(target.register, payload.blocks, filing_key(target), target.arc)
 
 
 def filing_key(target: Target) -> str:

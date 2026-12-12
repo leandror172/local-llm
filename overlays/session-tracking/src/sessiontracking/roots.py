@@ -137,7 +137,13 @@ def same_folder(a: Path, b: Path) -> bool:
     case-insensitive filesystem ``x/New`` and ``x/new`` compare UNEQUAL while neither exists (measured, accepted:
     T-190). Both sides are ``resolve()``d first, as every comparison here was before. Never raises for a missing
     path."""
-    return _identity(Path(a).resolve()) == _identity(Path(b).resolve())
+    return folder_identity(a) == folder_identity(b)
+
+
+def folder_identity(path: Path) -> tuple:
+    """What ``same_folder`` compares, as a value that can be kept: two paths are ONE folder (or file) when theirs are
+    equal. It asks the disk; a caller with many paths in few folders asks once per folder."""
+    return _identity(Path(path).resolve())
 
 
 def relative_parts(path: Path, root: Path) -> Optional[Tuple[str, ...]]:

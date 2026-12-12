@@ -25,18 +25,28 @@ ANOTHER work tree (T-185) is refused; any other finding prints the summary, whol
 (``WARNING_LEAD_IN`` plus the sentence, folded onto that one line). ``--region`` refuses any finding, in the
 handoff's order — a base handed out from that store is one no handoff could use. A chain that cannot be asked —
 it raises where the previous engine's loads answered — is read as NO finding (``_store_finding_for_a_reader``).
+
+**A sync tool's conflicted copies (step 3.3; AB-D28).** Under schema 2, and with no store finding, the summary
+opens with one ``!`` line for the copies a handoff from here would refuse — ``WARNING_LEAD_IN``, then the
+handoff's own sentence — and one for the others. Where git cannot say what it tracks (no repository) it prints
+without those lines. ``--region`` refuses a copy of the fetched role's own file
+(``region.fetch_region``).
 """
 
 import argparse
 import datetime
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from sessiontracking.console import use_utf8_output
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, parse_arc
 from sessiontracking.arcs.keys import refs_hold_arcs
+from sessiontracking.conflicts import (
+    ConflictedCopy, CopiesUnknown, conflicted_copies, owners_a_handoff_uses, partition, refusal_sentence,
+    warnings_of,
+)
 from sessiontracking.roots import (
     Roots, RootError, check_v1_register_fits, register_root, resolve_roots, work_tree_top,
 )
@@ -54,7 +64,8 @@ from .steps import Context, StepError, render
 
 #: The register schemas the summary runs.
 SUMMARY_SCHEMAS = (1, 2)
-#: The summary's first line under a store a handoff would refuse: this, then the store's sentence (step 3.2).
+#: How a summary's first line says a handoff from here is refused: this, then the sentence of the store that
+#: cannot be used (step 3.2) or of the conflicted copies (step 3.3).
 WARNING_LEAD_IN = "! a handoff would be refused here — "
 
 
@@ -151,7 +162,8 @@ def _record(read, arc_file: Path, shown: str, arc: str):
 
 
 def _render_all(config, ctx: Context, *, warning: list) -> str:
-    """The summary's lines — ``warning`` (``_warning_lines``) FIRST, before the arc's header and every step."""
+    """The summary's lines — ``warning`` (``_warning_lines``, ``_copy_lines``) FIRST, before the arc's header and
+    every step."""
     lines = list(ctx.header)
     if ctx.arc_on_ref is not None:
         lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
@@ -210,6 +222,28 @@ def _warning_lines(finding: Optional[StoreFinding]) -> list:
     return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]
 
 
+def _copy_lines(ctx: Context, finding: Optional[StoreFinding]) -> list:
+    """The ``!`` lines of the conflicted copies (step 3.3): one for those a handoff from here — for the arc the
+    summary names, or none — would be refused for, one for the others. Under a finding a handoff is refused
+    already: nothing is asked. (Under schema 1 there is no copy: ``conflicts`` says so.)"""
+    if finding is not None:
+        return []
+    copies = _copies_for_a_reader(ctx)
+    owners = owners_a_handoff_uses(ctx.arc, copies, ctx.files_root, ctx.loaded_register)
+    refusing, others = partition(copies, owners=owners)
+    said = [WARNING_LEAD_IN + refusal_sentence(refusing)] if refusing else []
+    return [_on_one_line(line) for line in [*said, *(f"! {warning}" for warning in warnings_of(others))]]
+
+
+def _copies_for_a_reader(ctx: Context) -> List[ConflictedCopy]:
+    """The conflicted copies, as a command that only READS takes them: none where git cannot say whether one is
+    tracked — the tracking root in no repository, above all. The summary then prints as before."""
+    try:
+        return conflicted_copies(ctx.files_root, ctx.loaded_register)
+    except CopiesUnknown:
+        return []
+
+
 def _on_one_line(text: str) -> str:
     """``text`` with its line breaks folded to single spaces: each line stripped of its own surrounding
     whitespace, empty lines dropped, every other character kept. A reason can hold git's own two-line message
@@ -256,7 +290,8 @@ def _render(args) -> str:
     config = _load_resume_config(config_path, finding=finding)
     registry_path = _resolve_registry(args, roots, config)
     ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)
-    return _render_all(config, ctx, warning=_warning_lines(finding)) + "\n"
+    warning = [*_warning_lines(finding), *_copy_lines(ctx, finding)]
+    return _render_all(config, ctx, warning=warning) + "\n"
 
 
 def main(argv=None) -> int:

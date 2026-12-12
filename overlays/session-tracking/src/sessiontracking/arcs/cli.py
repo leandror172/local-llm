@@ -9,7 +9,8 @@ Output: the writing subcommands (``start``, ``adopt``, ``bind``, ``close``) prin
 stdout, as ``st-handoff`` does; ``list`` prints a table, or JSON with ``--json``. Every refusal is JSON.
 ``close`` also prints what it printed as JSON readably on STDERR — the arc's regions, each with its
 base, and the moved tasks — so a terminal shows the rows to promote while stdout stays one JSON
-object. Exit codes and statuses:
+object. A conflicted copy that does not stop the command is one of the JSON's ``warnings`` (``close``
+prints it on stderr too). Exit codes and statuses:
 
 ====  ==========================  =================================================================
 exit  status                      meaning
@@ -20,7 +21,8 @@ exit  status                      meaning
 1     ``key_error``               the key or name is refused (``keys.check_new_arc``)
 1     ``branch_error``            the branch, or the branch point, will not do
 1     ``arc_error``               the arc's own state forbids it (bound elsewhere, closed, unmerged…)
-1     ``checkout_error``          uncommitted changes in the way, or the worktree folder will not do
+1     ``checkout_error``          uncommitted changes or a sync tool's conflicted copy (``conflicts``) in the
+                                  way, or the worktree folder will not do
 1     ``failed``                  a git step failed after the command began; everything was undone
 1     ``rollback_failed``         …and something could not be undone — ``reason`` says what is left
 1     ``internal_tool_bug``       a defect in this package: report it
@@ -148,7 +150,7 @@ def _closed_json(closed: lifecycle.Closed) -> dict:
         "regions": [{"role": region.role, "file": region.file, "base": region.base, "interior": region.interior,
                      "empty": region.interior == "" if region.error is None else None, "error": region.error}
                     for region in closed.regions],
-        "next": PROMOTE,
+        "warnings": list(closed.warnings), "next": PROMOTE,
     }
 
 
@@ -159,6 +161,7 @@ def _closed_for_a_terminal(closed: lifecycle.Closed) -> str:
         lines.append(f"moved {len(closed.moved)} open tasks to {file} (role {role}): {', '.join(closed.moved_ids)}")
     else:
         lines.append("moved no task: the arc had no open task")
+    lines += [f"! {warning}" for warning in closed.warnings]
     for region in closed.regions:
         lines += ["", _region_heading(region)]
         if region.interior:

@@ -48,6 +48,13 @@ committed is said to be just that (``_uncommitted_in_the_store``: no branch to m
 the project gets no commit and no file: ``start`` makes its branch (and worktree) there and commits the
 scaffold in the store, whose undo unwinds both.
 
+**A sync tool's conflicted copies** (session-arcs step 3.3; AB-D28 (4)): a copy of a file the command USES
+refuses it — ``bind``: the arc's ``arc.yaml``; ``close``: any file of the arc, and, when tasks move, the shared
+task file. ``start`` and ``adopt`` write only new files, so this check never refuses them. Every copy that does not
+refuse is a warning. They are looked for once per command, before anything changes. Where git cannot say whether a
+look-alike is tracked, ``bind`` and ``close`` are refused (``_copies_here``); ``start`` and ``adopt`` say so in a
+warning and go on (``_copy_warnings``).
+
 Undo order matters and is the stack's: unstage, remove the files, remove the folders this made, then
 switch back (in place) or remove the worktree, then delete the branch — only while it still points at
 the branch point. The switch's and the worktree's undos are pushed BEFORE their step and judge by
@@ -59,7 +66,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
-from typing import Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Callable, Collection, Dict, List, Mapping, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
@@ -67,6 +74,9 @@ from sessiontracking.arcs import closing, elsewhere
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
 from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, ArcScan, check_new_arc, refs_hold_arcs, scan_arcs
 from sessiontracking.arcs.scaffold import scaffold_arc
+from sessiontracking.conflicts import (
+    ConflictedCopy, CopiesUnknown, conflicted_copies, owner_of_arc, partition, refusal_sentence, warnings_of,
+)
 from sessiontracking.handoff.tasks import TASK_ID_SHAPE
 from sessiontracking.register import (
     LocatorError, Register, RegistryError, arc_folder, arc_metadata_file, instantiate, load_register,
@@ -215,7 +225,7 @@ def start(project: Path, name: str, key: str, *, from_ref: Optional[str] = None,
     point = branch_point(here.project, from_ref)
     branch = branch or name
     _refuse_a_branch_name(here.project, branch)
-    plan = _StartPlan(name, key, branch, point, title, today)
+    plan = _StartPlan(name, key, branch, point, title, today, _copy_warnings(here))
     if worktree is None:
         _refuse_an_unborn_branch(here.project, "start")
         _refuse_tracked_changes(here.project)
@@ -233,6 +243,7 @@ class _StartPlan:
     point: BranchPoint
     title: Optional[str]
     today: Callable[[], date]
+    warnings: Tuple[str, ...]     # of the checkout `start` was run in, looked for before it changes anything
 
 
 def _start_in_place(here: Checkout, plan: _StartPlan, undo: "_Undo") -> Outcome:
@@ -291,7 +302,7 @@ def _branch_point_checkout(root: Path, point: BranchPoint) -> Checkout:
 
 def _started(plan: _StartPlan, commit: str, worktree: Optional[Path], next_step: str) -> Outcome:
     return Outcome("committed", plan.name, plan.key, plan.branch, commit,
-                   worktree=str(worktree) if worktree else None, next=next_step)
+                   worktree=str(worktree) if worktree else None, warnings=plan.warnings, next=next_step)
 
 
 def branch_point(git: ArcGit, from_ref: Optional[str]) -> BranchPoint:
@@ -387,6 +398,7 @@ def adopt(project: Path, name: str, key: str, *, title: Optional[str] = None,
     _check_new(here, key, name)
     _refuse_an_open_arc_bound_here(here, branch)
     warnings = _default_branch_warnings(here.project, branch, name)
+    warnings += _copy_warnings(here)
     files = scaffold_arc(here.register, name, ArcMeta(key=key, status="open", branch=branch,
                                                        created=today(), title=title))
     message = f"{SUBJECT_PREFIX}adopt {name} ({key})"
@@ -411,11 +423,11 @@ def bind(project: Path, name: str) -> Outcome:
     arc_file = _arc_file_of(here, name)
     branch = _current_branch_with_a_commit(here.project, "bind")
     _require_committed_here(here, name, arc_file, branch)
+    warnings = warnings_of(_copies_allowing(here, files=[arc_file]))
     _require_unchanged(here.store, arc_file)
-    meta = _readable(arc_file)
-    _refuse_closed(meta, name, arc_file)
+    meta = _open_record(name, arc_file)
     if meta.branch == branch:
-        return Outcome("unchanged", name, meta.key, branch,
+        return Outcome("unchanged", name, meta.key, branch, warnings=warnings,
                        reason=f"arc '{name}' is already bound to branch '{branch}' — nothing to do.")
     _refuse_an_open_arc_bound_here(here, branch)
     _refuse_an_unmerged_branch(here.project, name, meta.branch, branch)
@@ -424,7 +436,7 @@ def bind(project: Path, name: str) -> Outcome:
     return _transaction(lambda undo: Outcome(
         "committed", name, meta.key, branch, _commit_rewrite(here, arc_file, replace(meta, branch=branch),
                                                              message, undo),
-        next=f"hand off with `st-handoff --payload <file> --arc {name}`."))
+        warnings=warnings, next=f"hand off with `st-handoff --payload <file> --arc {name}`."))
 
 
 def _arc_file_of(here: Checkout, name: str) -> Path:
@@ -451,6 +463,13 @@ def _require_unchanged(git: ArcGit, arc_file: Path) -> None:
     if not git.is_clean([arc_file]):
         raise CheckoutRefusal(f"{arc_file} has uncommitted changes — bind rewrites it and commits it alone. "
                               f"Commit or discard them first.")
+
+
+def _open_record(name: str, arc_file: Path) -> ArcMeta:
+    """The arc's record, for ``bind``: refused when it cannot be read, or says the arc is closed."""
+    meta = _readable(arc_file)
+    _refuse_closed(meta, name, arc_file)
+    return meta
 
 
 def _readable(arc_file: Path) -> ArcMeta:
@@ -516,6 +535,7 @@ class Closed:
     moved_ids: Tuple[str, ...]
     destination: Optional[Tuple[str, str]]    # (file, role) the tasks moved to; None when none moved
     regions: Tuple[closing.ShownRegion, ...]
+    warnings: Tuple[str, ...]                 # of the conflicted copies that did not stop it (step 3.3)
 
 
 @dataclass(frozen=True)
@@ -534,19 +554,18 @@ def close(project: Path, name: str) -> Closed:
     arc_file = _arc_file_to_close(here, name)
     branch = _branch_to_close_on(here.project)
     _require_the_arc_here(here, name, arc_file, branch)
-    meta = _readable_to_close(arc_file)
-    _refuse_closing_twice(meta, name, arc_file)
-    _refuse_another_branch(meta, name, branch)
+    meta = _record_open_on(branch, name, arc_file)
+    copies = _copies_allowing(here, arc=name)
     _require_clean_to_close(here.store, [arc_file])
     _refuse_closing_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))
     own = instantiate(here.register, name)
-    plan = _close_plan(here, own, arc_file)
+    plan = _close_plan(here, own, copies)
     regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
     message = f"{SUBJECT_PREFIX}close {name} ({meta.key})"
     commit = _transaction(lambda undo: _commit_close(here, plan, arc_file, replace(meta, status="closed"),
                                                      message, undo))
     return Closed(name, meta.key, branch, commit, plan.moved, tuple(closing.task_ids(plan.moved)),
-                  plan.destination, tuple(regions))
+                  plan.destination, tuple(regions), warnings_of(copies))
 
 
 def _arc_file_to_close(here: Checkout, name: str) -> Path:
@@ -575,6 +594,15 @@ def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str
     raise ArcCommandRefusal(
         f"arc '{name}' is not on branch '{branch}' ({arc_file} is not in HEAD) — {found}. close runs on the "
         f"arc's bound branch, which holds its folder: check that branch out, then close. ({NOT_FETCHED}.)")
+
+
+def _record_open_on(branch: str, name: str, arc_file: Path) -> ArcMeta:
+    """The arc's record, for ``close``: refused when it cannot be read, or says the arc is closed or bound to
+    another branch than ``branch``."""
+    meta = _readable_to_close(arc_file)
+    _refuse_closing_twice(meta, name, arc_file)
+    _refuse_another_branch(meta, name, branch)
+    return meta
 
 
 def _readable_to_close(arc_file: Path) -> ArcMeta:
@@ -614,8 +642,9 @@ def _refuse_closing_an_arc_moved_on_elsewhere(name: str, news: List[elsewhere.Si
             f"({NOT_FETCHED}.)")
 
 
-def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
-    """The task files' new texts, refused and proved before anything is written."""
+def _close_plan(here: Checkout, own: Register, copies: List[ConflictedCopy]) -> _ClosePlan:
+    """The task files' new texts, refused and proved before anything is written. ``copies``: the conflicted
+    copies of files that are not the arc's — one of the shared task file refuses once a task moves there."""
     task = closing.arc_task_file(own)
     arc_tasks = here.roots.tracking / task.file if task else None
     if arc_tasks is None or not arc_tasks.is_file():
@@ -626,7 +655,7 @@ def _close_plan(here: Checkout, own: Register, arc_file: Path) -> _ClosePlan:
         return _ClosePlan({}, (), None)
     role = _destination(here.register, len(moved))
     spec = own[role]
-    shared = _shared_task_file(here, spec, role)
+    shared = _shared_task_file(here, spec, role, copies)
     _require_clean_to_close(here.store, [arc_tasks, shared])
     shared_before = fileio.read_text(shared)
     _refuse_ids_the_shared_file_holds(moved, shared_before, spec["file"])
@@ -651,8 +680,10 @@ def _destination(register: Register, count: int) -> str:
     return roles[0]
 
 
-def _shared_task_file(here: Checkout, spec: Mapping, role: str) -> Path:
+def _shared_task_file(here: Checkout, spec: Mapping, role: str, copies: List[ConflictedCopy]) -> Path:
+    """The file the arc's open tasks move to: refused when one of ``copies`` is its copy, or it is missing."""
     path = here.roots.tracking / spec["file"]
+    _refuse_for(partition(copies, files=[path])[0])
     if not path.is_file():
         raise RegistryError(
             f"the shared task file {spec['file']} does not exist (role '{role}') — the arc's open tasks move "
@@ -718,6 +749,41 @@ def _commit_close(here: Checkout, plan: _ClosePlan, arc_file: Path, meta: ArcMet
 def _check_new(checkout: Checkout, key: str, name: str) -> None:
     check_new_arc(key, name, register=checkout.register, roots=checkout.roots,
                   project=checkout.project, store=checkout.store)
+
+
+def _copy_warnings(here: Checkout) -> Tuple[str, ...]:
+    """What ``start`` and ``adopt`` say of the conflicted copies here — or that git cannot say which of them it
+    tracks: they use none of the files, so neither refuses them."""
+    try:
+        return warnings_of(conflicted_copies(here.roots.tracking, here.register))
+    except CopiesUnknown as exc:
+        return (str(exc),)
+
+
+def _copies_here(here: Checkout) -> List[ConflictedCopy]:
+    """Every sync tool's conflicted copy under the tracking root (``conflicts.conflicted_copies``), or a refusal
+    when git cannot say which of them it tracks."""
+    try:
+        return conflicted_copies(here.roots.tracking, here.register)
+    except CopiesUnknown as exc:
+        raise CheckoutRefusal(str(exc)) from exc
+
+
+def _copies_allowing(here: Checkout, *, arc: Optional[str] = None,
+                     files: Collection[Path] = ()) -> List[ConflictedCopy]:
+    """The conflicted copies here that let the command go on — its warnings; one of a file it uses (every file of
+    ``arc``, the single ``files``: ``conflicts.partition``) refuses it."""
+    copies = _copies_here(here)
+    owners = [] if arc is None else [owner_of_arc(arc, copies, here.roots.tracking, here.register)]
+    refusing, others = partition(copies, owners=owners, files=files)
+    _refuse_for(refusing)
+    return others
+
+
+def _refuse_for(copies: List[ConflictedCopy]) -> None:
+    """Refuse when there is any of ``copies``, each a copy of a file the command uses."""
+    if copies:
+        raise CheckoutRefusal(refusal_sentence(copies))
 
 
 def _uncommitted_in_the_store(roots: Roots, name: str, arc_file: Path, *, then: str) -> ArcCommandRefusal:
