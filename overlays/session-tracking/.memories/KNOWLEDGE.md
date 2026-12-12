@@ -760,8 +760,12 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   folders ABOVE the project, which is why 17 of 17 rows were caught and the defect was not.
 - **`git rev-parse --show-toplevel` answers `GIT_WORK_TREE`, not the folder it runs in** (same review):
   git 2.34's `rebase --exec` exports `GIT_DIR` and `GIT_WORK_TREE`, so the top of a path the user NAMED
-  must never be asked with the inherited environment (T-177). Git lists its repository-bound variables
-  itself: `git rev-parse --local-env-vars`.
+  must never be asked with the inherited environment. Since T-177 (2026-12-12) every process the engine
+  starts runs with `gitenv.git_environment()`. Git lists its repository-bound variables itself
+  (`git rev-parse --local-env-vars`): each is in the module's removed list or its kept list, with the reason.
+  **The command's own answer cannot show this defect** — `committed`, exit 0, on both engines; only asking
+  each repository what it holds does. Which variable answers what: `--show-toplevel` follows
+  `GIT_WORK_TREE` only, `--absolute-git-dir` `GIT_DIR` only, `ls-files` `GIT_DIR` and `GIT_INDEX_FILE` (measured).
 - **`Path.absolute()` keeps `..`**: `work_tree_top("..")` is `<cwd>/..`, and whatever takes the project's
   `.name` or `.parent` (`lifecycle.worktree_path`) sees `..` (T-195). And `.strip()` on a path git prints
   eats a folder name's own trailing space: remove one newline.

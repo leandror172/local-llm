@@ -149,10 +149,13 @@ state here since November. A compaction is owed; until then the newest bullets a
   Known tracebacks, both layouts: an unborn project branch under `st-resume <arc>` (T-181), an
   `origin/HEAD` naming a ref that is gone (T-182). `tests/test_resume_external.py` (34 tests,
   every story in both layouts, executable-spec style), rows XR1–XR26.
-- **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, its defects NOT YET FIXED (T-177, T-194, T-195):
+- **The folder a command is given decides which repository git answers for (T-177, built 2026-12-12,
+  `14d225e`):** `gitenv.git_environment()` — the process's environment without the variables that name a
+  repository — is the `env=` of all 18 processes the engine starts (`run:` steps included). **Every new
+  process start passes it**: no test fails on one that does not (T-200, the tests are owed).
+- **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
   every command's project is its work tree's TOP, and a path the user can spell is compared by
-  IDENTITY.** Open: `GIT_WORK_TREE` in the environment overrides `--repo-root` and the handoff lands in
-  THAT repository (**no handoff from inside `git rebase --exec`**); a root spelled in another case below
+  IDENTITY.** Open: a root spelled in another case below
   the top (`…/proj/.CLAUDE`) commits without its files; a top ending in white space names its sibling;
   `--repo-root ..` makes a worktree inside the project. The doors listed next hold.
   `roots.work_tree_top`
