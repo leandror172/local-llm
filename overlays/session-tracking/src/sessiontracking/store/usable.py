@@ -19,6 +19,12 @@ written:
 
 An in-repo root is the project's own repository: nothing to check, and the check runs no git.
 
+**The chain is ONE decision, asked in ONE order** (step 3.2): ``store_finding`` asks it and answers with a
+``StoreFinding`` — the sentence, and whether the root is ANOTHER work tree's — or ``None``. A writer refuses
+with it (``check_usable_store``); a reader (``st-resume``, which only reads) decides what a finding means for
+it. Its questions are not safe asked alone — the first refuses the work tree it is asked FROM, the last two
+raise on a root that is absent or a file — so no caller asks one of them.
+
 ``StoreUnusable`` is a ``RootError``, so every command that reports a ``RootError`` already reports it
 (``st-handoff``: exit 2, ``status: "error"``). ``store/`` runs git itself (duplicate before
 abstracting: ``init`` has its own two helpers).
@@ -27,6 +33,7 @@ abstracting: ``init`` has its own two helpers).
 from __future__ import annotations
 
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -43,18 +50,37 @@ class StoreUnusable(RootError):
     """The external tracking root is not a store a command may use; the message says why and what to do."""
 
 
-def check_usable_store(roots: Roots) -> None:
-    """Refuse — ``StoreUnusable`` — unless ``roots``' tracking root is in-repo, or a store whose git
-    data is there and whose HEAD is on a branch. See the module doc."""
+@dataclass(frozen=True)
+class StoreFinding:
+    """Why an external tracking root is no store a command may use."""
+    #: The sentence, exactly as ``check_usable_store`` refuses with it.
+    reason: str
+    #: The root is ANOTHER work tree's in-repo root (T-185): its files are that checkout's, so a reader
+    #: cannot read past this finding.
+    in_another_work_tree: bool = False
+
+
+def store_finding(roots: Roots) -> Optional[StoreFinding]:
+    """THE chain, in its one order (see the module doc): ``None`` for an in-repo root — no git is run — and
+    for a usable store; otherwise the first question's finding."""
     if not roots.is_external:
-        return
+        return None
     source = roots.source or UNKNOWN_SOURCE
-    reason = (_another_work_tree_reason(roots, source)
-              or unusable_store_reason(classify_folder(roots.tracking), source=source)
+    another_work_tree = _another_work_tree_reason(roots, source)
+    if another_work_tree is not None:
+        return StoreFinding(another_work_tree, in_another_work_tree=True)
+    reason = (unusable_store_reason(classify_folder(roots.tracking), source=source)
               or _foreign_git_data_reason(roots.tracking, source)
               or _branch_reason(roots.tracking, _symbolic_head(roots.tracking)))
-    if reason is not None:
-        raise StoreUnusable(reason)
+    return None if reason is None else StoreFinding(reason)
+
+
+def check_usable_store(roots: Roots) -> None:
+    """Refuse — ``StoreUnusable``, in the finding's sentence — unless ``roots``' tracking root is in-repo,
+    or a store whose git data is there and whose HEAD is on a branch (``store_finding``)."""
+    finding = store_finding(roots)
+    if finding is not None:
+        raise StoreUnusable(finding.reason)
 
 
 # ---- a root inside ANOTHER work tree of this clone (step 3.4 round 2) ------------------------------------

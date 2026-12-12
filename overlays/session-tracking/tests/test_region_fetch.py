@@ -198,26 +198,40 @@ def test_a_schema_2_file_is_joined_to_the_tracking_root_at_the_default_root(tmp_
     assert out == f"base: {_expected_base(interior)}\n{interior}"
 
 
-def test_a_schema_2_register_is_read_from_a_root_named_by_the_environment(tmp_path, capsys, monkeypatch):
+def test_a_plain_folder_named_by_the_environment_is_refused_by_the_fetch_as_no_tracking_store(
+        tmp_path, capsys, monkeypatch):
+    """Inverted at step 3.2, not deleted (user ruling 2026-12-11): this scenario used to print the region.
+    `--region` now asks the store first, and a plain folder with no git is no tracking store — refused in
+    the store check's own words, exit 2, nothing on stdout. What this test used to prove (the root the
+    environment names is the root `--region` reads) is now a positive story against a REAL store in
+    tests/test_resume_store_check.py."""
     project = tmp_path / "project"
     _put(project / "context.md", _block("ref", "active-decisions", "DECOY in the project\n"))
     _put(project / ".claude/context.md", _block("ref", "active-decisions", "DECOY in .claude\n"))
-    monkeypatch.setenv(ENV_VAR, str(_v2_tracking(tmp_path / "One Drive" / "tracking")))
-    rc, out, _ = _fetch(capsys, project, "--region", "active-decisions")
-    assert rc == 0
-    assert out.endswith("\nSHARED DECISIONS\n")
+    tracking_root = _v2_tracking(tmp_path / "One Drive" / "tracking")
+    monkeypatch.setenv(ENV_VAR, str(tracking_root))
+    message = _refused(capsys, project, "--region", "active-decisions")
+    assert "not a tracking store" in message
+    assert str(tracking_root) in message and f"(${ENV_VAR})" in message
+    assert "SHARED DECISIONS" not in message and "File not found" not in message
 
 
-def test_a_schema_2_register_is_read_from_a_root_named_by_git_config(tmp_path, capsys):
+def test_a_plain_folder_named_by_git_config_is_refused_by_the_fetch_as_no_tracking_store(tmp_path, capsys):
+    """Inverted at step 3.2, not deleted (user ruling 2026-12-11): this scenario used to print the region.
+    `--region` now asks the store first, and a plain folder with no git is no tracking store — refused in
+    the store check's own words, exit 2, nothing on stdout. What this test used to prove (the root the
+    git config names is the root `--region` reads) is now a positive story against a REAL store in
+    tests/test_resume_store_check.py."""
     project = tmp_path / "project"
     project.mkdir()
     subprocess.run(["git", "init", "-q", str(project)], check=True)
-    external = _v2_tracking(tmp_path / "external")
-    subprocess.run(["git", "-C", str(project), "config", "--local", "sessiontracking.root", str(external)],
+    tracking_root = _v2_tracking(tmp_path / "external")
+    subprocess.run(["git", "-C", str(project), "config", "--local", "sessiontracking.root", str(tracking_root)],
                    check=True)
-    rc, out, _ = _fetch(capsys, project, "--region", "active-decisions")
-    assert rc == 0
-    assert out.endswith("\nSHARED DECISIONS\n")
+    message = _refused(capsys, project, "--region", "active-decisions")
+    assert "not a tracking store" in message
+    assert str(tracking_root) in message and "(git config sessiontracking.root)" in message
+    assert "SHARED DECISIONS" not in message and "File not found" not in message
 
 
 # ---- AB-D10, now by schema: a non-default root is refused under schema 1 ONLY ------------------

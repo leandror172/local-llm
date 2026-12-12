@@ -89,10 +89,15 @@ FETCH_ARC_ROLE = _ids("test_an_arc_role_is_fetched_from_the_named_arc", "P3", "h
 #: Every test that fetches from a schema-2 register and expects the region back.
 FETCH_V2_OK = FETCH_ARC_ROLE | {
     "test_a_schema_2_file_is_joined_to_the_tracking_root_at_the_default_root",
-    "test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
-    "test_a_schema_2_register_is_read_from_a_root_named_by_git_config",
     "test_rendering_runs_a_schema_2_register_since_step_2_1",
     "test_a_shared_role_may_be_fetched_with_an_arc_named",
+}
+#: The two tests step 3.2 inverted (they read a schema-2 register from a plain folder named by the environment
+#: and by git config; now the fetch refuses that folder as no tracking store). What they proved moved to
+#: tests/test_resume_store_check.py, as two positive stories against a real store.
+FETCH_NO_STORE = {
+    "test_a_plain_folder_named_by_the_environment_is_refused_by_the_fetch_as_no_tracking_store",
+    "test_a_plain_folder_named_by_git_config_is_refused_by_the_fetch_as_no_tracking_store",
 }
 #: Every test that fetches from a schema-1 register and expects the region back.
 FETCH_V1_OK = {
@@ -824,6 +829,53 @@ XR_NO_REPO_RECENT = "test_from_a_folder_that_is_no_repository_recent_sessions_st
 XR_STORIES = (_xr(XR_EXT, *XR_ARC_LIST, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN, XR_NO_SUCH)
               | _xr(XR_IN, *XR_ARC_LIST, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN, XR_NO_SUCH))
 
+# ---- step 3.2: st-resume asks whether its store can be used (test_resume_store_check.py) ----
+TXU = "test_resume_store_check.py"
+XU_KINDS_READ = ("git-data-gone", "a-repository", "dot-git-no-pointer", "a-plain-copy", "another-repositorys-work-tree",
+                 "core-worktree-set", "detached-head", "git-data-git-will-not-take")
+XU_KINDS_EMPTY = ("folder-gone", "empty-folder", "a-file", "plain-folder-without-them")
+XU_WARNED = "test_a_store_a_handoff_would_refuse_still_gives_the_whole_summary_under_one_warning_line"
+XU_NOTHING = "test_a_store_with_nothing_to_read_is_refused_in_the_store_checks_words_not_file_not_found"
+XU_NO_FETCH = "test_a_region_is_not_fetched_from_a_store_a_handoff_would_refuse"
+XU_T185 = "test_from_a_linked_work_tree_an_in_repo_root_named_by_its_absolute_path_is_refused"
+XU_T185_MAIN = "test_from_the_main_checkout_the_same_root_is_read_with_no_warning_line"
+XU_V1_UNUSABLE = "test_a_schema_1_register_in_a_store_a_handoff_would_refuse_keeps_its_own_refusal"
+XU_V1_T185 = "test_a_schema_1_register_whose_root_is_in_another_work_tree_says_schema_1_as_before_step_3_2"
+XU_BY_FLAG = "test_a_register_that_is_not_there_is_refused_in_the_stores_words_when_resume_yaml_is_given_by_flag"
+XU_UNPARSEABLE = ("test_a_resume_yaml_that_cannot_be_parsed_in_a_store_whose_only_fault_is_a_detached_head_is_refused"
+                  "_in_the_stores_words")
+XU_OTHER = "test_under_a_store_a_handoff_would_refuse_the_summarys_other_refusals_keep_their_own_words"
+XU_T185_TWO_ARCS = "test_from_a_linked_work_tree_naming_two_arcs_keeps_its_own_refusal_as_before_step_3_2"
+XU_CONTROLS = "test_a_usable_store_and_an_in_repo_root_print_no_warning_line"
+XU_NO_PROJECT = "test_for_a_project_folder_that_is_not_there_a_root_that_is_gone_is_refused_in_the_store_checks_words"
+XU_ONCE = "test_one_command_asks_the_store_once"
+# the fix round (K1-K9, 2026-12-11)
+#: The once-test's stores: one nothing refuses (K4: every later ask is reached), then two a handoff refuses.
+XU_ONCE_KINDS = ("usable", "the-loads-succeed", "a-load-fails")
+XU_ONE_LINE = "test_a_sentence_on_two_lines_still_gives_one_warning_line"
+XU_REGION_LACKS = "test_a_region_the_store_lacks_is_refused_in_the_stores_words_before_any_fetch"
+XU_NO_GIT = "test_an_in_repo_root_is_answered_without_running_git"
+XU_NOT_SWALLOWED = "test_a_chain_that_raises_anything_else_is_not_swallowed"
+XU_LOOP_IN_REPO = "test_an_in_repo_default_root_that_is_a_symlink_loop_still_says_file_not_found"
+XU_LOOP_EXTERNAL = "test_an_external_root_that_is_a_symlink_loop_still_says_file_not_found"
+XU_EMPTY_UNLISTED = "test_an_empty_root_that_can_be_searched_but_not_listed_still_says_file_not_found"
+XU_FILES_UNLISTED = "test_a_root_holding_the_files_that_can_be_searched_but_not_listed_prints_as_before"
+XU_NOT_UTF8 = "test_a_usable_store_whose_branch_name_is_not_utf8_prints_as_before"
+
+
+def _xu(test: str, kinds: tuple, *commands: str) -> set:
+    """``test`` of test_resume_store_check.py for every kind × command named (`<kind>-<command>` ids)."""
+    return {f"{test}[{kind}-{command}]" for kind in kinds for command in commands}
+
+
+#: The two summaries (`st-resume`, `st-resume <arc>`), and the fetch, by the ids the file gives them.
+XU_SUMMARIES = ("summary", "arc-summary")
+XU_COMMANDS = (*XU_SUMMARIES, "region")
+#: K8: every state the chain cannot be asked about (it raises there) — the previous engine's ending pinned.
+XU_UNASKABLE = (_ids(XU_LOOP_IN_REPO, "summary", "region") | _ids(XU_LOOP_EXTERNAL, *XU_COMMANDS)
+                | _ids(XU_EMPTY_UNLISTED, *XU_COMMANDS) | _ids(XU_FILES_UNLISTED, *XU_COMMANDS)
+                | _ids(XU_NOT_UTF8, *XU_COMMANDS))
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -1264,8 +1316,12 @@ MUTATIONS = [
      FETCH_V2_OK | FETCH_ARC_NAMES | {"test_an_arc_role_without_an_arc_says_to_pass_one",
                                       "test_an_arc_whose_file_is_missing_names_the_file"},
      "test_region_fetch.py"),
+    # B7 re-pointed at step 3.2: the test it ran (a moved schema-1 folder) now has a store finding, so `cli._fetch`
+    # refuses "schema 1" itself and `region.fetch_region` is never reached — in test_region_fetch.py the row was
+    # caught by nothing. Its pin is now the in-repo control with NO finding (same drift, same guard).
     ("B7 the fetch skips the root guard", REGION, "    check_v1_register_fits(roots, register)\n", "",
-     {"test_a_schema_1_register_at_a_non_default_root_is_refused"}, "test_region_fetch.py"),
+     _ids("test_a_schema_1_register_at_an_in_repo_root_that_is_not_the_default_keeps_its_own_refusal", "region"),
+     "test_resume_store_check.py"),
     ("B8 the root guard refuses schema 2 as well (v11's guard)", ROOTS,
      "    if register.version == 1:\n        _refuse_unless_default", "    if True:\n        _refuse_unless_default",
      _ids("test_v1_guard_lets_a_schema_2_register_live_at_any_root", ".tracking", "../elsewhere")
@@ -1273,8 +1329,7 @@ MUTATIONS = [
      "test_roots.py"),
     ("B9 the root guard refuses schema 2 as well — seen from the fetch", ROOTS,
      "    if register.version == 1:\n        _refuse_unless_default", "    if True:\n        _refuse_unless_default",
-     {"test_a_schema_2_register_is_read_from_a_root_named_by_the_environment",
-      "test_a_schema_2_register_is_read_from_a_root_named_by_git_config"}, "test_region_fetch.py"),
+     FETCH_NO_STORE, "test_region_fetch.py"),  # step 3.2: they now say "schema 1" where the store's words are due
     # B10 (`--arc` accepted without `--region`) retired at step 2.1: the summary takes an arc. What it
     # guarded is these two rows now — predicted before their first run.
     ("B10a an arc named under schema 1 renders the whole project's summary", RESUME_CLI,
@@ -1286,10 +1341,12 @@ MUTATIONS = [
     ("B11 a missing file reaches the read", REGION, "    if not target.exists():\n", "    if False:\n",
      {"test_a_missing_file_is_refused_and_named", "test_an_arc_whose_file_is_missing_names_the_file"},
      "test_region_fetch.py"),
+    # B12 re-anchored at step 3.2 (`_fetch` asks the store between the two lines); the two FETCH_NO_STORE tests
+    # stay red under it — the resume.yaml load fails before the store is asked.
     ("B12 the fetch honours resume.yaml (and so its `registry:`)", RESUME_CLI,
-     "    registry_path = Path(args.registry) if args.registry else roots.registry\n    return fetch_region(",
-     "    registry_path = _resolve_registry(args, roots, load_resume_config(roots.resume_config))\n    return fetch_region(",
-     FETCH_V1_OK | FETCH_V2_OK - {"test_rendering_runs_a_schema_2_register_since_step_2_1"}
+     "    registry_path = Path(args.registry) if args.registry else roots.registry\n",
+     "    registry_path = _resolve_registry(args, roots, load_resume_config(roots.resume_config))\n",
+     FETCH_V1_OK | FETCH_V2_OK - {"test_rendering_runs_a_schema_2_register_since_step_2_1"} | FETCH_NO_STORE
      | {"test_an_arc_role_without_an_arc_says_to_pass_one", "test_an_arc_whose_file_is_missing_names_the_file",
         "test_a_schema_1_register_at_a_non_default_root_is_refused", "test_naming_an_arc_under_a_schema_1_register_is_refused",
         "test_an_unknown_role_is_refused_and_the_roles_are_listed", "test_an_absent_block_is_an_error_here",
@@ -3163,8 +3220,9 @@ MUTATIONS = [
     ("XH21 git data git will not take passes", STORE_USABLE,
      "    said = (answer.stderr or answer.stdout).strip()", "    return None\n    said = (answer.stderr or answer.stdout).strip()",
      {SU_UNTAKEN}, TSU),
+    # XH22 and XH31 re-anchored at step 3.2: the chain moved into `store_finding` (same drifts, same red sets).
     ("XH22 an in-repo root is asked whether it is a store", STORE_USABLE,
-     "    if not roots.is_external:\n        return\n", "", {SU_IN_REPO}, TSU),
+     "    if not roots.is_external:\n        return None\n", "", {SU_IN_REPO}, TSU),
     ("XH23 an in-repo root runs git to find its runs folder", RUNLOG,
      "    if not roots.is_external:\n        return roots.handoff_runs\n",
      "    read_git_common_dir(roots.project)\n    if not roots.is_external:\n        return roots.handoff_runs\n",
@@ -3196,8 +3254,8 @@ MUTATIONS = [
      "              or _foreign_git_data_reason(roots.tracking, source)\n", "", XH_LINKED_ELSEWHERE | {XH_OWN_WORK_TREE},
      TXH),
     ("XH31 a root inside another work tree is told to run init", STORE_USABLE,
-     "    reason = (_another_work_tree_reason(roots, source)\n              or unusable_store_reason(",
-     "    reason = (unusable_store_reason(", {XH_ANOTHER_WORK_TREE}, TXH),
+     "    another_work_tree = _another_work_tree_reason(roots, source)\n", "    another_work_tree = None\n",
+     {XH_ANOTHER_WORK_TREE}, TXH),
     # ---- step 3.4 slice B: st-arc against an external store — predicted before their first run ----
     # the PROJECT's calls, each handed the store's adapter (TXA's fixtures make the two answer differently)
     ("XA1 the new branch is created in the store", LIFECYCLE,
@@ -3615,6 +3673,143 @@ MUTATIONS = [
      XR_STORIES | {XR_NO_REPO_LIST, XR_NO_REPO_RECENT}, TXR),
     # Re-anchored at step 3.4 slice C: the phrase moved into `_state` (AV10) and the choice of a ref into
     # `_ref_holding_its_entries` (SV2) — same drifts, same red sets.
+    # ---- step 3.2: st-resume asks whether its store can be used (the user's rulings of 2026-12-11) ----
+    # Predicted before their first run. The summary path (`_render`):
+    # Fix round (2026-12-11): XU1, XU2, XU9 re-anchored (their lines changed: the reader's guard, the fold); XU1,
+    # XU2, XU3, XU9, XU15 gained the new tests their drifts reach — re-derived before any row ran.
+    ("XU1 the summary ignores the store's finding", RESUME_CLI,
+     "    finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 3.2)\n",
+     "    finding = None\n",
+     _xu(XU_WARNED, XU_KINDS_READ, *XU_SUMMARIES) | _xu(XU_NOTHING, XU_KINDS_EMPTY, *XU_SUMMARIES)
+     | _ids(XU_T185, *XU_SUMMARIES) | {XU_BY_FLAG, XU_UNPARSEABLE} | _ids(XU_NO_PROJECT, *XU_SUMMARIES)
+     | _xu(XU_ONCE, XU_ONCE_KINDS, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES)
+     | _ids(XU_NOT_SWALLOWED, "summary"), TXU),
+    ("XU2 the warning line loses its lead-in", RESUME_CLI,
+     "    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]\n",
+     "    return [] if finding is None else [_on_one_line(finding.reason)]\n",
+     _xu(XU_WARNED, XU_KINDS_READ, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES), TXU),
+    # the project's summary has no header, so only the arc's summary can see where the line went
+    ("XU3 the warning line goes after the arc's header", RESUME_CLI,
+     "    lines = list(ctx.header)\n", "    lines, warning = [*ctx.header, *warning], []\n",
+     _xu(XU_WARNED, XU_KINDS_READ, "arc-summary") | _ids(XU_ONE_LINE, "arc-summary"), TXU),
+    ("XU4 a resume.yaml that fails to load is not refused in the store's sentence", RESUME_CLI,
+     "    except ResumeConfigError:\n        _refuse_with(finding)\n", "    except ResumeConfigError:\n",
+     _xu(XU_NOTHING, XU_KINDS_EMPTY, *XU_SUMMARIES) | _ids(XU_NO_PROJECT, *XU_SUMMARIES) | {XU_UNPARSEABLE}, TXU),
+    ("XU5 a register that fails to load is not refused in the store's sentence", RESUME_CLI,
+     "    except RegistryError:\n        _refuse_with(finding)\n", "    except RegistryError:\n",
+     {XU_BY_FLAG} | _xu(XU_NOTHING, XU_KINDS_EMPTY, "region") | _ids(XU_NO_PROJECT, "region"), TXU),
+    ("XU6 every refusal of the summary is replaced by the store's sentence, not only the loads", RESUME_CLI,
+     "    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n",
+     "    try:\n        ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n"
+     "    except (ArcSummaryRefusal, ArcRefRefusal):\n        _refuse_with(finding)\n        raise\n",
+     _ids(XU_OTHER, "an-arc-the-store-does-not-hold", "two-arcs-named") | _ids(XU_T185_TWO_ARCS, "summary"), TXU),
+    ("XU7 a root in another work tree is printed under a warning line, not refused (T-185)", RESUME_CLI,
+     "    _refuse_another_work_trees_root(finding)\n", "", _ids(XU_T185, *XU_SUMMARIES), TXU),
+    ("XU8 T-185 is refused before the schema-1 check", RESUME_CLI,
+     "    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)\n"
+     "    _refuse_another_work_trees_root(finding)\n",
+     "    _refuse_another_work_trees_root(finding)\n"
+     "    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)\n",
+     _ids(XU_V1_T185, "summary"), TXU),
+    # the two members added in the fix round (K3) are refused there too: the summary refuses before instantiate
+    # and before the render
+    ("XU15 the summary refuses every finding instead of printing under a warning line", RESUME_CLI,
+     "    if finding is not None and finding.in_another_work_tree:\n", "    if finding is not None:\n",
+     _xu(XU_WARNED, XU_KINDS_READ, *XU_SUMMARIES) | _ids(XU_OTHER, "an-arc-the-store-does-not-hold")
+     | _ids(XU_OTHER, "an-arc-name-that-is-no-folder", "a-step-that-cannot-run") | _ids(XU_ONE_LINE, *XU_SUMMARIES),
+     TXU),
+    # the fix round (B1, K2/K3): a `try` one statement too wide replaces a refusal that is not a load
+    ("XU16 an arc name that is no folder is refused in the store's sentence (RegistryError caught around the context)",
+     RESUME_CLI,
+     "    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n",
+     "    try:\n        ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n"
+     "    except RegistryError:\n        _refuse_with(finding)\n        raise\n",
+     _ids(XU_OTHER, "an-arc-name-that-is-no-folder"), TXU),
+    ("XU17 a step that cannot run is refused in the store's sentence (StepError caught around the render)",
+     RESUME_CLI,
+     "    return _render_all(config, ctx, warning=_warning_lines(finding)) + \"\\n\"\n",
+     "    try:\n        return _render_all(config, ctx, warning=_warning_lines(finding)) + \"\\n\"\n"
+     "    except StepError:\n        _refuse_with(finding)\n        raise\n",
+     _ids(XU_OTHER, "a-step-that-cannot-run"), TXU),
+    # the fix round (K9): the `!` line is ONE line
+    ("XU25 the warning line keeps the reason's line breaks", RESUME_CLI,
+     "    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]\n",
+     "    return [] if finding is None else [WARNING_LEAD_IN + finding.reason]\n",
+     _ids(XU_ONE_LINE, *XU_SUMMARIES), TXU),
+    # `--region` (`_fetch`):
+    ("XU9 the fetch does not ask the store", RESUME_CLI,
+     "    _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)\n", "",
+     _ids(XU_NO_FETCH, *XU_KINDS_READ) | _xu(XU_NOTHING, XU_KINDS_EMPTY, "region") | _ids(XU_T185, "region")
+     | _ids(XU_NO_PROJECT, "region") | _xu(XU_ONCE, XU_ONCE_KINDS, "region")
+     | _ids(XU_REGION_LACKS, "a-role-the-register-lacks", "an-arc-role-of-an-arc-not-there")
+     | _ids(XU_NOT_SWALLOWED, "region"), TXU),
+    # the fix round (B2, K4): a second ask on a usable store, where every later ask is reached. D4c through `cli`'s
+    # own name; D4a in `region.py` through `check_usable_store` — `store.usable`'s name. An UNGUARDED second ask
+    # also raises in the K8 states whose fetch gets that far.
+    ("XU18 the fetch asks the store again, inside region.fetch_region (check_usable_store)", REGION,
+     "    check_v1_register_fits(roots, register)\n",
+     "    check_v1_register_fits(roots, register)\n    from sessiontracking.store.usable import check_usable_store\n"
+     "    check_usable_store(roots)\n",
+     _ids(XU_ONCE, "usable-region") | _ids(XU_FILES_UNLISTED, "region") | _ids(XU_NOT_UTF8, "region"), TXU),
+    ("XU19 the fetch asks the store again, through cli's own name", RESUME_CLI,
+     "    return fetch_region(roots, registry_path, args.region, arc).render()\n",
+     "    store_finding(roots)\n    return fetch_region(roots, registry_path, args.region, arc).render()\n",
+     _ids(XU_ONCE, "usable-region") | _ids(XU_LOOP_IN_REPO, "region") | _ids(XU_LOOP_EXTERNAL, "region")
+     | _ids(XU_EMPTY_UNLISTED, "region") | _ids(XU_FILES_UNLISTED, "region") | _ids(XU_NOT_UTF8, "region"), TXU),
+    # the fix round (B5, K6): fetch, THEN refuse — the loads and the schema-1 fit kept before the fetch
+    ("XU21 the fetch fetches under a finding and refuses after", RESUME_CLI,
+     "    _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)\n"
+     "    return fetch_region(roots, registry_path, args.region, arc).render()\n",
+     "    finding = _store_finding_for_a_reader(roots)\n    if finding is not None:\n"
+     "        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)\n"
+     "    fetched = fetch_region(roots, registry_path, args.region, arc).render()\n"
+     "    _refuse_with(finding)\n    return fetched\n",
+     _ids(XU_REGION_LACKS, "a-role-the-register-lacks", "an-arc-role-of-an-arc-not-there"), TXU),
+    # the fix round (D-1, G1-F1, G1-F2, K8): the reader's guard — removed, catching too little, catching too much
+    ("XU22 the reader asks the chain unguarded", RESUME_CLI,
+     "    try:\n        return store_finding(roots)\n    except (OSError, RuntimeError, UnicodeDecodeError):\n"
+     "        return None\n",
+     "    return store_finding(roots)\n",
+     XU_UNASKABLE, TXU),
+    ("XU23 the reader's guard lets a UnicodeDecodeError through", RESUME_CLI,
+     "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except (OSError, RuntimeError):\n",
+     _ids(XU_NOT_UTF8, *XU_COMMANDS), TXU),
+    ("XU24 the reader's guard swallows every error", RESUME_CLI,
+     "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except Exception:\n",
+     _ids(XU_NOT_SWALLOWED, "summary", "region"), TXU),
+    ("XU10 the fetch refuses the finding before the schema-1 check", RESUME_CLI,
+     "        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)\n", "",
+     _ids(XU_V1_UNUSABLE, "region") | _ids(XU_V1_T185, "region"), TXU),
+    # the chain (`store.usable.store_finding`), seen from st-resume; XU14 from the check itself:
+    ("XU11 an in-repo root is asked whether it is a store (the in-repo worlds' own st-arc refuses)", STORE_USABLE,
+     "    if not roots.is_external:\n        return None\n", "",
+     # the in-repo worlds WITH arcs fail in their builder: the real `st-arc start` asks the same chain; since the fix
+     # round K5's structural pin sees it directly (git run for an in-repo root)
+     _ids(XU_CONTROLS, "in-repo-summary", "in-repo-arc-summary", "in-repo-region")
+     | _ids(XU_T185_MAIN, *XU_SUMMARIES, "region") | _ids(XU_T185, *XU_SUMMARIES, "region") | {XU_NO_GIT}, TXU),
+    # the fix round (B3, K5): the first git question asked BEFORE the in-repo guard, its answer thrown away in-repo —
+    # no output moves; only the structural pin sees the git process
+    ("XU20 an in-repo root runs git before it is answered", STORE_USABLE,
+     "    if not roots.is_external:\n        return None\n    source = roots.source or UNKNOWN_SOURCE\n"
+     "    another_work_tree = _another_work_tree_reason(roots, source)\n",
+     "    source = roots.source or UNKNOWN_SOURCE\n    another_work_tree = _another_work_tree_reason(roots, source)\n"
+     "    if not roots.is_external:\n        return None\n",
+     {XU_NO_GIT}, TXU),
+    ("XU12 the another-work-tree question is asked after the classification", STORE_USABLE,
+     "    another_work_tree = _another_work_tree_reason(roots, source)\n    if another_work_tree is not None:\n"
+     "        return StoreFinding(another_work_tree, in_another_work_tree=True)\n"
+     "    reason = (unusable_store_reason(classify_folder(roots.tracking), source=source)\n",
+     "    classified = unusable_store_reason(classify_folder(roots.tracking), source=source)\n"
+     "    if classified is not None:\n        return StoreFinding(classified)\n"
+     "    another_work_tree = _another_work_tree_reason(roots, source)\n    if another_work_tree is not None:\n"
+     "        return StoreFinding(another_work_tree, in_another_work_tree=True)\n"
+     "    reason = (unusable_store_reason(classify_folder(roots.tracking), source=source)\n",
+     _ids(XU_T185, *XU_SUMMARIES, "region"), TXU),
+    ("XU13 a finding never says it is another work tree's", STORE_USABLE,
+     "        return StoreFinding(another_work_tree, in_another_work_tree=True)\n",
+     "        return StoreFinding(another_work_tree)\n", _ids(XU_T185, *XU_SUMMARIES), TXU),
+    ("XU14 check_usable_store no longer refuses a finding", STORE_USABLE,
+     "        raise StoreUnusable(finding.reason)\n", "        pass\n", {SU_IN_REPO, SU_DETACHED, SU_UNTAKEN}, TSU),
 ]
 
 

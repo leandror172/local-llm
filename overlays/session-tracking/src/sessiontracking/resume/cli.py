@@ -16,6 +16,15 @@ known — and carried to every reader: the arc's ref lookup (``arcref.arc_on_a_r
 store's folder alone; an arc that is not in it is refused, and no ref is read. A ``gitio.StoreError`` is
 NOT among the refusals ``main`` words: it means a store path reached the project's adapter — a defect to
 see, never an outcome.
+
+**Whether the store can be used (step 3.2; the user's rulings of 2026-12-11).** Under an external root the
+store is asked ONCE per command, before anything loads (``store.usable.store_finding`` — the chain the
+writers refuse with). With no finding nothing changes. With one: when resume.yaml or the register fails to
+LOAD, the finding's sentence is the refusal; a schema-1 register keeps its own refusal; a root inside
+ANOTHER work tree (T-185) is refused; any other finding prints the summary, whole, under ONE ``!`` line
+(``WARNING_LEAD_IN`` plus the sentence, folded onto that one line). ``--region`` refuses any finding, in the
+handoff's order — a base handed out from that store is one no handoff could use. A chain that cannot be asked —
+it raises where the previous engine's loads answered — is read as NO finding (``_store_finding_for_a_reader``).
 """
 
 import argparse
@@ -23,6 +32,7 @@ import datetime
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 from sessiontracking.console import use_utf8_output
 from sessiontracking import fileio
@@ -32,16 +42,19 @@ from sessiontracking.roots import Roots, RootError, check_v1_register_fits, regi
 from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
 )
+from sessiontracking.store.usable import StoreFinding, StoreUnusable, store_finding
 
 from .arcref import ArcRefRefusal, arc_on_a_ref
 from .arcwhere import where_lines
 from .config import ResumeConfigError, load_resume_config
-from .region import RegionFetchError, fetch_region
+from .region import FETCH_SCHEMAS, RegionFetchError, fetch_region
 from .steps import Context, StepError, render
 
 
 #: The register schemas the summary runs.
 SUMMARY_SCHEMAS = (1, 2)
+#: The summary's first line under a store a handoff would refuse: this, then the store's sentence (step 3.2).
+WARNING_LEAD_IN = "! a handoff would be refused here — "
 
 
 class ArcSummaryRefusal(Exception):
@@ -96,10 +109,10 @@ def _arc_named(args):
     return args.arc_name if args.arc_name is not None else args.arc
 
 
-def _build_context(args, roots: Roots, registry_path: Path, arc) -> Context:
+def _build_context(args, roots: Roots, registry_path: Path, arc, *, finding: Optional[StoreFinding]) -> Context:
     date = args.date or datetime.date.today().isoformat()
-    register = load_register(registry_path, schemas=SUMMARY_SCHEMAS)
-    check_v1_register_fits(roots, register)
+    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)
+    _refuse_another_work_trees_root(finding)
     if register.version == 1:
         if arc is not None:
             instantiate(register, arc)  # refuses: arcs need register schema 2
@@ -140,29 +153,113 @@ def _record(read, arc_file: Path, shown: str, arc: str):
         raise ArcSummaryRefusal(f"arc {arc!r}: its record cannot be read — {exc}") from exc
 
 
-def _render_all(config, ctx: Context) -> str:
+def _render_all(config, ctx: Context, *, warning: list) -> str:
+    """The summary's lines — ``warning`` (``_warning_lines``) FIRST, before the arc's header and every step."""
     lines = list(ctx.header)
     if ctx.arc_on_ref is not None:
         lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
                      f"is — nothing was fetched)")
     for step in config.steps:
         lines.extend(render(step, ctx))
-    return "\n".join(lines)
+    return "\n".join([*warning, *lines])
+
+
+# ---- whether the store can be used (step 3.2): ONE finding per command, read here ----------------------
+
+def _refuse_with(finding: Optional[StoreFinding]) -> None:
+    """Refuse — ``StoreUnusable``, in the finding's sentence — when there is a finding."""
+    if finding is not None:
+        raise StoreUnusable(finding.reason)
+
+
+def _load_resume_config(config_path: Path, *, finding: Optional[StoreFinding]):
+    """resume.yaml. When it cannot be loaded and the store has a finding, THAT is the refusal — a stale
+    pointer says so, not "File not found: …/resume.yaml" (as ``st-handoff`` and ``st-arc`` with their
+    register). Any failed load, not only a missing file: the user's ruling of 2026-12-11 (AB-D27 (a))."""
+    try:
+        return load_resume_config(config_path)
+    except ResumeConfigError:
+        _refuse_with(finding)
+        raise
+
+
+def _load_register(registry_path: Path, *, schemas: tuple, finding: Optional[StoreFinding]):
+    """The register — a load that fails under a finding is refused in its sentence (``_load_resume_config``)."""
+    try:
+        return load_register(registry_path, schemas=schemas)
+    except RegistryError:
+        _refuse_with(finding)
+        raise
+
+
+def _fitting_register(roots: Roots, registry_path: Path, *, schemas: tuple, finding: Optional[StoreFinding]):
+    """The register (``_load_register``), fitted to the root: a schema-1 register keeps its own refusal of
+    any root but the default, whatever the store is (``check_v1_register_fits``)."""
+    register = _load_register(registry_path, schemas=schemas, finding=finding)
+    check_v1_register_fits(roots, register)
+    return register
+
+
+def _refuse_another_work_trees_root(finding: Optional[StoreFinding]) -> None:
+    """T-185: a root inside ANOTHER work tree is that checkout's in-repo root — its files are that
+    checkout's, so the summary is refused, not printed over them."""
+    if finding is not None and finding.in_another_work_tree:
+        raise StoreUnusable(finding.reason)
+
+
+def _warning_lines(finding: Optional[StoreFinding]) -> list:
+    """The ``!`` line a summary prints over a store a handoff would refuse — ONE line, the reason folded onto it
+    (``_on_one_line``); none without a finding."""
+    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]
+
+
+def _on_one_line(text: str) -> str:
+    """``text`` with its line breaks folded to single spaces: each line stripped of its own surrounding
+    whitespace, empty lines dropped, every other character kept. A reason can hold git's own two-line message
+    (git data naming an extension this git does not know); its words are not changed here."""
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _store_finding_for_a_reader(roots: Roots) -> Optional[StoreFinding]:
+    """The store's finding (``store_finding``) as a command that only READS takes it: ``None`` when the chain
+    itself cannot be asked — it raises ``OSError`` (a root that can be searched but not listed), ``RuntimeError``
+    (a symlink loop, from ``Path.resolve``) or ``UnicodeDecodeError`` (a branch name that is not UTF-8). The
+    reader then goes on as before step 3.2, with no finding: its loads say what is wrong, or the summary prints —
+    asking first makes no ending worse (contract 7.1). Nothing else is caught: a ``gitio.StoreError`` stays
+    visible. The writers ask the same chain and crash there, on both engines: their answer is T-191's."""
+    try:
+        return store_finding(roots)
+    except (OSError, RuntimeError, UnicodeDecodeError):
+        return None
+
+
+def _refuse_a_fetch_under(finding: Optional[StoreFinding], *, roots: Roots, registry_path: Path) -> None:
+    """``--region`` under a finding, in the handoff's order: the register loads (a failed load is refused in
+    the finding's sentence), a schema-1 register keeps its own refusal, then ANY finding refuses. Nothing is
+    fetched, not even the ``base:`` line."""
+    if finding is not None:
+        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)
+        raise StoreUnusable(finding.reason)
 
 
 def _fetch(args) -> str:
     """`--region`: the handoff's register (`--registry`, else the tracking root's) — never
-    resume.yaml's `registry:`, or the base handed out here could be one the handoff cannot reproduce."""
+    resume.yaml's `registry:`, or the base handed out here could be one the handoff cannot reproduce.
+    The command line is read before the store refuses anything (as before step 3.2: two arcs named say so)."""
     roots = resolve_roots(Path(args.repo_root or _default_repo_root()))
     registry_path = Path(args.registry) if args.registry else roots.registry
-    return fetch_region(roots, registry_path, args.region, _arc_named(args)).render()
+    arc = _arc_named(args)
+    _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)
+    return fetch_region(roots, registry_path, args.region, arc).render()
 
 
 def _render(args) -> str:
     roots, config_path = _resolve_paths(args)
-    config = load_resume_config(config_path)
+    finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 3.2)
+    config = _load_resume_config(config_path, finding=finding)
     registry_path = _resolve_registry(args, roots, config)
-    return _render_all(config, _build_context(args, roots, registry_path, _arc_named(args))) + "\n"
+    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)
+    return _render_all(config, ctx, warning=_warning_lines(finding)) + "\n"
 
 
 def main(argv=None) -> int:
