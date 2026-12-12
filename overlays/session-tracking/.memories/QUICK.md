@@ -43,11 +43,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2224 in the package (21 skipped; measured 2026-12-12, after step 3.2, its fix round,
-  T-190 and T-193 — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2249 in the package (21 skipped; 2224 measured 2026-12-12 after T-177, plus the 25 of
+  `test_process_environment.py` — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 808 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
+  mutation table 812 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
   82 minutes); since then only the rows touched were run (the fix round 25/25 plus 46/46 flagged
   rows; T-190 17/17 new plus 7/7 re-anchored) — **a whole run is owed**
   (`overlays/scripts/mutate-goldens.sh`: about 3 s a row, but the XR and XU rows each run a
@@ -152,7 +152,8 @@ state here since November. A compaction is owed; until then the newest bullets a
 - **The folder a command is given decides which repository git answers for (T-177, built 2026-12-12,
   `14d225e`):** `gitenv.git_environment()` — the process's environment without the variables that name a
   repository — is the `env=` of all 18 processes the engine starts (`run:` steps included). **Every new
-  process start passes it**: no test fails on one that does not (T-200, the tests are owed).
+  process start passes it**, spelled as that call: `tests/test_process_environment.py` scans the source
+  (rows GE1–GE4). What a command then DOES under another repository's variables has no test (T-200).
 - **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
   every command's project is its work tree's TOP, and a path the user can spell is compared by
   IDENTITY.** Open: a root spelled in another case below

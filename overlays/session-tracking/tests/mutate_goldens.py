@@ -901,6 +901,9 @@ TPI_EVERY_FLAG_SUB = (_ids(TPI_FLAG_SUB, "default-root", "git-config", "environm
 TPI_EVERY_WORKING_FOLDER = (_ids(TPI_WORKING_FOLDER, "default-root", "git-config", "environment")
                             | _ids(TPI_S1_DEFAULT, "working-folder"))
 
+TPE = "test_process_environment.py"
+TPE_EVERY_START = "test_every_process_the_engine_starts_gets_the_clean_environment"
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -3908,6 +3911,18 @@ MUTATIONS = [
      "    git = SubprocessGit(repo_root)\n",
      "    git = SubprocessGit(Path(args.repo_root).absolute() if args.repo_root else repo_root)\n",
      {TPI_HANDOFF}, TPI),
+    # ---- every process start passes the clean environment (T-177's guard, T-200): a source scan, so one mechanism —
+    # four ways to lose it, each reddening the one test that reads the real source
+    ("GE1 the question which folder is the project loses its environment", ROOTS,
+     '                            encoding="utf-8", env=git_environment())\n', '                            encoding="utf-8")\n',
+     {TPE_EVERY_START}, TPE),
+    ("GE2 the adapter's commands are given the inherited environment", GITIO,
+     "            check=True, env=git_environment(),\n", "            check=True, env=os.environ,\n",
+     {TPE_EVERY_START}, TPE),
+    ("GE3 a run: step loses its environment", STEPS,
+     'errors="replace", env=git_environment(),\n', 'errors="replace",\n', {TPE_EVERY_START}, TPE),
+    ("GE4 a starter is imported by its bare name", HARVEST_PY,
+     "import subprocess\n", "import subprocess\nfrom subprocess import run\n", {TPE_EVERY_START}, TPE),
 ]
 
 
