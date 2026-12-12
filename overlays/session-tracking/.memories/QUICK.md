@@ -43,11 +43,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2249 in the package (21 skipped; 2224 measured 2026-12-12 after T-177, plus the 25 of
-  `test_process_environment.py` — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2481 in the package (21 skipped; measured 2026-12-12 on the live tree, after step 3.3 and
+  T-201 — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 812 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
+  mutation table 928 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
   82 minutes); since then only the rows touched were run (the fix round 25/25 plus 46/46 flagged
   rows; T-190 17/17 new plus 7/7 re-anchored) — **a whole run is owed**
   (`overlays/scripts/mutate-goldens.sh`: about 3 s a row, but the XR and XU rows each run a
@@ -154,6 +154,14 @@ state here since November. A compaction is owed; until then the newest bullets a
   repository — is the `env=` of all 18 processes the engine starts (`run:` steps included). **Every new
   process start passes it**, spelled as that call: `tests/test_process_environment.py` scans the source
   (rows GE1–GE4). What a command then DOES under another repository's variables has no test (T-200).
+- **A sync tool's conflicted copy (`context-LAPTOP.md`) is refused or warned of (step 3.3, 2026-12-12, `ff4241a`; AB-D28):**
+  `conflicts.py` says what one is (an owned file's stem, a separator, more, the same extension; not what git
+  tracks) and whom it stops (`partition`: a copy refuses a command that USES its original). Schema 2 only. A
+  handoff uses the shared files, its own arc's (no arc: `sessions/`) and any task file it ticks a task in;
+  `bind` the `arc.yaml`; `close` the arc's files, and the shared task file when tasks move; `--region` its own
+  file. `start` and `adopt` use none and only warn. Every other copy is one sentence in `warnings`, or a `!` line.
+  One git process, and only when a name matches. `init --fresh-history` leaves copies out and names them (T-201).
+  `tests/test_conflicts.py`, `test_conflicted_copies.py` (about 30 s), `test_fresh_history_copies.py`; rows CF1–CF110, FH1–FH6.
 - **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
   every command's project is its work tree's TOP, and a path the user can spell is compared by
   IDENTITY.** Open: a root spelled in another case below

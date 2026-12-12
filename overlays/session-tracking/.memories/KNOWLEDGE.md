@@ -301,6 +301,11 @@ Around it:
 - `fileio.py` — the ONE read path and ONE write path (step 0.5): UTF-8 always, temp-and-rename
   writes (`<target>.st-tmp`). `console.py` — UTF-8 stdout/stderr. Two AST scans in
   `tests/test_fileio.py` fail on any file I/O, or subprocess decoding, in the platform encoding.
+- `conflicts.py` (step 3.3) — top-level, because the handoff, `arcs/`, `resume/` and `store/init` all ask it.
+  `owned_files(root, the register AS LOADED)` → `conflicted_copies` / `copies_beside` → `partition(copies,
+  owners=, files=)`. `schema2.admit(payload, …)` is `resolve` plus this check: call `admit`, not `resolve`, where a
+  handoff may run. What cannot be told raises `CopiesUnknown`: the handoff, `bind`, `close` and `--region` refuse,
+  `start` and `adopt` warn, the summary goes on. A folder that cannot be listed shows no copy.
 - `resume/` — `config.py` (resume.yaml schema) + `steps.py` (step kinds) + `cli.py`
   (`st-resume`). `resume.sh` is its shim.
 
@@ -769,6 +774,18 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **`Path.absolute()` keeps `..`**: `work_tree_top("..")` is `<cwd>/..`, and whatever takes the project's
   `.name` or `.parent` (`lifecycle.worktree_path`) sees `..` (T-195). And `.strip()` on a path git prints
   eats a folder name's own trailing space: remove one newline.
+- **Whether git tracks a file cannot be asked by its name alone on a case-insensitive disk** (step 3.3; git
+  2.34.1, measured over three spellings of five files). `ls-files -- <name>` calls a tracked file untracked when its
+  letter case changed; `--others` is worse: under a folder spelled otherwise it MISSES a file that IS untracked.
+  Right in every cell: ask for the names without regard to case from the repository's top
+  (`:(top,icase,glob)**/<name>` — even under `icase` git matches the folder it runs in by case) and compare by
+  `lstat`. `GIT_LITERAL_PATHSPECS` in the shell silently empties such a pathspec: pass `--no-literal-pathspecs`.
+- **A disk question inside a loop over pairs is felt on drvfs, and no correctness test says so** (step 3.3): the
+  same lookup was right in every cell and took `st-resume` from 0.8 s to 2.1 s with 20 arcs. Count the lookups in
+  a test; do not time them.
+- **A check that looks in MORE folders than its command did can stop it with nothing wrong** (step 3.3): an
+  unlistable folder of another arc refused every handoff, and 60 of 60 rows said nothing. Run the previous engine
+  in that state first, then the new one.
 - **On drvfs two capture files whose names differ only in case are ONE file** — a reviewer's `sub` and
   `SUB` captures overwrote each other and the comparison was void (2026-12-12).
 - **`pytest --basetemp F` empties F first** (pytest 9.0.2, `getbasetemp` calls `rm_rf`): never point it at
