@@ -332,6 +332,21 @@ is written: `.claude/local/session-arcs-phase3/briefs/T-177-T-190-fix.md`. Packa
 Filed: T-194 to T-199. Next: T-177, then T-194 to T-196, the whole mutation table, then 3.3's open
 choices. *(T-132 compaction still owed.)*
 
+Session 156 (2026-12-12): **Session-arcs — T-177 FIXED, step 3.3 BUILT and live (AB-D28), T-201 built, T-200's
+structural half built; pushed.** **T-177:** every process the engine starts runs without the variables that name
+a repository (`gitenv.git_environment`), so a handoff from inside `git rebase --exec` is safe again. Its builder
+was stopped by a safety classifier while writing the TESTS (the third; `src/` was done): the user ruled to land
+it without them — T-200 keeps the behaviour tests, how they get written is theirs to decide. **Step 3.3:** a sync
+tool's conflicted copy (`context-LAPTOP.md`) refuses a handoff that uses the file, warns otherwise; five rulings,
+the fifth against a choice I had kept without saying so (a ticked task CAN edit another arc's file). Built in a
+scratch COPY, never in the live checkout, then landed file by file — reviewed by three agents who had not read
+the builder's report (27 findings, 25 reproduced), fixed, every finding re-run, the fixes reviewed again. **Both
+proposed fixes for one defect were wrong, shown by measuring first:** `git ls-files --others` misses a real copy
+under a folder spelled in another letter case. 11 agents, none stopped, about 2.7M subagent tokens. Package suite
+2224 → **2481**; mutation table 808 → **928** rows, none stale; the WHOLE table is still owed. Next: the T-190
+fixes (T-194 to T-196; the brief is written, the user was asked and had not said), then the whole table, the
+wording slice (T-175), the Exit. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
