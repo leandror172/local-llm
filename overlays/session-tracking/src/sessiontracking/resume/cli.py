@@ -29,7 +29,6 @@ it raises where the previous engine's loads answered — is read as NO finding (
 
 import argparse
 import datetime
-import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
@@ -38,7 +37,9 @@ from sessiontracking.console import use_utf8_output
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, parse_arc
 from sessiontracking.arcs.keys import refs_hold_arcs
-from sessiontracking.roots import Roots, RootError, check_v1_register_fits, register_root, resolve_roots
+from sessiontracking.roots import (
+    Roots, RootError, check_v1_register_fits, register_root, resolve_roots, work_tree_top,
+)
 from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
 )
@@ -61,14 +62,10 @@ class ArcSummaryRefusal(Exception):
     """The summary cannot be made for the arc named; the message says what to change."""
 
 
-def _default_repo_root() -> str:
-    try:
-        return subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, encoding="utf-8", check=True,
-        ).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return str(Path.cwd())
+def _project(args) -> Path:
+    """The project (T-190): the top of the work tree ``--repo-root`` names, else of the one the command runs in
+    (``roots.work_tree_top``) — the summary's and the fetch's one answer."""
+    return work_tree_top(Path(args.repo_root) if args.repo_root else Path.cwd())
 
 
 def _parse_args(argv):
@@ -87,7 +84,7 @@ def _parse_args(argv):
 
 
 def _resolve_paths(args) -> tuple[Roots, Path]:
-    roots = resolve_roots(Path(args.repo_root or _default_repo_root()))
+    roots = resolve_roots(_project(args))
     return roots, Path(args.config or roots.resume_config)
 
 
@@ -246,7 +243,7 @@ def _fetch(args) -> str:
     """`--region`: the handoff's register (`--registry`, else the tracking root's) — never
     resume.yaml's `registry:`, or the base handed out here could be one the handoff cannot reproduce.
     The command line is read before the store refuses anything (as before step 3.2: two arcs named say so)."""
-    roots = resolve_roots(Path(args.repo_root or _default_repo_root()))
+    roots = resolve_roots(_project(args))
     registry_path = Path(args.registry) if args.registry else roots.registry
     arc = _arc_named(args)
     _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)

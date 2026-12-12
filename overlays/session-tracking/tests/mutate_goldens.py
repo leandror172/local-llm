@@ -876,6 +876,31 @@ XU_UNASKABLE = (_ids(XU_LOOP_IN_REPO, "summary", "region") | _ids(XU_LOOP_EXTERN
                 | _ids(XU_EMPTY_UNLISTED, *XU_COMMANDS) | _ids(XU_FILES_UNLISTED, *XU_COMMANDS)
                 | _ids(XU_NOT_UTF8, *XU_COMMANDS))
 
+# ---- T-190: every command takes the work tree's TOP; paths compared by IDENTITY (test_project_identity.py) ----------
+# Every prediction written before the rows' first run.
+TPI = "test_project_identity.py"
+TPI_SYMLINK = "test_a_top_named_through_a_symlink_keeps_the_spelling_it_was_given"
+TPI_WORKING_FOLDER = "test_a_working_folder_below_the_top_ends_as_the_top"
+TPI_FLAG_SUB = "test_a_subdirectory_named_by_the_flag_ends_as_the_top"
+TPI_CASE = "test_a_letter_case_door_ends_as_the_true_case"
+TPI_S1_DEFAULT = "test_a_schema_1_project_named_below_its_top_ends_as_the_top"
+TPI_S1_CONFIG = "test_a_schema_1_root_named_another_way_is_still_the_default"
+TPI_RELATIVE = "test_a_relative_flag_ends_as_the_top_it_names"
+TPI_WORKTREE = "test_a_worktree_started_below_the_top_is_the_tops_sibling"
+TPI_HANDOFF = "test_a_schema_1_handoff_named_below_its_top_commits_as_through_the_top"
+TPI_INIT = "test_an_init_door_in_another_case_ends_as_the_true_case"
+#: The six letter-case doors (flag, working folder, root value) x the two configured roots, by their ids.
+TPI_EVERY_CASE = _ids(TPI_CASE, *(f"{door}-{root}" for door in ("flag", "working-folder", "root-value")
+                                   for root in ("git-config", "environment")))
+#: The schema-1 doors through which the project or its value is spelled in another case.
+TPI_S1_CASE = _ids(TPI_S1_CONFIG, "working-folder-in-another-case", "root-value-in-another-case")
+#: Every door the FLAG names below the top, in each world that has one (schema 2 x 3 roots; schema 1 x 2).
+TPI_EVERY_FLAG_SUB = (_ids(TPI_FLAG_SUB, "default-root", "git-config", "environment") | _ids(TPI_S1_DEFAULT, "flag")
+                      | _ids(TPI_S1_CONFIG, "flag-below-the-top"))
+#: Every door that runs from below the top with NO flag (schema 2 x 3 roots; schema 1 at the default).
+TPI_EVERY_WORKING_FOLDER = (_ids(TPI_WORKING_FOLDER, "default-root", "git-config", "environment")
+                            | _ids(TPI_S1_DEFAULT, "working-folder"))
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -976,8 +1001,9 @@ MUTATIONS = [
      {"test_an_empty_value_means_not_set_and_falls_through[]",
       "test_an_empty_value_means_not_set_and_falls_through[   ]",
       "test_an_empty_value_means_not_set_and_falls_through[\\t\\n]"}, "test_roots.py"),
+    # re-anchored by T-190 (`is_default` asks `roots.same_folder`): the same drift — the raw spelling compared
     ("T6 is_default without resolve()", ROOTS,
-     "return self.tracking.resolve() == (self.project / DEFAULT_DIRNAME).resolve()",
+     "return same_folder(self.tracking, self.project / DEFAULT_DIRNAME)",
      "return self.tracking == self.project / DEFAULT_DIRNAME",
      {"test_v1_guard_accepts_the_default_however_it_is_spelled[sub/../.claude]"}, "test_roots.py"),
     ("T7 no ~ expansion", ROOTS,
@@ -1041,9 +1067,11 @@ MUTATIONS = [
      "        paths.append(roots.project / roots.archive.relative_to(roots.project))\n",
      {f"test_a_handoff_commits_to_the_store_and_nowhere_else[{layout}]"
       for layout in ("external", "external-via-symlink")}, "test_store_seam.py"),
+    # re-anchored by T-190 (the adapter places a path by identity, `roots.relative_parts`): the drift is the same —
+    # the path compared with the root by its raw spelling, never resolved
     ("S2 the adapter roots paths without resolving them", GITIO,
-     "                specs.append(path.resolve().relative_to(root).as_posix())\n",
-     "                specs.append(path.relative_to(root).as_posix())\n",
+     "            parts = relative_parts(path, root)\n",
+     "            parts = path.relative_to(root).parts if path.is_relative_to(root) else None\n",
      {f"{test}[external-via-symlink]" for test in SEAM_TESTS}, "test_store_seam.py"),
     ("S3 the adapter takes a relative path, as before 0.6", GITIO,
      '                raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")\n',
@@ -1764,9 +1792,10 @@ MUTATIONS = [
      {"test_the_boundary_a_handoff_records_is_the_one_harvest_reads", ARC_WRITES, ARC_SECOND},
      "test_handoff_v2.py"),
     # ---- found by the second advisor review: guards that no test could make fail ----
+    # re-anchored by T-190 (harvest's `_project` asks `roots.git_work_tree_top`): the same drift — no top asked
     ("X8 an arc is looked up from the folder the command runs in", HARVEST_PY,
-     "            project = repo_root if args.repo_root else work_tree_top(repo_root)\n",
-     "            project = repo_root\n",
+     "        return git_work_tree_top(given)\n",
+     "        return given\n",
      {"test_an_arc_is_found_from_a_subfolder_with_no_repo_root",
       "test_outside_any_repository_an_arc_harvest_says_so"}, "test_harvest_arc.py"),
     # ---- an amend is not the subject boundary (AB-D21 (6)); predictions written before the run ----
@@ -2354,8 +2383,9 @@ MUTATIONS = [
     ("SS28 the checks run only once something was created", LIFECYCLE,
      "    _check_new(here, key, name)\n    point = branch_point(here.project, from_ref)\n",
      "    point = branch_point(here.project, from_ref)\n", {TS_KEY, TS_NAME}, SST),
+    # SS29 and SE9 re-anchored by T-190 (`_project_root` asks `roots.git_work_tree_top`; same drifts)
     ("SS29 the repository is the folder st-arc runs in", ARC_CLI,
-     "    return Path(done.stdout.strip())\n", "    return Path.cwd()\n", {TS_SUB}, SST),
+     "        return git_work_tree_top(Path.cwd())\n", "        return Path.cwd()\n", {TS_SUB}, SST),
     # adopt and bind (test_arc_adopt_bind.py)
     ("SB1 rollback leaves the new files staged (adopt)", LIFECYCLE,
      "    undo.push(\"unstage the new files\", lambda: checkout.store.unstage_new(paths))\n", "", {A_REJECT}, SAB),
@@ -2501,7 +2531,7 @@ MUTATIONS = [
      "        return self.roots.tracking / self.register.layout.arcs\n", "        return self.roots.tracking / \"arcs\"\n",
      {"test_the_arcs_folder_is_the_layouts"}, SEN),
     ("SE9 outside any repository the cwd is taken for one", ARC_CLI,
-     "    if done.returncode != 0:\n        raise NotARepository(", "    if False:\n        raise NotARepository(",
+     "        return git_work_tree_top(Path.cwd())\n", "        return work_tree_top(Path.cwd())\n",
      {"test_outside_any_repository_st_arc_says_so"}, SEN),
     # ---- st-arc close (step 1.8, slice C) — every set predicted BEFORE the first run ----
     # the extent (locator.open_task_extents)
@@ -3074,8 +3104,8 @@ MUTATIONS = [
     ("XS22 --fresh-history over no store makes one", STORE_INIT,
      "        if fresh:\n            raise FolderRefusal(_nothing_to_replace(folder))\n        return Decision.create(",
      "        return Decision.create(", {"test_a_fresh_history_with_no_store_is_refused"}, TXI),
-    ("XS23 the pointer never names this folder already", STORE_INIT,
-     "    if _same(current, external):\n", "    if False:\n",
+    ("XS23 the pointer never names this folder already", STORE_INIT,   # re-anchored by T-190 (`same_folder`)
+     "    if same_folder(current, external):\n", "    if False:\n",
      {XS_SECOND_RUN, XS_FRESH, XS_FRESH_INIT_FAILS, XS_OWN_DATA}, TXI),
     ("XS24 a re-pointed clone is not told", STORE_INIT,
      "        return POINTER_REPOINTED, raw, [f\"", "        return POINTER_REPOINTED, raw, [] if True else [f\"",
@@ -3183,8 +3213,9 @@ MUTATIONS = [
      "    if True:\n        return roots.handoff_runs\n",
      {XH_NO_ARC, XH_HEAD, XH_AMEND, XH_ABORT, XH_WORKTREE, XH_OTHER_WORKTREE, XH_RUNS, XH_RUNS_WORKTREE,
       XH_RUNS_NO_CLONE} | _ids(XH_PROMOTE_REFUSED, "folder-gone"), TXH),
-    ("XH11 is_external inverted", ROOTS,
-     "        return not _within(self.tracking, self.project)\n", "        return _within(self.tracking, self.project)\n",
+    ("XH11 is_external inverted", ROOTS,   # re-anchored by T-190 (`is_external` asks `roots.relative_parts`)
+     "        return relative_parts(self.tracking, self.project) is None\n",
+     "        return relative_parts(self.tracking, self.project) is not None\n",
      (XH_EVERY - {XH_ON_MAIN} - XH_DETACHED) | XH_ROUND_2, TXH),
     ("XH12 st-handoff never asks whether a register it read sits in a usable store", HANDOFF_CLI,
      "        check_v1_register_fits(roots, register)\n        # Schema 2 at any root; schema 1 only at the in-repo "
@@ -3810,6 +3841,73 @@ MUTATIONS = [
      "        return StoreFinding(another_work_tree)\n", _ids(XU_T185, *XU_SUMMARIES), TXU),
     ("XU14 check_usable_store no longer refuses a finding", STORE_USABLE,
      "        raise StoreUnusable(finding.reason)\n", "        pass\n", {SU_IN_REPO, SU_DETACHED, SU_UNTAKEN}, TSU),
+    # ---- T-190 (test_project_identity.py): the spelling comparison put back at each C-site --------------------------
+    ("TI1 is_default compares the resolved spellings (C1)", ROOTS,
+     "        return same_folder(self.tracking, self.project / DEFAULT_DIRNAME)\n",
+     "        return self.tracking.resolve() == (self.project / DEFAULT_DIRNAME).resolve()\n", TPI_S1_CASE, TPI),
+    # a case door misread as external: st-resume warns/refuses, and schema 1's handoff and st-arc meet T-185's refusal
+    ("TI2 is_external compares the resolved spellings (C2)", ROOTS,
+     "        return relative_parts(self.tracking, self.project) is None\n",
+     "        return not self.tracking.resolve().is_relative_to(self.project.resolve())\n",
+     TPI_EVERY_CASE | TPI_S1_CASE, TPI),
+    ("TI3 init's 'inside' compares the resolved spellings (C3: C4 and C6)", STORE_INIT,
+     "    return relative_parts(path, root) is not None\n",
+     "    return Path(path).resolve() == Path(root).resolve() or Path(root).resolve() in Path(path).resolve().parents\n",
+     _ids(TPI_INIT, "store-inside-the-project", "project-in-another-case", "git-data-inside-the-store"), TPI),
+    ("TI4 init's --git-data is compared with the store's by spelling (C7, the git data)", STORE_INIT,
+     "    if explicit is not None and not same_folder(explicit, data):\n",
+     "    if explicit is not None and not Path(explicit).resolve() == Path(data).resolve():\n",
+     _ids(TPI_INIT, "its-git-data-again"), TPI),
+    ("TI5 init's pointer is compared with --external by spelling (C7, the pointer)", STORE_INIT,
+     "    if same_folder(current, external):\n", "    if Path(current).resolve() == Path(external).resolve():\n",
+     _ids(TPI_INIT, "the-store-again"), TPI),
+    ("TI6 the adapter's pathspec compares the resolved spellings (C9)", GITIO,
+     "            parts = relative_parts(path, root)\n",
+     "            parts = path.resolve().relative_to(root).parts if path.resolve().is_relative_to(root) else None\n",
+     TPI_EVERY_CASE, TPI),
+    ("TI7 harvest's drop filter compares the resolved spellings (C10)", HARVEST_PY,
+     "    parts = relative_parts(roots.tracking, work_tree_top(roots.project))\n",
+     "    top = work_tree_top(roots.project).resolve()\n"
+     "    parts = roots.tracking.resolve().relative_to(top).parts if roots.tracking.resolve().is_relative_to(top) else None\n",
+     TPI_EVERY_CASE, TPI),
+    # ---- T-190: the normalization skipped at each derivation site ----------------------------------------------------
+    ("TI8 st-handoff takes --repo-root as given (D2)", HANDOFF_CLI,
+     "    repo_root = work_tree_top(Path(args.repo_root)) if args.repo_root else _default_repo_root()\n",
+     "    repo_root = Path(args.repo_root).absolute() if args.repo_root else _default_repo_root()\n",
+     TPI_EVERY_FLAG_SUB | {TPI_HANDOFF}, TPI),
+    ("TI9 st-handoff with no flag takes the working folder (D1)", HANDOFF_CLI,
+     "    return work_tree_top(Path.cwd())\n", "    return Path.cwd()\n", TPI_EVERY_WORKING_FOLDER, TPI),
+    ("TI10 st-arc takes --repo-root as given (D3, and so worktree_path's project)", ARC_CLI,
+     "        return work_tree_top(Path(repo_root))\n", "        return Path(repo_root).absolute()\n",
+     TPI_EVERY_FLAG_SUB | {TPI_WORKTREE}, TPI),
+    ("TI11 st-arc with no flag takes the working folder (D3)", ARC_CLI,
+     "        return git_work_tree_top(Path.cwd())\n", "        return Path.cwd()\n", TPI_EVERY_WORKING_FOLDER, TPI),
+    # the flag as given, NOT made absolute — st-resume as it was (T-184's traceback comes back with `.` and `..`)
+    ("TI12 st-resume takes --repo-root as given (D5, D6)", RESUME_CLI,
+     "    return work_tree_top(Path(args.repo_root) if args.repo_root else Path.cwd())\n",
+     "    return Path(args.repo_root) if args.repo_root else work_tree_top(Path.cwd())\n",
+     TPI_EVERY_FLAG_SUB | _ids(TPI_RELATIVE, "dot", "dot-dot"), TPI),
+    ("TI13 st-resume with no flag takes the working folder (D4)", RESUME_CLI,
+     "    return work_tree_top(Path(args.repo_root) if args.repo_root else Path.cwd())\n",
+     "    return work_tree_top(Path(args.repo_root)) if args.repo_root else Path.cwd()\n",
+     TPI_EVERY_WORKING_FOLDER, TPI),
+    # plain st-harvest prints the same from a subfolder (git log is repo-wide); with --arc a configured root is still
+    # found from `sub`, so only the default root's and schema 1's arc harvest move
+    ("TI14 st-harvest takes --repo-root as given (D7, D8)", HARVEST_PY,
+     "    return work_tree_top(given)\n", "    return given\n",
+     _ids(TPI_FLAG_SUB, "default-root") | _ids(TPI_S1_DEFAULT, "flag") | _ids(TPI_S1_CONFIG, "flag-below-the-top"), TPI),
+    ("TI15 st-rotate takes --repo-root, or the working folder, as given (D9, D10)", ROTATE_PY,
+     "        roots = resolve_roots(work_tree_top(project))\n", "        roots = resolve_roots(project.absolute())\n",
+     _ids(TPI_FLAG_SUB, "default-root") | _ids(TPI_WORKING_FOLDER, "default-root") | _ids(TPI_S1_DEFAULT, "flag",
+     "working-folder") | _ids(TPI_S1_CONFIG, "flag-below-the-top"), TPI),
+    ("TI16 a top is spelled as git answers it, not as given", ROOTS,
+     "    return Path(path).absolute() if same_folder(path, top) else Path(top)\n", "    return Path(top)\n",
+     {TPI_SYMLINK}, TPI),
+    # the consumer copy: the schema-1 adapter rooted at the flag as given while the roots hang off the top
+    ("TI17 the schema-1 handoff's git adapter keeps --repo-root as given (D2')", HANDOFF_CLI,
+     "    git = SubprocessGit(repo_root)\n",
+     "    git = SubprocessGit(Path(args.repo_root).absolute() if args.repo_root else repo_root)\n",
+     {TPI_HANDOFF}, TPI),
 ]
 
 

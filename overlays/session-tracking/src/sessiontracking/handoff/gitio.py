@@ -11,8 +11,10 @@
 # external store (this class pointed at the tracking folder) all use this one class.
 
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable, List, Optional, Sequence, Tuple
+
+from sessiontracking.roots import relative_parts
 
 
 class StoreError(Exception):
@@ -37,20 +39,21 @@ class SubprocessGit:
     def _pathspecs(self, paths: Iterable) -> List[str]:
         """Each absolute path as a pathspec relative to this repository's root.
 
-        Both sides are resolved, so a path reached through a symlink still roots correctly
-        (``~/workspaces`` -> ``/mnt/i/workspaces`` on the dev machine). A relative path is
-        refused, never guessed at: read against the wrong root, git reports a missing file as
-        clean, and the precondition passes vacuously.
+        The path is placed by IDENTITY (``roots.relative_parts``; T-190), so a path reached through a
+        symlink (``~/workspaces`` -> ``/mnt/i/workspaces`` on the dev machine) or spelled in another letter
+        case on a case-insensitive filesystem still roots correctly. A relative path is refused, never
+        guessed at: read against the wrong root, git reports a missing file as clean, and the
+        precondition passes vacuously.
         """
         root = Path(self.repo_root).resolve()
         specs = []
         for path in map(Path, paths):
             if not path.is_absolute():
                 raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")
-            try:
-                specs.append(path.resolve().relative_to(root).as_posix())
-            except ValueError:
-                raise StoreError(f"{path} is outside the store at {root}") from None
+            parts = relative_parts(path, root)
+            if parts is None:
+                raise StoreError(f"{path} is outside the store at {root}")
+            specs.append(PurePosixPath(*parts).as_posix())
         return specs
 
     def is_clean(self, paths: Iterable) -> bool:

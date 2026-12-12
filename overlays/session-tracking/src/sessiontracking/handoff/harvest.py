@@ -59,7 +59,7 @@ import argparse
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
 from sessiontracking.arc import ArcError, load_arc
@@ -67,7 +67,10 @@ from sessiontracking.console import use_utf8_output
 from sessiontracking.register import (
     Register, RegistryError, arc_metadata_file, load_register, shared_sessions_folder,
 )
-from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
+from sessiontracking.roots import (
+    NotInAWorkTree, RootError, Roots, check_v1_register_fits, git_work_tree_top, relative_parts, resolve_roots,
+    work_tree_top,
+)
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
 #: The title both engines give an amend's commit: ``orchestrator._commit_message`` (schema 1) and
@@ -198,21 +201,16 @@ def is_ancestor(repo_root: Path, sha: str) -> bool:
     return done.returncode == 0
 
 
-def work_tree_top(folder: Path) -> Path:
-    """The top of the git work tree ``folder`` is in. Raises ``GitError`` outside any."""
-    return Path(run_git(folder, "rev-parse", "--show-toplevel").strip())
-
-
 def written_by_a_handoff(roots: Roots, register: Register) -> Callable[[str], bool]:
     """Whether a path — as git names it, relative to the work tree's top — is a file a schema-2
     handoff writes: a shared role's file, or anything under the layout's arcs or sessions folder
     (an arc's role files, its ``arc.yaml`` and its entries are all under the first; the no-arc
     entries and ``LATEST`` under the second). Nothing is, when the tracking root lies outside the
     repository: no commit of this history can touch it."""
-    try:
-        root = roots.tracking.resolve().relative_to(work_tree_top(roots.project).resolve()).as_posix()
-    except ValueError:
+    parts = relative_parts(roots.tracking, work_tree_top(roots.project))
+    if parts is None:
         return lambda name: False
+    root = PurePosixPath(*parts).as_posix()
     base = "" if root == "." else f"{root}/"
     files = {base + role["file"] for role in register.values() if role["scope"] == "shared"}
     folders = (f"{base}{register.layout.arcs}/", f"{base}{shared_sessions_folder(register)}/")
@@ -262,6 +260,17 @@ def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[
     return 0
 
 
+def _project(args) -> Path:
+    """The PROJECT root (T-190): the top of the work tree ``--repo-root`` names, else of the one the command runs
+    in — its symlinks resolved first, as harvest always took it. The arc's files hang off the project, so with
+    ``--arc`` and no ``--repo-root`` a folder in no work tree is refused (``NotInAWorkTree``, git's words) — not
+    looked for under the folder the command happens to run in."""
+    given = (args.repo_root or Path(".")).resolve()
+    if args.arc is not None and args.repo_root is None:
+        return git_work_tree_top(given)
+    return work_tree_top(given)
+
+
 def main(
     argv: Optional[Sequence[str]] = None,
     *,
@@ -287,18 +296,14 @@ def main(
     parser.add_argument("--arc", default=None, metavar="NAME")
     args = parser.parse_args(argv)
 
-    repo_root = (args.repo_root or Path(".")).resolve()
+    try:
+        repo_root = _project(args)
+    except NotInAWorkTree as exc:
+        print(f"st-harvest: {str(exc).strip() or 'not inside a git repository'}", file=err)
+        return 2
 
     if args.arc is not None:
-        # The arc's files hang off the PROJECT root. Given no --repo-root that is the work tree's
-        # top, as for st-handoff — not the folder the command happens to run in, where the register
-        # would be looked for under a subfolder and reported missing.
-        try:
-            project = repo_root if args.repo_root else work_tree_top(repo_root)
-        except GitError as exc:
-            print(f"st-harvest: {exc.stderr.strip() or 'not inside a git repository'}", file=err)
-            return 2
-        done = _harvest_arc(project, args.arc, out, err)
+        done = _harvest_arc(repo_root, args.arc, out, err)
         if done is not None:
             return done
 

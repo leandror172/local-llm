@@ -17,7 +17,6 @@ import datetime
 from dataclasses import dataclass
 import json
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -35,7 +34,7 @@ from sessiontracking.handoff.mechanics import current_session_number as _current
 from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.handoff import schema2
 from sessiontracking.handoff.guards import BranchError
-from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots
+from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots, work_tree_top
 from sessiontracking.store.usable import check_usable_store
 
 #: The register schemas the handoff runs.
@@ -60,14 +59,8 @@ def _parse_args(argv=None):
 
 
 def _default_repo_root() -> Path:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, encoding="utf-8", check=True,
-        )
-        return Path(result.stdout.strip())
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return Path.cwd()
+    """The top of the work tree the command runs in (``roots.work_tree_top`` of the cwd; T-190)."""
+    return work_tree_top(Path.cwd())
 
 
 def _resolve_registry(args, roots: Roots) -> Path:
@@ -426,8 +419,8 @@ def _load_register(args, roots: Roots):
 
 def main(argv=None) -> int:
     args = _parse_args(argv)
-    # Absolute at the boundary: the git adapter takes absolute paths only (step 0.6).
-    repo_root = Path(args.repo_root or _default_repo_root()).absolute()
+    # The work tree's TOP, absolute at the boundary (T-190): the git adapter takes absolute paths only (step 0.6).
+    repo_root = work_tree_top(Path(args.repo_root)) if args.repo_root else _default_repo_root()
     try:
         roots = resolve_roots(repo_root)
         register = _load_register(args, roots)

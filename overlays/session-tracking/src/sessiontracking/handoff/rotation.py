@@ -27,7 +27,7 @@ from typing import List, Optional, Sequence, TextIO
 from sessiontracking import fileio
 from sessiontracking.console import use_utf8_output
 from sessiontracking.register import RegistryError, load_register
-from sessiontracking.roots import RootError, Roots, check_default_root, resolve_roots
+from sessiontracking.roots import RootError, Roots, check_default_root, resolve_roots, work_tree_top
 
 SLUG_MAX = 40
 
@@ -223,7 +223,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
             return 1
         project, args = Path(args[1]), args[2:]
     try:
-        roots = resolve_roots(project.absolute())
+        roots = resolve_roots(work_tree_top(project))
         if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:
             raise RootError(
                 "this repository's register is schema 2: every session is written as a file of "

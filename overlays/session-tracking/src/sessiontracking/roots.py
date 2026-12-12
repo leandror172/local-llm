@@ -18,6 +18,13 @@ joined to the PROJECT root, while code-owned paths (rotation, run logs) follow t
 any other root would send one handoff's writes to two places. ``check_v1_register_fits`` refuses that
 (AB-D10). Register schema 2 joins its ``file:`` paths to the tracking root instead, so it fits any
 root: ``register_root`` is the one place that says which root a register's paths hang off.
+
+**The project is the TOP of the work tree a command names, and two paths are compared by IDENTITY (T-190, ruled
+2026-12-11).** Every command takes ``work_tree_top`` of its ``--repo-root`` (else of the folder it runs in): a
+subdirectory becomes its top, and a top keeps the spelling it was given. "Are these one folder" is
+``same_folder`` and "is this inside that" is ``relative_parts`` — the inode, never the spelling: on a
+case-insensitive filesystem ``/mnt/i/WORKSPACES/x`` and ``/mnt/i/workspaces/x`` are one folder, and an in-repo
+root named in another letter case is still in-repo.
 """
 
 from __future__ import annotations
@@ -26,7 +33,7 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Mapping, Optional
+from typing import Callable, Mapping, Optional, Tuple
 
 ENV_VAR = "SESSION_TRACKING_ROOT"
 GIT_CONFIG_KEY = "sessiontracking.root"
@@ -55,14 +62,14 @@ class Roots:
 
     @property
     def is_default(self) -> bool:
-        return self.tracking.resolve() == (self.project / DEFAULT_DIRNAME).resolve()
+        return same_folder(self.tracking, self.project / DEFAULT_DIRNAME)
 
     @property
     def is_external(self) -> bool:
         """Whether the tracking root resolves OUTSIDE the project's work tree (session-arcs step 3.4;
         AB-D25): its own repository — a store — never the project's. THE one test of "external";
         every decision that differs between the two layouts asks it."""
-        return not _within(self.tracking, self.project)
+        return relative_parts(self.tracking, self.project) is None
 
     @property
     def registry(self) -> Path:
@@ -87,12 +94,71 @@ class Roots:
         return self.tracking / "local" / "handoff-runs"
 
 
-def _within(path: Path, root: Path) -> bool:
+# ---- which folder is the project, and are two paths one folder (T-190) ----------------------------------
+
+def work_tree_top(path: Path) -> Path:
+    """The project a command takes for ``path``: the TOP of the git work tree ``path`` is in (git is asked once,
+    ``git rev-parse --show-toplevel`` in ``path``). ``path`` itself, made absolute and spelled AS GIVEN, when it
+    IS that top (``same_folder``) — a ``--repo-root ~/workspaces/llm`` keeps printing ``~/workspaces/…`` paths,
+    though git answers the physical one; git's answer when ``path`` lies below it. Outside any work tree — git
+    says so, or cannot be run there (a folder that does not exist) — ``path`` as given, made absolute: a path in
+    no repository is taken as it always was."""
     try:
-        path.resolve().relative_to(root.resolve())
-    except ValueError:
-        return False
-    return True
+        return git_work_tree_top(path)
+    except (NotInAWorkTree, OSError):
+        return Path(path).absolute()
+
+
+class NotInAWorkTree(Exception):
+    """git says a folder is in no work tree; the message is git's own words (its stderr)."""
+
+
+def git_work_tree_top(path: Path) -> Path:
+    """``work_tree_top``'s answer for a command that REFUSES a folder outside any work tree (``st-arc`` and
+    ``st-harvest --arc`` with no ``--repo-root``): ``NotInAWorkTree`` where git says there is none, and the
+    ``OSError`` of a folder git cannot be run in, instead of the path as given."""
+    answer = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, capture_output=True,
+                            encoding="utf-8")
+    top = answer.stdout.strip()
+    if answer.returncode != 0 or not top:
+        raise NotInAWorkTree(answer.stderr)
+    return Path(path).absolute() if same_folder(path, top) else Path(top)
+
+
+def same_folder(a: Path, b: Path) -> bool:
+    """Whether ``a`` and ``b`` are ONE folder (or file) — by identity, never by spelling. Both existing: the
+    comparison ``os.path.samefile`` makes, ``(st_dev, st_ino)``. Either absent: the nearest EXISTING ancestor of
+    each is compared by identity and the absent rest by spelling — what does not exist has no inode, so on a
+    case-insensitive filesystem ``x/New`` and ``x/new`` compare UNEQUAL while neither exists (measured, accepted:
+    T-190). Both sides are ``resolve()``d first, as every comparison here was before. Never raises for a missing
+    path."""
+    return _identity(Path(a).resolve()) == _identity(Path(b).resolve())
+
+
+def relative_parts(path: Path, root: Path) -> Optional[Tuple[str, ...]]:
+    """The parts of ``path`` below ``root`` — ``()`` when it IS ``root`` — when it is ``root`` or lies inside it
+    BY IDENTITY (``same_folder``), else ``None``. ``path``'s own folders are asked from the deepest up; the parts
+    below the first that is ``root``'s folder are returned in ``path``'s own spelling (its symlinks resolved, as
+    every comparison here was before). Never raises for a missing path."""
+    wanted = _identity(Path(root).resolve())
+    resolved = Path(path).resolve()
+    for folder in (resolved, *resolved.parents):
+        if _identity(folder) == wanted:
+            return resolved.parts[len(folder.parts):]
+    return None
+
+
+def _identity(resolved: Path) -> tuple:
+    """What the resolved path IS: the ``(st_dev, st_ino)`` of its nearest existing ancestor (itself, when it
+    exists) and the parts below that one, which do not exist and so are known by their spelling alone. A part
+    ``os.stat`` cannot read, for any reason, counts as absent (as ``os.path.exists`` reads it)."""
+    for ancestor in (resolved, *resolved.parents):
+        try:
+            found = os.stat(ancestor)
+        except OSError:
+            continue
+        return (found.st_dev, found.st_ino), resolved.parts[len(ancestor.parts):]
+    return None, resolved.parts
 
 
 def interpret_root_value(raw: str, project: Path, *, source: str = ENV_VAR) -> Optional[Path]:

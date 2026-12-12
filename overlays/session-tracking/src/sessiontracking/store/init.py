@@ -35,7 +35,8 @@ from typing import List, Mapping, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.roots import (
-    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root,
+    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root, relative_parts,
+    same_folder,
 )
 from sessiontracking.store.ownership import linked_work_tree, work_tree_of_its_own
 from sessiontracking.store.layout import (
@@ -194,7 +195,7 @@ def _decide(clone: Clone, folder: Folder, explicit: Optional[Path], fresh: bool)
 
 def _decide_for_a_store(folder: Folder, explicit: Optional[Path], fresh: bool) -> Decision:
     data = folder.pointer.target
-    if explicit is not None and not _same(explicit, data):
+    if explicit is not None and not same_folder(explicit, data):
         raise GitDataRefusal(
             f"{folder.path} is a store whose git data is at {data}, not {explicit}: {_DATA_ELSEWHERE}. Run "
             f"without --git-data to adopt it where it is.")
@@ -320,7 +321,7 @@ def _plan_pointer(clone: Clone, external: Path) -> Tuple[str, Optional[str], Lis
     except RootError as exc:
         raise PointerRefusal(f"this clone's pointer cannot be used: {exc} Clear it with `{UNSET_LINE}`, then run "
                              f"init again.")
-    if _same(current, external):
+    if same_folder(current, external):
         return POINTER_UNCHANGED, raw, []
     if not os.path.lexists(current):
         return POINTER_REPOINTED, raw, [f"this clone's pointer named a folder that no longer exists ({raw}); it "
@@ -505,12 +506,8 @@ def _changed_paths(folder: Path) -> List[str]:
 
 
 def _within(path: Path, root: Path) -> bool:
-    inner, outer = Path(path).resolve(), Path(root).resolve()
-    return inner == outer or outer in inner.parents
-
-
-def _same(a: Path, b: Path) -> bool:
-    return Path(a).resolve() == Path(b).resolve()
+    """``path`` is ``root`` or lies inside it — by identity (``roots.relative_parts``; T-190)."""
+    return relative_parts(path, root) is not None
 
 
 def _some(names) -> str:

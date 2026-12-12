@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
@@ -48,7 +47,7 @@ from sessiontracking.arcs.listing import HEADS, arc_rows, as_json, as_table
 from sessiontracking.arcs.scaffold import ScaffoldRefusal
 from sessiontracking.console import use_utf8_output
 from sessiontracking.register import RegistryError
-from sessiontracking.roots import RootError
+from sessiontracking.roots import NotInAWorkTree, RootError, git_work_tree_top, work_tree_top
 
 
 class NotARepository(Exception):
@@ -91,13 +90,14 @@ def _parse_args(argv) -> argparse.Namespace:
 
 
 def _project_root(repo_root: Optional[str]) -> Path:
-    """``--repo-root``, else the top of the work tree the command runs in."""
+    """The top of the work tree ``--repo-root`` names, else of the one the command runs in (T-190) — refused
+    outside any work tree when no ``--repo-root`` is given."""
     if repo_root:
-        return Path(repo_root).absolute()
-    done = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, encoding="utf-8")
-    if done.returncode != 0:
-        raise NotARepository("not inside a git repository — run st-arc in one, or pass --repo-root")
-    return Path(done.stdout.strip())
+        return work_tree_top(Path(repo_root))
+    try:
+        return git_work_tree_top(Path.cwd())
+    except NotInAWorkTree:
+        raise NotARepository("not inside a git repository — run st-arc in one, or pass --repo-root") from None
 
 
 # ---- the subcommands --------------------------------------------------------------------------------
