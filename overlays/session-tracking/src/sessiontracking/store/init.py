@@ -9,7 +9,11 @@ What a folder is decides what init does (``layout.classify_folder``):
   first commit when an earlier run stopped before it;
 - a store whose git data is gone → refused in 3.2's sentence; with ``--fresh-history`` its dead
   one-line pointer file is replaced and a new history starts over EVERY file the folder holds (the one
-  place init stages everything: an untracked tracking file would fail the handoff's clean-tree check);
+  place init stages everything: an untracked tracking file would fail the handoff's clean-tree check) —
+  **except a sync tool's conflicted copies** (T-201, ruled 2026-12-12): a committed file is no copy to the
+  check that looks for them (``conflicts``), so committing one would hide it for good. They are left out and
+  named in a warning, a file of the user's own that only looks like one included: the lost history alone
+  could tell;
 - anything else (a file, a repository with its git data inside, a non-empty folder that is no store,
   a ``.git`` file that is no pointer) → refused.
 
@@ -31,10 +35,12 @@ import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Mapping, Optional, Tuple
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 from sessiontracking import fileio
+from sessiontracking.conflicts import ConflictedCopy, CopiesUnknown, conflicted_copies, warnings_of
 from sessiontracking.gitenv import git_environment
+from sessiontracking.register import RegistryError, load_register
 from sessiontracking.roots import (
     ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root, relative_parts,
     same_folder,
@@ -54,6 +60,10 @@ UNSET_LINE = f"git config --local --unset {GIT_CONFIG_KEY}"
 CREATED, ADOPTED, FRESH_HISTORY = "created", "adopted", "fresh_history"
 POINTER_SET, POINTER_UNCHANGED, POINTER_REPOINTED = "set", "unchanged", "repointed"
 SHOWN_ENTRIES = 5
+#: What a fresh history says of the conflicted copies it did not commit; their own sentence follows.
+LEFT_OUT = ("not in the new history — the old one is gone, and only it could say whether you had committed them on "
+            "purpose: ")
+NOT_LOOKED_FOR = "a sync tool's conflicted copies were not looked for, so any is now in the new history: "
 
 
 # ---- what can go wrong ---------------------------------------------------------------------------------
@@ -300,7 +310,7 @@ def _refuse_an_unborn_store_holding_files(folder: Path) -> None:
         raise FolderRefusal(
             f"{folder} is a tracking store that has no commit yet and holds files besides its .gitignore "
             f"({_some(others)}) — an earlier init stopped before its first commit. Run with --fresh-history to "
-            f"commit them all, or move them out and run again.")
+            f"start the history over them, or move them out and run again.")
 
 
 def _refuse_a_clone_that_tracks_in_repo(clone: Clone, external: Path) -> None:
@@ -359,13 +369,13 @@ class Outcome:
 def carry_out(clone: Clone, planned: Plan) -> Outcome:
     """Make the store as planned, then set the pointer — LAST. A failing step raises ``InitFailed``."""
     try:
-        files = _make_the_store(planned)
+        files, left_out = _make_the_store(planned)
         commits = int(_git(planned.folder, "rev-list", "--count", "HEAD").strip())
         _set_the_pointer(clone, planned)
     except (GitStepFailed, OSError) as exc:
         raise InitFailed(_what_exists_now(planned, exc)) from exc
-    return Outcome(planned.action, planned.folder, planned.git_data, planned.pointer, commits, planned.warnings,
-                   _what_the_store_still_needs(clone, planned.folder), files,
+    return Outcome(planned.action, planned.folder, planned.git_data, planned.pointer, commits,
+                   planned.warnings + left_out, _what_the_store_still_needs(clone, planned.folder), files,
                    planned.replaces.line if planned.replaces else None)
 
 
@@ -376,8 +386,8 @@ def init_external(start: Path, external: Path, *, git_data: Optional[Path] = Non
     return carry_out(clone, plan(clone, external, git_data=git_data, fresh_history=fresh_history, environ=environ))
 
 
-def _make_the_store(planned: Plan) -> Optional[int]:
-    """The store's steps; the number of files a fresh history committed, else ``None``."""
+def _make_the_store(planned: Plan) -> Tuple[Optional[int], Tuple[str, ...]]:
+    """The store's steps; the number of files a fresh history committed, else ``None`` — and its warnings."""
     if planned.runs_git_init:
         planned.folder.mkdir(parents=True, exist_ok=True)
         planned.git_data.parent.mkdir(parents=True, exist_ok=True)   # git init refuses a missing parent
@@ -385,12 +395,13 @@ def _make_the_store(planned: Plan) -> Optional[int]:
             _remove_the_dead_pointer(planned.folder, planned.replaces)
         _git(planned.folder, "init", "-q", "-b", "main", f"--separate-git-dir={planned.git_data}", str(planned.folder))
     if not planned.first_commit:
-        return None
+        return None, ()
     _ensure_ignored(planned.folder)
     if planned.action == FRESH_HISTORY:
-        return _commit_everything(planned.folder)
+        copies, warnings = _copies_to_leave_out(planned.folder)
+        return _commit_everything_but(copies, planned.folder), warnings
     _commit_the_gitignore(planned.folder)
-    return None
+    return None, ()
 
 
 def _remove_the_dead_pointer(folder: Path, expected: GitdirFile) -> None:
@@ -423,9 +434,24 @@ def _commit_the_gitignore(folder: Path) -> None:
     _git(folder, "commit", "-q", "-m", NEW_STORE_SUBJECT, "--", IGNORE_FILE)
 
 
-def _commit_everything(folder: Path) -> int:
-    """Stage every file the folder holds that is not ignored, and commit them — the fresh history."""
-    _git(folder, "add", "--all")
+def _copies_to_leave_out(folder: Path) -> Tuple[Sequence[ConflictedCopy], Tuple[str, ...]]:
+    """``(the conflicted copies in the folder, what is said of them)``. The register says which files are owned:
+    with none there is nothing to be a copy of; one that cannot be read is said, and everything is committed."""
+    registry = Roots(folder, folder).registry
+    if not registry.is_file():
+        return (), ()
+    try:
+        copies = conflicted_copies(folder, load_register(registry, schemas=(1, 2)))
+    except (RegistryError, CopiesUnknown) as exc:
+        return (), (f"{NOT_LOOKED_FOR}{exc}",)
+    return copies, tuple(f"{LEFT_OUT}{sentence}" for sentence in warnings_of(copies))
+
+
+def _commit_everything_but(copies: Sequence[ConflictedCopy], folder: Path) -> int:
+    """Stage every file the folder holds that is not ignored, ``copies`` aside, and commit them — the fresh
+    history; how many they are. (``icase``: the register may spell a folder in another letter case than the disk.)"""
+    left_out = [f":(top,exclude,icase,literal){copy.path.relative_to(folder).as_posix()}" for copy in copies]
+    _git(folder, "add", "--all", "--", ".", *left_out)
     count = len([name for name in _git(folder, "ls-files", "-z").split("\0") if name])
     _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count))
     return count

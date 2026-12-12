@@ -986,6 +986,15 @@ CF_OUTSIDE_ALL = _ids(CF_OUTSIDE, "handoff", "close", "adopt")
 CF_BEFORE = "test_st_arc_looks_for_copies_before_it_commits"
 
 
+TFH = "test_fresh_history_copies.py"
+FH_COPY = "test_a_conflicted_copy_is_left_out_of_a_fresh_history_and_named"
+FH_LEFT_OUT = _ids(FH_COPY, "a-shared-file", "spaces", "a-name-that-reads-as-a-pattern", "an-arcs-file", "an-entry")
+FH_LETTER_CASE = "test_a_copy_is_left_out_where_the_register_spells_its_folder_in_another_letter_case"
+FH_STILL_SAID = "test_after_it_the_commands_still_speak_of_the_copy_until_the_user_decides"
+FH_AGAIN = "test_the_same_command_after_a_failed_commit_still_leaves_the_copy_out"
+FH_UNREADABLE = "test_a_register_that_cannot_be_read_is_said_and_every_file_is_committed"
+FH_NO_REGISTER = "test_without_a_register_every_file_is_committed_as_before"
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -3132,9 +3141,9 @@ MUTATIONS = [
      "    if planned.runs_git_init:\n        planned.folder.mkdir", "    if True:\n        planned.folder.mkdir",
      {XS_SECOND_RUN}, TXI),
     ("XS4 the pointer is set before the store is made", STORE_INIT,
-     '        files = _make_the_store(planned)\n        commits = int(_git(planned.folder, "rev-list", "--count", '
+     '        files, left_out = _make_the_store(planned)\n        commits = int(_git(planned.folder, "rev-list", "--count", '
      '"HEAD").strip())\n        _set_the_pointer(clone, planned)\n',
-     '        _set_the_pointer(clone, planned)\n        files = _make_the_store(planned)\n        commits = '
+     '        _set_the_pointer(clone, planned)\n        files, left_out = _make_the_store(planned)\n        commits = '
      'int(_git(planned.folder, "rev-list", "--count", "HEAD").strip())\n',
      {XS_COMMIT_FAILS, XS_FRESH_COMMIT_FAILS}, TXI),
     ("XS5 --git-data is ignored", STORE_CLI,
@@ -3162,7 +3171,8 @@ MUTATIONS = [
     ("XS12 an unborn store's files are left untracked without a word", STORE_INIT,
      "    if not fresh:\n        _refuse_an_unborn_store_holding_files(folder.path)\n", "", {XS_FRESH_COMMIT_FAILS}, TXI),
     ("XS13 a fresh history commits only the .gitignore", STORE_INIT,
-     "    if planned.action == FRESH_HISTORY:\n        return _commit_everything(planned.folder)\n", "",
+     "    if planned.action == FRESH_HISTORY:\n        copies, warnings = _copies_to_leave_out(planned.folder)\n"
+     "        return _commit_everything_but(copies, planned.folder), warnings\n", "",
      {XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
     ("XS14 an existing .gitignore is not completed", STORE_INIT,
      "    if missing:\n", "    if False:\n", {XS_FRESH}, TXI),
@@ -4366,6 +4376,22 @@ MUTATIONS = [
      "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError, UnicodeDecodeError):\n",
      "    except (tasks.TaskRefusal, tasks.TaskFilesRefusal, OSError):\n",
      _ids(CF_SEARCH_REFUSES, "not-utf-8"), TCC),
+    # ---- T-201: a fresh history leaves conflicted copies out (test_fresh_history_copies.py) ----
+    ("FH1 a fresh history commits the copies too", STORE_INIT,
+     '    _git(folder, "add", "--all", "--", ".", *left_out)\n', '    _git(folder, "add", "--all")\n',
+     FH_LEFT_OUT | {FH_STILL_SAID, FH_AGAIN, FH_LETTER_CASE}, TFH),
+    ("FH2 the copies are left out without a word", STORE_INIT,
+     "                   planned.warnings + left_out, ", "                   planned.warnings, ",
+     FH_LEFT_OUT | {FH_AGAIN, FH_UNREADABLE, FH_LETTER_CASE}, TFH),
+    ("FH3 a name's characters are a pattern", STORE_INIT,
+     ":(top,exclude,icase,literal)", ":(top,exclude,icase)", _ids(FH_COPY, "a-name-that-reads-as-a-pattern"), TFH),
+    ("FH4 a register that cannot be read ends the command", STORE_INIT,
+     "    except (RegistryError, CopiesUnknown) as exc:\n        return (), (f\"{NOT_LOOKED_FOR}",
+     "    except CopiesUnknown as exc:\n        return (), (f\"{NOT_LOOKED_FOR}", {FH_UNREADABLE}, TFH),
+    ("FH5 a folder with no register is warned about", STORE_INIT,
+     "    if not registry.is_file():\n        return (), ()\n", "", {FH_NO_REGISTER}, TFH),
+    ("FH6 a folder is excluded in the register's letter case alone", STORE_INIT,
+     ":(top,exclude,icase,literal)", ":(top,exclude,literal)", {FH_LETTER_CASE}, TFH),
 ]
 
 
