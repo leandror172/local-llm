@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import Iterable, List, Optional
 
+from sessiontracking.gitenv import git_environment
 from sessiontracking.handoff.gitio import SubprocessGit
 
 
@@ -29,7 +30,8 @@ class ArcGit(SubprocessGit):
 
     def _step(self, args: List[str]) -> str:
         """Run ``git <args>`` here; its stdout, or ``GitStepError`` naming git's stderr."""
-        done = subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, encoding="utf-8")
+        done = subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, encoding="utf-8",
+                              env=git_environment())
         if done.returncode != 0:
             said = (done.stderr or done.stdout).strip() or f"exit status {done.returncode}"
             raise GitStepError(f"`git {' '.join(args)}` failed: {said}")
@@ -37,7 +39,8 @@ class ArcGit(SubprocessGit):
 
     def _answers(self, args: List[str]) -> subprocess.CompletedProcess:
         """Run a git QUESTION whose exit code is part of the answer; never raises on it."""
-        return subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, encoding="utf-8")
+        return subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, encoding="utf-8",
+                              env=git_environment())
 
     # ---- questions ---------------------------------------------------------------------------
 

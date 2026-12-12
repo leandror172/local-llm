@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from sessiontracking.gitenv import git_environment
+
 
 @dataclass(frozen=True)
 class LinkedWorkTree:
@@ -33,7 +35,8 @@ class LinkedWorkTree:
 
 def _ask_git(folder: Path, *args: str) -> subprocess.CompletedProcess:
     """Run a git QUESTION in ``folder``; its exit code is part of the answer, so it never raises on it."""
-    return subprocess.run(["git", *args], cwd=folder, capture_output=True, encoding="utf-8")
+    return subprocess.run(["git", *args], cwd=folder, capture_output=True, encoding="utf-8",
+                          env=git_environment())
 
 
 def linked_work_tree(folder: Path) -> Optional[LinkedWorkTree]:

@@ -64,6 +64,7 @@ from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
 from sessiontracking.arc import ArcError, load_arc
 from sessiontracking.console import use_utf8_output
+from sessiontracking.gitenv import git_environment
 from sessiontracking.register import (
     Register, RegistryError, arc_metadata_file, load_register, shared_sessions_folder,
 )
@@ -108,6 +109,7 @@ def run_git(repo_root: Path, *args: str) -> str:
         cwd=repo_root,
         capture_output=True,
         encoding="utf-8",
+        env=git_environment(),
     )
     if result.returncode != 0:
         raise GitError(result.returncode, result.stderr)
@@ -197,7 +199,7 @@ def recorded_boundary(roots: Roots, register: Register, arc: str) -> Optional[st
 def is_ancestor(repo_root: Path, sha: str) -> bool:
     """Whether ``sha`` is an ancestor of HEAD. A commit this clone does not have is not."""
     done = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
-                          cwd=repo_root, capture_output=True, encoding="utf-8")
+                          cwd=repo_root, capture_output=True, encoding="utf-8", env=git_environment())
     return done.returncode == 0
 
 

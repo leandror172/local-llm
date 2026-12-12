@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.entry import EntryError, number_of, parse_entry
+from sessiontracking.gitenv import git_environment
 from sessiontracking.register import LocatorError, locate
 from sessiontracking.register.locator import REF_PREFIX
 
@@ -494,7 +495,7 @@ class Context:
             command, shell=True, cwd=self.repo_root,
             # UTF-8, not the platform default (ARC-D17); `replace` because a `run:` step is arbitrary
             # and resume only DISPLAYS it — one odd byte must not take the summary down.
-            capture_output=True, encoding="utf-8", errors="replace",
+            capture_output=True, encoding="utf-8", errors="replace", env=git_environment(),
         )
         return proc.stdout if proc.returncode == 0 else ""
 

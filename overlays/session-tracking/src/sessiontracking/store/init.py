@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import List, Mapping, Optional, Tuple
 
 from sessiontracking import fileio
+from sessiontracking.gitenv import git_environment
 from sessiontracking.roots import (
     ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root, relative_parts,
     same_folder,
@@ -488,7 +489,8 @@ def _git(cwd: Path, *args: str) -> str:
 
 def _git_answers(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     """Run a git QUESTION whose exit code is part of the answer; never raises on it."""
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8")
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8",
+                          env=git_environment())
 
 
 def _has_a_commit(folder: Path) -> bool:

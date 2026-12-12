@@ -25,6 +25,9 @@ subdirectory becomes its top, and a top keeps the spelling it was given. "Are th
 ``same_folder`` and "is this inside that" is ``relative_parts`` — the inode, never the spelling: on a
 case-insensitive filesystem ``/mnt/i/WORKSPACES/x`` and ``/mnt/i/workspaces/x`` are one folder, and an in-repo
 root named in another letter case is still in-repo.
+
+**The folder a command is given decides which repository git answers for (T-177, ruled 2026-12-12):** every process
+the engine starts runs without the environment variables that name another one (``gitenv.git_environment``).
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Tuple
+
+from sessiontracking.gitenv import git_environment
 
 ENV_VAR = "SESSION_TRACKING_ROOT"
 GIT_CONFIG_KEY = "sessiontracking.root"
@@ -118,7 +123,7 @@ def git_work_tree_top(path: Path) -> Path:
     ``st-harvest --arc`` with no ``--repo-root``): ``NotInAWorkTree`` where git says there is none, and the
     ``OSError`` of a folder git cannot be run in, instead of the path as given."""
     answer = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, capture_output=True,
-                            encoding="utf-8")
+                            encoding="utf-8", env=git_environment())
     top = answer.stdout.strip()
     if answer.returncode != 0 or not top:
         raise NotInAWorkTree(answer.stderr)
@@ -199,7 +204,7 @@ def read_git_config_root(project: Path) -> Optional[str]:
     try:
         result = subprocess.run(
             ["git", "config", "--local", "--get", GIT_CONFIG_KEY],
-            cwd=project, capture_output=True, encoding="utf-8",
+            cwd=project, capture_output=True, encoding="utf-8", env=git_environment(),
         )
     except (FileNotFoundError, NotADirectoryError):
         return None
@@ -215,7 +220,7 @@ def read_git_common_dir(project: Path) -> Path:
             ["git", "rev-parse", "--git-common-dir"],
             cwd=project,
             capture_output=True,
-            encoding="utf-8",
+            encoding="utf-8", env=git_environment(),
         )
     except (FileNotFoundError, NotADirectoryError):
         raise RootError(_not_in_a_clone(project)) from None

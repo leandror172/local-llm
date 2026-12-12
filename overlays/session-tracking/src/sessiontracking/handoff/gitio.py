@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 from typing import Iterable, List, Optional, Sequence, Tuple
 
+from sessiontracking.gitenv import git_environment
 from sessiontracking.roots import relative_parts
 
 
@@ -33,7 +34,7 @@ class SubprocessGit:
             cwd=self.repo_root,
             capture_output=True,
             encoding="utf-8",  # git's output is UTF-8; never the platform default (ARC-D17)
-            check=True,
+            check=True, env=git_environment(),
         )
 
     def _pathspecs(self, paths: Iterable) -> List[str]:
@@ -87,7 +88,7 @@ class SubprocessGit:
         """
         result = subprocess.run(
             ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
-            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+            cwd=self.repo_root, capture_output=True, encoding="utf-8", env=git_environment(),
         )
         if result.returncode == 1:  # --quiet: "HEAD is not a symbolic ref" — detached
             return None
@@ -98,7 +99,7 @@ class SubprocessGit:
         """The commit HEAD names, as a full id; ``None`` on a branch with no commit yet."""
         result = subprocess.run(
             ["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+            cwd=self.repo_root, capture_output=True, encoding="utf-8", env=git_environment(),
         )
         return result.stdout.strip() if result.returncode == 0 else None
 
@@ -113,7 +114,7 @@ class SubprocessGit:
         result = subprocess.run(
             ["git", "log", "--fixed-strings", f"--grep={trailer}: {handle}",
              f"--format=%s%x1f%(trailers:key={trailer},valueonly,separator=%x1e)%x1d"],
-            cwd=self.repo_root, capture_output=True, encoding="utf-8",
+            cwd=self.repo_root, capture_output=True, encoding="utf-8", env=git_environment(),
         )
         if result.returncode != 0:  # no commit yet: nothing to find
             return None
@@ -172,7 +173,7 @@ class SubprocessGit:
             return []
         requests = "".join(f"{spec}\n" for spec in specs).encode("utf-8")
         result = subprocess.run(["git", "cat-file", "--batch"], cwd=self.repo_root, input=requests,
-                                capture_output=True, check=True)
+                                capture_output=True, check=True, env=git_environment())
         answers = parse_cat_file_batch(result.stdout)
         if len(answers) != len(specs):
             raise ValueError(f"git cat-file --batch answered {len(answers)} of {len(specs)} requests")
@@ -186,7 +187,7 @@ class SubprocessGit:
         result = subprocess.run(
             ["git", "grep", "-z", "-n", "--no-column", "-I", "--full-name", "--no-color", "-E", "-e", pattern,
              "--", ":/"],
-            cwd=self.repo_root, capture_output=True)
+            cwd=self.repo_root, capture_output=True, env=git_environment())
         if result.returncode == 1:  # no line matched
             return []
         result.check_returncode()
@@ -224,7 +225,7 @@ class SubprocessGit:
         """Whether ``descendant`` holds every commit of ``ancestor`` — ``False`` when either names no
         commit (a branch with no commit yet holds nothing)."""
         return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, descendant],
-                              cwd=self.repo_root, capture_output=True).returncode == 0
+                              cwd=self.repo_root, capture_output=True, env=git_environment()).returncode == 0
 
 
 #: A folder's mode in a raw tree object; a submodule's. Every other entry is a file (or a link).

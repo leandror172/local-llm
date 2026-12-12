@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from sessiontracking.gitenv import git_environment
 from sessiontracking.roots import RootError, Roots
 from sessiontracking.store.init import GitStepFailed, NotARepository, find_clone
 from sessiontracking.store.layout import Folder, FolderKind, classify_folder, history_missing_message
@@ -169,7 +170,7 @@ DETACHED = 1
 def _symbolic_head(store: Path) -> subprocess.CompletedProcess:
     """Ask the store's git which branch its HEAD names."""
     return subprocess.run(["git", "symbolic-ref", "--quiet", "HEAD"], cwd=store, capture_output=True,
-                          encoding="utf-8")
+                          encoding="utf-8", env=git_environment())
 
 
 def _branch_reason(store: Path, answer: subprocess.CompletedProcess) -> Optional[str]:
