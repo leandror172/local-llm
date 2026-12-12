@@ -33,9 +33,10 @@ same way, and their answers and worlds are compared with each world's folder rea
 **Letter case needs a case-INSENSITIVE filesystem.** The candidates (`case_candidates`): the folders named by
 `$ST_TEST_CASE_INSENSITIVE_DIRS` when it is set (`os.pathsep`-separated; empty means none), else pytest's own
 temporary folder, then `/mnt/i/workspaces/tmp`. In the first where two spellings of a NEW folder are one
-`(st_dev, st_ino)`, each such world is built in a fresh `tempfile.mkdtemp` and LEFT THERE — nothing is deleted. With
-none, those tests SKIP, naming what is missing. The list does not depend on where this file is: the mutation tool runs
-it from a copy under the system's temporary folder.
+`(st_dev, st_ino)`, each such test builds its world in a folder of its own and REMOVES that one folder when it ends,
+passed or failed (T-193; the user's ruling of 2026-12-12 — before it, every run left 13 there). With none, those tests
+SKIP, naming what is missing. The list does not depend on where this file is: the mutation tool runs it from a copy
+under the system's temporary folder.
 
 **Executable-spec style, triaged per test** (`docs/patterns/test-authoring-executable-spec.md`): the doors are a
 state -> verdict family — builder nouns (`a_world`, `a_schema_1_world`, `by_a_subdirectory`, …) and ONE verdict,
@@ -52,9 +53,10 @@ import os
 import shutil
 import subprocess
 import tempfile
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Callable, ContextManager, Iterator, Optional, Tuple
 
 import pytest
 
@@ -77,6 +79,8 @@ A_WORLD = "<world>"
 #: The variable that names the case-insensitive candidates, and the folder tried last on the machine T-190 was built on.
 CANDIDATES_VAR = "ST_TEST_CASE_INSENSITIVE_DIRS"
 DRVFS_SCRATCH = Path("/mnt/i/workspaces/tmp")
+#: What a folder made on a case-insensitive filesystem is called — it holds letters, so it HAS another letter case.
+CASE_PREFIX = "st-t190-case."
 
 REGISTRY = """\
 version: 2
@@ -196,16 +200,25 @@ def _two_spellings_are_one_folder(folder: Path) -> bool:
         return False
 
 
-def a_case_insensitive_base(tmp_path: Path) -> Path:
-    """A fresh folder where a name in another letter case is the same folder — left in place — or a SKIP."""
+def a_case_insensitive_folder(tmp_path: Path) -> Path:
+    """The first candidate where a name in another letter case is the same folder — asked of a throwaway folder
+    made in it — or a SKIP."""
     for candidate in case_candidates(tmp_path):
         if not candidate.is_dir():
             continue
-        base = Path(tempfile.mkdtemp(prefix="st-t190-case.", dir=candidate))
-        if _two_spellings_are_one_folder(base):
-            return base
+        with tempfile.TemporaryDirectory(prefix=CASE_PREFIX, dir=candidate) as throwaway:
+            if _two_spellings_are_one_folder(Path(throwaway)):
+                return candidate
     pytest.skip(f"no case-insensitive filesystem among {[str(c) for c in case_candidates(tmp_path)]} "
                 f"(set {CANDIDATES_VAR} to a folder on one): the letter-case doors cannot be built")
+
+
+@contextmanager
+def a_case_insensitive_base(tmp_path: Path) -> Iterator[Path]:
+    """A fresh folder where a name in another letter case is the same folder, for the body of a `with` — removed,
+    with the world built in it, when the body ends, passed or failed (T-193). Only that one folder ever is."""
+    with tempfile.TemporaryDirectory(prefix=CASE_PREFIX, dir=a_case_insensitive_folder(tmp_path)) as base:
+        yield Path(base)
 
 
 def in_another_case(path: Path, base: Path) -> Path:
@@ -663,9 +676,9 @@ def what_init_left(world: World, answer: Answer) -> dict:
     return {"answer": Answer(answer.rc, masked(answer.out, world), masked(answer.err, world)), "names": names}
 
 
-def a_base_for(naming: Callable, tmp_path: Path) -> Path:
+def a_base_for(naming: Callable, tmp_path: Path) -> ContextManager[Path]:
     """Where a world for ``naming`` is built: a case-insensitive folder for a letter-case door, else ``tmp_path``."""
-    return a_case_insensitive_base(tmp_path) if naming in CASE_DOORS.values() else tmp_path
+    return a_case_insensitive_base(tmp_path) if naming in CASE_DOORS.values() else nullcontext(tmp_path)
 
 
 # ---- the tests -----------------------------------------------------------------------------------------------------
@@ -728,12 +741,12 @@ def test_a_letter_case_door_ends_as_the_true_case(tmp_path, engine, configuratio
     folders on a case-insensitive filesystem. Before T-190 the root then read as EXTERNAL and classified "not a
     tracking store": `st-resume` warned about the project's own `.claude`, `--region`, `st-handoff` and `st-arc`
     refused, and `st-harvest --arc` listed the arc's own commit (bg4–bg6, be4–be6)."""
-    base = a_case_insensitive_base(tmp_path)
-    world = a_world(base / "world", engine, configuration)
-    door_naming = CASE_DOORS[door](world)
-    control_naming = by_the_top(world)
+    with a_case_insensitive_base(tmp_path) as base:
+        world = a_world(base / "world", engine, configuration)
+        door_naming = CASE_DOORS[door](world)
+        control_naming = by_the_top(world)
 
-    ends_as_its_control(world, door=door_naming, control=control_naming)
+        ends_as_its_control(world, door=door_naming, control=control_naming)
 
 
 @pytest.mark.parametrize("door", [by_a_subdirectory, from_a_subdirectory], ids=["flag", "working-folder"])
@@ -755,12 +768,12 @@ def test_a_schema_1_root_named_another_way_is_still_the_default(tmp_path, engine
     """The schema-1 guard (AB-D10) refuses any root but the default; a `.claude` named by its absolute path IS the
     default, however the project or the value is spelled. Before T-190 it was refused in a false sentence — "whose
     file: paths are fixed at …/sub/.claude", or at the variant spelling of the same folder (s1b2, s1b5, s1b6)."""
-    base = a_base_for(door, tmp_path)
-    world = a_schema_1_world(base / "world", engine, BY_GIT_CONFIG)
-    door_naming = door(world)
-    control_naming = by_the_top(world)
+    with a_base_for(door, tmp_path) as base:
+        world = a_schema_1_world(base / "world", engine, BY_GIT_CONFIG)
+        door_naming = door(world)
+        control_naming = by_the_top(world)
 
-    ends_as_its_control(world, door=door_naming, control=control_naming)
+        ends_as_its_control(world, door=door_naming, control=control_naming)
 
 
 @pytest.mark.parametrize("door", [by_a_dot_from_the_top, by_dot_dot_from_a_subdirectory], ids=["dot", "dot-dot"])
@@ -808,10 +821,27 @@ def test_an_init_door_in_another_case_ends_as_the_true_case(tmp_path, engine, do
     a path spelled in another letter case slipped past its refusals — a store made INSIDE the project (I4, I10),
     git data inside the store (I6) — and a re-run naming the same store or git data in another case was refused
     in a false sentence (I7, I8)."""
-    base = a_case_insensitive_base(tmp_path)
-    control_world, door_world = given_two_init_worlds(base / "world", engine, initialised=INIT_DOORS[door].initialised)
+    with a_case_insensitive_base(tmp_path) as base:
+        control_world, door_world = given_two_init_worlds(base / "world", engine,
+                                                          initialised=INIT_DOORS[door].initialised)
 
-    control_answer = when_init_is_asked(control_world, INIT_DOORS[door].control(control_world))
-    door_answer = when_init_is_asked(door_world, INIT_DOORS[door].door(door_world))
+        control_answer = when_init_is_asked(control_world, INIT_DOORS[door].control(control_world))
+        door_answer = when_init_is_asked(door_world, INIT_DOORS[door].door(door_world))
 
-    then_both_ended_alike(what_init_left(control_world, control_answer), what_init_left(door_world, door_answer))
+        then_both_ended_alike(what_init_left(control_world, control_answer), what_init_left(door_world, door_answer))
+
+
+def test_the_folder_of_a_letter_case_door_is_gone_when_its_test_ends(tmp_path):
+    """A letter-case world is built outside pytest's own folder, so the test that asked for it removes it — also when
+    the test FAILS, which is how every mutation row ends (T-193: a run left 13 folders, 377 by the day of the ruling).
+    A structural one-off, imperative on purpose: it runs no command and asks only what is left on disk."""
+    with a_case_insensitive_base(tmp_path) as after_a_pass:
+        (after_a_pass / "world").mkdir()
+        assert (after_a_pass / "world").is_dir(), "the folder is there while its test runs"
+    with pytest.raises(AssertionError, match="the door's own failure"):
+        with a_case_insensitive_base(tmp_path) as after_a_failure:
+            (after_a_failure / "world").mkdir()
+            raise AssertionError("the door's own failure")
+
+    assert not after_a_pass.exists(), f"a test that passed left {after_a_pass}"
+    assert not after_a_failure.exists(), f"a test that failed left {after_a_failure}"
