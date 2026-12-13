@@ -359,6 +359,22 @@ rewordings and item 2b, all approved — and BUILT by a Fable subagent, but NOT 
 instrument only once two runs of ONE engine print the same; a builder's "awaiting a ruling" piece goes in a file of
 its own. Next: land the wording slice; then the Exit still waits on T-194 and T-195.
 
+Session 157 (2026-12-12 → 2026-12-13): **Session-arcs — the wording slice (T-175; AB-D30) LANDED** (`0a04d92`), on
+`feat/session-arcs`. The session began with the usage limit nearly spent: the rows the candidate's mutation table
+lacked ran overnight as a CPU job, and the rest waited for the reset. The whole table: 970/970 on the frozen
+candidate, **972/972** on the candidate with item 2b; suite 2494 → **2536** in the checkout. **Reviewed by two
+reviewers who had not read the builder's report, split by QUESTION** (the open leads of a reviewer the wrap-up had
+cut off; every printed sentence against the approved text), each with a verifier: **no defect**, and three one-line
+drifts of the new code that no test reddens — the table catches the drift someone wrote a row for, again. **Two
+user rulings:** `--region`'s lead-in stays on the T-185 refusal (a fourth in-repo change the approval had not
+shown), and the slice lands WITHOUT the three pins (T-205) — their builder was stopped by a safety classifier at its
+first Write, the fifth stop, right after a "no verdict" from the permission check; it was not relaunched. Landed in
+ONE step, by a script that refuses unless the checkout is clean and exactly the predicted number of files differ.
+**Carried:** ask for a ruling before the long run it could invalidate; when a sentence moves, grep the kept tools
+for its words (`unusable-store-probe.sh` matched a phrase and failed on the new engine — mended); tests a review
+adds go in a new file with rows of their own. Filed: T-202 to T-205. Next: the user's decisions on how the owed
+tests and fixes get built (T-198, T-205), the two readings of T-204, then the Exit. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
