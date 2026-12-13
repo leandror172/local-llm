@@ -651,7 +651,8 @@ def test_a_tracking_root_outside_the_repository_that_is_no_store_is_refused_and_
     rc, refused = repo.stage(arc=ARC)
 
     assert (rc, refused["status"]) == (2, "error")
-    assert "it is not a tracking store" in refused["reason"] and "st-tracking init --external" in refused["reason"]
+    assert "cannot be used: it is a non-empty folder that is no tracking store." in refused["reason"]
+    assert "st-tracking init --external" in refused["reason"]
     assert repo.payload_path.exists()
 
 

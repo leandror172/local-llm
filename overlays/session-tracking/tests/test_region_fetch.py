@@ -211,7 +211,7 @@ def test_a_plain_folder_named_by_the_environment_is_refused_by_the_fetch_as_no_t
     tracking_root = _v2_tracking(tmp_path / "One Drive" / "tracking")
     monkeypatch.setenv(ENV_VAR, str(tracking_root))
     message = _refused(capsys, project, "--region", "active-decisions")
-    assert "not a tracking store" in message
+    assert "cannot be used: it is a non-empty folder that is no tracking store." in message
     assert str(tracking_root) in message and f"(${ENV_VAR})" in message
     assert "SHARED DECISIONS" not in message and "File not found" not in message
 
@@ -229,7 +229,7 @@ def test_a_plain_folder_named_by_git_config_is_refused_by_the_fetch_as_no_tracki
     subprocess.run(["git", "-C", str(project), "config", "--local", "sessiontracking.root", str(tracking_root)],
                    check=True)
     message = _refused(capsys, project, "--region", "active-decisions")
-    assert "not a tracking store" in message
+    assert "cannot be used: it is a non-empty folder that is no tracking store." in message
     assert str(tracking_root) in message and "(git config sessiontracking.root)" in message
     assert "SHARED DECISIONS" not in message and "File not found" not in message
 

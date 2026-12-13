@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from sessiontracking.console import on_one_line
 from sessiontracking.gitenv import git_environment
 from sessiontracking.roots import RootError, Roots
 from sessiontracking.store.init import GitStepFailed, NotARepository, find_clone
@@ -120,20 +121,22 @@ def _foreign_git_data_reason(store: Path, source: str) -> Optional[str]:
     return None if value is None else _build_own_work_tree_reason(store, source, value)
 
 
+#: What both foreign-git-data refusals say would go wrong — of ANY command's commit: ``st-arc`` commits there too,
+#: and ``st-resume`` prints the sentence after "a handoff would be refused here" (T-175).
+A_COMMIT_WOULD_GO_THERE = "a commit of the tracking files would go into that repository. "
 #: What both foreign-git-data refusals say the remedy is.
 POINT_AT_A_STORE = "Point {source} at a tracking store (`st-tracking init --external <path>` makes one)."
 
 
 def _build_linked_work_tree_reason(store: Path, source: str, common_dir: Path) -> str:
     return (f"the tracking root {store} ({source}) is a linked work tree of the repository whose git data is at "
-            f"{common_dir}, not a tracking store: a handoff would commit the tracking files into that repository. "
-            + POINT_AT_A_STORE.format(source=source))
+            f"{common_dir}, not a tracking store: " + A_COMMIT_WOULD_GO_THERE + POINT_AT_A_STORE.format(source=source))
 
 
 def _build_own_work_tree_reason(store: Path, source: str, value: str) -> str:
     return (f"the tracking root {store} ({source}): its git data names a work tree of its own (core.worktree = "
-            f"{value}) — a repository set up by hand, or a submodule, not a tracking store: a handoff would "
-            f"commit the tracking files into that repository. " + POINT_AT_A_STORE.format(source=source))
+            f"{value}) — a repository set up by hand, or a submodule, not a tracking store: "
+            + A_COMMIT_WOULD_GO_THERE + POINT_AT_A_STORE.format(source=source))
 
 
 def unusable_store_reason(folder: Folder, *, source: str) -> Optional[str]:
@@ -157,10 +160,11 @@ def _build_stale_pointer_reason(path: Path, source: str) -> str:
 
 
 def _build_not_a_store_reason(path: Path, source: str, kind: FolderKind) -> str:
-    """Build the refusal sentence for a folder that is not a tracking store."""
-    return (f"the tracking root {path} ({source}) is {kind.value}: it is not a tracking store. "
-            f"`st-tracking init --external \"{path}\"` makes one in an absent or empty folder, "
-            f"or adopts an existing store.")
+    """Build the refusal sentence for a folder that is not a tracking store: what it is (``FolderKind``'s own
+    text), said once."""
+    return (f"the tracking root {path} ({source}) cannot be used: it is {kind.value}. "
+            f"`st-tracking init --external \"{path}\"` makes a tracking store in an absent or empty folder, "
+            f"or adopts an existing one.")
 
 
 #: ``git symbolic-ref --quiet HEAD``'s exit status on a detached HEAD — and on nothing else.
@@ -185,13 +189,14 @@ def _branch_reason(store: Path, answer: subprocess.CompletedProcess) -> Optional
 
 
 def _build_detached_head_reason(store: Path) -> str:
-    """Build the refusal sentence for a detached HEAD."""
+    """Build the refusal sentence for a detached HEAD. It says what to do first, never "run again": a reader
+    (``st-resume``) prints it over a summary that did run."""
     return (f"the tracking store {store} has no branch checked out (a detached HEAD): a commit there would "
-            f"be on no branch, and lost. Check out its branch (`git -C \"{store}\" switch <branch>`) and "
-            f"run again.")
+            f"be on no branch, and lost. Check out its branch first (`git -C \"{store}\" switch <branch>`).")
 
 
 def _build_git_refusal_reason(store: Path, answer: subprocess.CompletedProcess) -> str:
-    """Build the refusal sentence for git refusing the store's git data."""
-    said = (answer.stderr or answer.stdout).strip() or f"exit status {answer.returncode}"
+    """Build the refusal sentence for git refusing the store's git data — git's own words, folded onto ONE line
+    here, where the sentence is made (``console.on_one_line``): git says an unknown extension on two."""
+    said = on_one_line(answer.stderr or answer.stdout) or f"exit status {answer.returncode}"
     return f"the tracking store {store} cannot be used: git does not take its git data ({said})."

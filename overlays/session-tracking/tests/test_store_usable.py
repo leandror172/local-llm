@@ -27,7 +27,7 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not ava
 # The refusals' own words.
 STALE_POINTER = "so the pointer is stale"
 MOVED_FOLDER = "If the folder moved, `st-tracking init --external <new path>` adopts it at its new place"
-NOT_A_STORE = "it is not a tracking store"
+NOT_A_STORE = "cannot be used: it is"
 HOW_TO_MAKE_ONE = "st-tracking init --external"
 DETACHED_STORE = "has no branch checked out (a detached HEAD)"
 LOST_COMMIT = "a commit there would be on no branch, and lost"

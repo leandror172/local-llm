@@ -106,13 +106,14 @@ SUBJECT = "chore(session-arc): "
 COMMITTED, OK, ERROR, KEY_ERROR, FAILED = "committed", "ok", "error", "key_error", "failed"
 CHECKOUT_ERROR, ARC_ERROR, BRANCH_ERROR = "checkout_error", "arc_error", "branch_error"
 EXIT_OF = {COMMITTED: 0, OK: 0, ERROR: 2, KEY_ERROR: 1, FAILED: 1, CHECKOUT_ERROR: 1, ARC_ERROR: 1, BRANCH_ERROR: 1}
-#: The one place an arc is seen under an external root.
+#: The one place an arc is seen under an external root — its identity in the code — and the name it is PRINTED by.
 WORKING_TREE = "working tree"
+TRACKING_STORE = "tracking store"
 
 # The refusals' and warnings' own words.
 STALE_POINTER = "so the pointer is stale"
 HISTORY_MISSING = "tracking history missing at"
-NOT_A_STORE = "it is not a tracking store"
+NOT_A_STORE = "cannot be used: it is a non-empty folder that is no tracking store."
 DETACHED_STORE = "has no branch checked out (a detached HEAD)"
 KEY_IN_TEXT = "would mint ids those lines already spell"
 IN_THE_STORE = "(in the tracking store)"
@@ -610,7 +611,7 @@ def test_list_reads_the_arcs_from_the_folder_and_the_branches_from_the_project(t
 
     then_it_answered(listed, OK)
     assert [(row["name"], row["branch"], row["branch_exists"], row["seen"]) for row in listed.result["arcs"]] == [
-        (ALPHA, FEATURE, True, [WORKING_TREE]), (BETA, "short-lived", False, [WORKING_TREE])]
+        (ALPHA, FEATURE, True, [TRACKING_STORE]), (BETA, "short-lived", False, [TRACKING_STORE])]
     then_the_project_got_no_commit_and_no_file(world)
 
 
@@ -1038,7 +1039,7 @@ def test_under_an_external_root_the_key_checks_cannot_be_told_to_read_refs(tmp_p
 
     with pytest.raises(keys.KeyInUseRefusal) as caught:         # the folder IS read
         keys.check_new_arc(KEY_A, "other", **asked)
-    assert f"({WORKING_TREE})" in str(caught.value)
+    assert f"({TRACKING_STORE})" in str(caught.value)
     with pytest.raises(keys.KeyInTrackedTextRefusal) as caught:  # both repositories' text IS read
         keys.check_new_arc(KEY_B, BETA, **asked)
     assert IN_THE_STORE in str(caught.value)

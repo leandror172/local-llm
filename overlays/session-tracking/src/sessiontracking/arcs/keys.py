@@ -26,6 +26,11 @@
 under an external root, in the store's working tree only — the readers are told, never left to fail.
 ``check_new_arc`` takes the ``Roots`` and derives that, and how many repositories rule 4 greps, from them.
 
+**What is SAID of where they were read** (T-175) follows that one answer, handed on as ``on_refs=``: the note a
+refusal or a listing ends with (``note_of_what_was_read``) and the name a place is printed by
+(``printed_places``). The folder's IDENTITY in the code is ``WORKING_TREE`` in both layouts — every comparison
+uses it; only its printed name differs under an external root, where the folder is the store's.
+
 ``scan_arcs`` is also what ``st-arc list`` prints from: one ``ArcRecord`` per arc folder and
 ``arc.yaml`` CONTENT, naming every ref — and the working tree — that carries it; the unreadable ones
 are reported, never raised, so one broken file does not hide every other arc.
@@ -48,11 +53,17 @@ from sessiontracking.roots import Roots
 
 #: Where an arc seen on disk, not on a ref, is said to be.
 WORKING_TREE = "working tree"
+#: How that place is PRINTED where no ref holds an arc (an external root): the folder is the store's, not the
+#: project's working tree. A printed name only (``printed_places``) — never compared with.
+TRACKING_STORE = "tracking store"
 #: The handle letter of sessions outside any arc (``s141``) — reserved in either case.
 HANDLE_LETTER = "s"
 #: How many tracked lines a KEY-N refusal names before it only counts.
 SHOWN_LINES = 5
 NOT_FETCHED = "refs are read as they are; nothing was fetched"
+#: The note where no ref was read at all (an external root) — THE one definition (``note_of_what_was_read``;
+#: ``lifecycle._uncommitted_in_the_store`` ends with it).
+NO_BRANCH_READ = "No branch of the project holds tracking files under an external tracking root: none was read"
 #: How a ``KEY-N`` refusal names the repository of a line when two are grepped (an external root).
 IN_THE_PROJECT, IN_THE_STORE = "the project", "the tracking store"
 
@@ -149,10 +160,11 @@ def check_new_arc(key: object, name: object, *, register: Register, roots: Roots
     refuse_malformed_key(key)
     refuse_malformed_name(name, register)
     refuse_reserved_key(key, register)
-    scan = scan_arcs(project, roots.tracking / register.layout.arcs, on_refs=refs_hold_arcs(roots))
-    refuse_key_of_another_arc(key, scan)
-    refuse_arc_name_in_use(name, scan)
-    refuse_unreadable_arcs(key, scan)
+    on_refs = refs_hold_arcs(roots)  # asked ONCE: what is read, and what the three refusals below say of it
+    scan = scan_arcs(project, roots.tracking / register.layout.arcs, on_refs=on_refs)
+    refuse_key_of_another_arc(key, scan, on_refs=on_refs)
+    refuse_arc_name_in_use(name, scan, on_refs=on_refs)
+    refuse_unreadable_arcs(key, scan, on_refs=on_refs)
     refuse_key_in_tracked_text(key, roots=roots, project=project, store=store)
 
 
@@ -185,32 +197,42 @@ def refuse_reserved_key(key: str, register: Register) -> None:
             f"outside an arc — an arc keyed {key} would mint those same ids. Choose another key.")
 
 
-def refuse_key_of_another_arc(key: str, scan: ArcScan) -> None:
+def refuse_key_of_another_arc(key: str, scan: ArcScan, *, on_refs: bool) -> None:
     for record in scan.arcs:
         if record.meta.key == key:
             raise KeyInUseRefusal(
-                f"key {key!r} is already the key of arc '{record.name}' ({_places(record.where)}) — a "
-                f"key is never reused, a closed arc's included (ARC-D13): two arcs would mint the "
-                f"same ids and handles. Choose another key. ({NOT_FETCHED}.)")
+                f"key {key!r} is already the key of arc '{record.name}' ({_places(record.where, on_refs=on_refs)}) "
+                f"— a key is never reused, a closed arc's included (ARC-D13): two arcs would mint the "
+                f"same ids and handles. Choose another key. ({note_of_what_was_read(on_refs=on_refs)}.)")
 
 
-def refuse_arc_name_in_use(name: str, scan: ArcScan) -> None:
+def refuse_arc_name_in_use(name: str, scan: ArcScan, *, on_refs: bool) -> None:
     for folder in scan.folders:
         if folder.name.casefold() == name.casefold():
             raise ArcNameInUseRefusal(
                 f"arc name {name!r} is already taken by the arc folder '{folder.name}' "
-                f"({_places(folder.where)}) — the folder is an arc's only name, so two arcs cannot "
-                f"share one, nor differ by case alone (Windows and macOS would see one folder). Choose "
+                f"({_places(folder.where, on_refs=on_refs)}) — the folder is an arc's only name, so two arcs "
+                f"cannot share one, nor differ by case alone (Windows and macOS would see one folder). Choose "
                 f"another name; an arc that continues is bound to this branch, not started again. "
-                f"({NOT_FETCHED}.)")
+                f"({note_of_what_was_read(on_refs=on_refs)}.)")
 
 
-def refuse_unreadable_arcs(key: str, scan: ArcScan) -> None:
+def refuse_unreadable_arcs(key: str, scan: ArcScan, *, on_refs: bool) -> None:
     for item in scan.unreadable:
         raise UnreadableArcRefusal(
-            f"{item.file} ({_places(item.where)}) cannot be read: {item.reason} — it cannot be shown "
-            f"NOT to hold key {key!r}. Fix or remove it there (a stale branch can be deleted; a "
-            f"remote-tracking ref changes only when fetched), then try again. ({NOT_FETCHED}.)")
+            f"{item.file} ({_places(item.where, on_refs=on_refs)}) cannot be read: {item.reason} — it cannot be "
+            f"shown NOT to hold key {key!r}. {_how_to_mend_it(on_refs=on_refs)}, then try again. "
+            f"({note_of_what_was_read(on_refs=on_refs)}.)")
+
+
+def _how_to_mend_it(*, on_refs: bool) -> str:
+    """What to do about an ``arc.yaml`` that cannot be read. Where refs were read it may be on a branch or a
+    remote-tracking ref — and deleting a branch is the user's decision (their rule of 2026-12-08), so the reader
+    is told to ask. Where none was (an external root) it is one file in the store."""
+    if on_refs:
+        return ("Fix or remove it there (a stale branch is the user's to delete — ask them; a remote-tracking "
+                "ref changes only when fetched)")
+    return "Fix the file and commit it in the store"
 
 
 def refuse_key_in_tracked_text(key: str, *, roots: Roots, project, store) -> None:
@@ -255,8 +277,25 @@ def tracked_key_prefixes(project, key: str) -> List[KeyPrefixHit]:
             if pattern.search(text)]
 
 
-def _places(where: Sequence[str]) -> str:
-    return ", ".join(where)
+def _places(where: Sequence[str], *, on_refs: bool) -> str:
+    return ", ".join(printed_places(where, on_refs=on_refs))
+
+
+# ---- what is said of where the arcs were read (T-175) ---------------------------------------------------
+
+def note_of_what_was_read(*, on_refs: bool) -> str:
+    """The note a refusal or a listing ends with, on what the arcs were read from. ``on_refs`` is
+    ``refs_hold_arcs``' answer, as the reader was given it: true, the refs were read as they are and nothing was
+    fetched; false (an external root), no ref was read — none holds a tracking file."""
+    return NOT_FETCHED if on_refs else NO_BRANCH_READ
+
+
+def printed_places(where: Sequence[str], *, on_refs: bool) -> Tuple[str, ...]:
+    """``where`` as a command PRINTS it: a ref by its own name, and the folder — ``WORKING_TREE`` in the code,
+    whatever the layout — as the working tree where refs hold arcs (``on_refs``), as ``TRACKING_STORE`` where
+    none does. For printing only: every comparison keeps ``WORKING_TREE``."""
+    folder = WORKING_TREE if on_refs else TRACKING_STORE
+    return tuple(folder if place == WORKING_TREE else place for place in where)
 
 
 # ---- the reader -----------------------------------------------------------------------------------

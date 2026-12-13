@@ -48,6 +48,12 @@ committed is said to be just that (``_uncommitted_in_the_store``: no branch to m
 the project gets no commit and no file: ``start`` makes its branch (and worktree) there and commits the
 scaffold in the store, whose undo unwinds both.
 
+**What is said there** (T-175; the user's rulings of 2026-12-12): three sentences give a reason that holds only
+where the tracking files are — each asks ONE small function for its words, which asks ``keys.refs_hold_arcs``:
+what binding past an unmerged branch would do (``_harm_of_binding_now``), why close runs on the bound branch
+(``_why_close_runs_there``), and where close's commit is (``_closed_sentence``, chosen before the transaction).
+The RULES are the same in both layouts. A refusal never tells its reader to delete a branch: it says to ask the user.
+
 **A sync tool's conflicted copies** (session-arcs step 3.3; AB-D28 (4)): a copy of a file the command USES
 refuses it — ``bind``: the arc's ``arc.yaml``; ``close``: any file of the arc, and, when tasks move, the shared
 task file. ``start`` and ``adopt`` write only new files, so this check never refuses them. Every copy that does not
@@ -72,7 +78,9 @@ from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
 from sessiontracking.arcs import closing, elsewhere
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
-from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, ArcScan, check_new_arc, refs_hold_arcs, scan_arcs
+from sessiontracking.arcs.keys import (
+    NO_BRANCH_READ, NOT_FETCHED, WORKING_TREE, ArcScan, check_new_arc, refs_hold_arcs, scan_arcs,
+)
 from sessiontracking.arcs.scaffold import scaffold_arc
 from sessiontracking.conflicts import (
     ConflictedCopy, CopiesUnknown, conflicted_copies, owner_of_arc, partition, refusal_sentence, warnings_of,
@@ -430,7 +438,7 @@ def bind(project: Path, name: str) -> Outcome:
         return Outcome("unchanged", name, meta.key, branch, warnings=warnings,
                        reason=f"arc '{name}' is already bound to branch '{branch}' — nothing to do.")
     _refuse_an_open_arc_bound_here(here, branch)
-    _refuse_an_unmerged_branch(here.project, name, meta.branch, branch)
+    _refuse_an_unmerged_branch(here.project, here.roots, name, meta.branch, branch)
     _refuse_binding_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))
     message = f"{SUBJECT_PREFIX}bind {name} ({meta.key}) to {branch}"
     return _transaction(lambda undo: Outcome(
@@ -487,18 +495,28 @@ def _refuse_closed(meta: ArcMeta, name: str, arc_file: Path) -> None:
             f"continues, set `status: open` in {arc_file}, commit it, then bind.")
 
 
-def _refuse_an_unmerged_branch(git: ArcGit, name: str, old: str, branch: str) -> None:
-    """The branch the arc records — local, or a remote-tracking copy — holds commits HEAD lacks: two
-    branches could then mint the arc's next entry numbers."""
+def _refuse_an_unmerged_branch(git: ArcGit, roots: Roots, name: str, old: str, branch: str) -> None:
+    """The branch the arc records — local, or a remote-tracking copy — holds commits HEAD lacks. What binding
+    now would do is said as it is where the tracking files are (``_harm_of_binding_now``); the refs read are the
+    PROJECT's in both layouts, so the note is ``NOT_FETCHED`` in both."""
     ahead = [(ref, git.count_missing(ref)) for ref in git.branch_refs() if _names_branch(ref, old)]
     ahead = [(ref, count) for ref, count in ahead if count]
     if ahead:
         held = ", ".join(f"{ref}: {count}" for ref, count in ahead)
         raise ArcCommandRefusal(
             f"the branch arc '{name}' is bound to, '{old}', holds commits this branch lacks ({held}) — "
-            f"bound here now, two branches could mint the arc's next entry numbers. Merge it into "
-            f"'{branch}' first (or delete it, if its work landed another way, such as a squash), then "
-            f"bind. ({NOT_FETCHED}.)")
+            f"bound here now, {_harm_of_binding_now(roots)}. Merge it into '{branch}' first (if its work "
+            f"landed another way, such as a squash, the branch is a leftover — ask the user before deleting "
+            f"it), then bind. ({NOT_FETCHED}.)")
+
+
+def _harm_of_binding_now(roots: Roots) -> str:
+    """What binding an arc past its old branch's unmerged commits would do. In-repo each branch carries the arc's
+    entries, so two branches could number the next one alike. Under an external root (no ref holds an arc) the
+    numbers come from the store's one folder: what is lost is the arc's tie to the commits left on that branch."""
+    if refs_hold_arcs(roots):
+        return "two branches could mint the arc's next entry numbers"
+    return "the arc would leave those commits behind on a branch it no longer names"
 
 
 def _refuse_binding_an_arc_moved_on_elsewhere(name: str, news: List[elsewhere.Sighting]) -> None:
@@ -536,6 +554,7 @@ class Closed:
     destination: Optional[Tuple[str, str]]    # (file, role) the tasks moved to; None when none moved
     regions: Tuple[closing.ShownRegion, ...]
     warnings: Tuple[str, ...]                 # of the conflicted copies that did not stop it (step 3.3)
+    headline: str                             # the terminal's first line: what closed, and where the commit is
 
 
 @dataclass(frozen=True)
@@ -554,18 +573,41 @@ def close(project: Path, name: str) -> Closed:
     arc_file = _arc_file_to_close(here, name)
     branch = _branch_to_close_on(here.project)
     _require_the_arc_here(here, name, arc_file, branch)
-    meta = _record_open_on(branch, name, arc_file)
+    meta = _record_open_on(here.roots, branch, name, arc_file)
     copies = _copies_allowing(here, arc=name)
     _require_clean_to_close(here.store, [arc_file])
     _refuse_closing_an_arc_moved_on_elsewhere(name, _news_elsewhere(here, arc_file, meta))
     own = instantiate(here.register, name)
     plan = _close_plan(here, own, copies)
-    regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
+    regions, say_closed = _what_close_prints(here, own, plan)
     message = f"{SUBJECT_PREFIX}close {name} ({meta.key})"
     commit = _transaction(lambda undo: _commit_close(here, plan, arc_file, replace(meta, status="closed"),
                                                      message, undo))
     return Closed(name, meta.key, branch, commit, plan.moved, tuple(closing.task_ids(plan.moved)),
-                  plan.destination, tuple(regions), warnings_of(copies))
+                  plan.destination, tuple(regions), warnings_of(copies), say_closed(name, meta.key, branch, commit))
+
+
+def _what_close_prints(here: Checkout, own: Register,
+                       plan: _ClosePlan) -> Tuple[List[closing.ShownRegion], Callable[[str, str, str, str], str]]:
+    """What close prints once it has committed, resolved BEFORE it changes anything (module doc): the arc's
+    regions as the commit will hold them, and the sentence its terminal output opens with (``_closed_sentence``)."""
+    regions = closing.arc_regions(own, lambda rel: _text_to_commit(here.roots.tracking / rel, plan.texts))
+    return regions, _closed_sentence(here.roots)
+
+
+def _closed_sentence(roots: Roots) -> Callable[[str, str, str, str], str]:
+    """How a terminal is told what was closed: a function of the arc's name, key, branch and commit. In-repo the
+    commit is on the arc's branch; under an external root (no ref holds an arc) it is in the store, and the
+    branch is only what the arc is bound to. Chosen before the transaction — saying it afterwards asks nothing."""
+    return _closed_on_its_branch if refs_hold_arcs(roots) else _closed_in_the_store
+
+
+def _closed_on_its_branch(name: str, key: str, branch: str, commit: str) -> str:
+    return f"closed arc '{name}' ({key}) on branch '{branch}' — commit {commit[:12]}"
+
+
+def _closed_in_the_store(name: str, key: str, branch: str, commit: str) -> str:
+    return f"closed arc '{name}' ({key}), bound to branch '{branch}' — commit {commit[:12]} in the tracking store"
 
 
 def _arc_file_to_close(here: Checkout, name: str) -> Path:
@@ -596,12 +638,12 @@ def _require_the_arc_here(here: Checkout, name: str, arc_file: Path, branch: str
         f"arc's bound branch, which holds its folder: check that branch out, then close. ({NOT_FETCHED}.)")
 
 
-def _record_open_on(branch: str, name: str, arc_file: Path) -> ArcMeta:
+def _record_open_on(roots: Roots, branch: str, name: str, arc_file: Path) -> ArcMeta:
     """The arc's record, for ``close``: refused when it cannot be read, or says the arc is closed or bound to
-    another branch than ``branch``."""
+    another branch than ``branch`` (``roots``: why that rule holds is said as it is where the files are)."""
     meta = _readable_to_close(arc_file)
     _refuse_closing_twice(meta, name, arc_file)
-    _refuse_another_branch(meta, name, branch)
+    _refuse_another_branch(meta, name, branch, roots)
     return meta
 
 
@@ -620,13 +662,22 @@ def _refuse_closing_twice(meta: ArcMeta, name: str, arc_file: Path) -> None:
             f"when it closed. Nothing to do.")
 
 
-def _refuse_another_branch(meta: ArcMeta, name: str, branch: str) -> None:
+def _refuse_another_branch(meta: ArcMeta, name: str, branch: str, roots: Roots) -> None:
     if meta.branch != branch:
         raise ArcCommandRefusal(
             f"arc '{name}' is bound to branch '{meta.branch}', not '{branch}' — close runs on the arc's "
-            f"bound branch, where its tasks and entries are current. Check out '{meta.branch}' and close "
+            f"bound branch, {_why_close_runs_there(roots)}. Check out '{meta.branch}' and close "
             f"there; or, if that branch was merged here and the arc lives on here, move it first with "
             f"`st-arc bind {name}`, then close.")
+
+
+def _why_close_runs_there(roots: Roots) -> str:
+    """Why close runs on the arc's bound branch. In-repo that branch holds the arc's newest tasks and entries.
+    Under an external root (no ref holds an arc) one folder holds them whatever branch is checked out: the rule
+    is the one every command that writes an arc keeps."""
+    if refs_hold_arcs(roots):
+        return "where its tasks and entries are current"
+    return "as every command that writes an arc does"
 
 
 def _refuse_closing_an_arc_moved_on_elsewhere(name: str, news: List[elsewhere.Sighting]) -> None:
@@ -793,8 +844,7 @@ def _uncommitted_in_the_store(roots: Roots, name: str, arc_file: Path, *, then: 
     return ArcCommandRefusal(
         f"arc '{name}' has no committed record in the tracking store: {arc_file} is not in the HEAD of the "
         f"store at {roots.tracking}. Either '{name}' is not an arc's name — `st-arc list` shows the arcs "
-        f"there are — or its file was never committed: commit it in the store, then {then}. (No branch of "
-        f"the project holds tracking files under an external tracking root: none was read.)")
+        f"there are — or its file was never committed: commit it in the store, then {then}. ({NO_BRANCH_READ}.)")
 
 
 def _news_elsewhere(here: Checkout, arc_file: Path, meta: ArcMeta) -> List[elsewhere.Sighting]:

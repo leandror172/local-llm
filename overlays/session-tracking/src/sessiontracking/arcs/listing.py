@@ -14,6 +14,11 @@ ONE is shown, and the others are flagged. ``shown_record``'s rule:
 3. otherwise (none, or no single winner) the record in the working tree, else the first by ref.
 
 A title that is absent shows as the folder name in the table (AB-D14); the JSON keeps ``null``.
+
+**What the listing SAYS of where it read** (T-175) follows ``on_refs`` — ``keys.refs_hold_arcs``' answer, the one
+the scan was given: every place it prints (``_seen``: the SEEN column, a ``!`` line, the JSON's ``seen``) and its
+closing note are ``keys``' words for that answer. Which record is shown is decided on the places' identity,
+before anything is printed.
 """
 
 from __future__ import annotations
@@ -21,7 +26,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Sequence, Tuple
 
-from sessiontracking.arcs.keys import NOT_FETCHED, WORKING_TREE, ArcRecord, ArcScan, UnreadableArc
+from sessiontracking.arcs.keys import (
+    WORKING_TREE, ArcRecord, ArcScan, UnreadableArc, note_of_what_was_read, printed_places,
+)
 
 HEADS = "refs/heads/"
 COLUMNS = ("KEY", "NAME", "TITLE", "STATUS", "BRANCH", "LOCAL", "SEEN")
@@ -70,49 +77,54 @@ def _own_ref(record: ArcRecord) -> str:
 
 # ---- output ---------------------------------------------------------------------------------------
 
-def as_json(rows: Sequence[ArcRow], unreadable: Sequence[UnreadableArc]) -> dict:
+def as_json(rows: Sequence[ArcRow], unreadable: Sequence[UnreadableArc], *, on_refs: bool) -> dict:
     return {
         "status": "ok",
-        "arcs": [_row_json(row) for row in rows],
-        "unreadable": [{"name": item.name, "file": item.file, "seen": list(item.where), "reason": item.reason}
-                       for item in unreadable],
-        "note": NOT_FETCHED,
+        "arcs": [_row_json(row, on_refs) for row in rows],
+        "unreadable": [{"name": item.name, "file": item.file, "seen": _seen(item.where, on_refs),
+                        "reason": item.reason} for item in unreadable],
+        "note": note_of_what_was_read(on_refs=on_refs),
     }
 
 
-def _row_json(row: ArcRow) -> dict:
+def _row_json(row: ArcRow, on_refs: bool) -> dict:
     meta = row.shown.meta
     return {
         "name": row.shown.name, "key": meta.key, "title": meta.title, "status": meta.status,
-        "branch": meta.branch, "branch_exists": row.branch_exists, "seen": list(row.shown.where),
+        "branch": meta.branch, "branch_exists": row.branch_exists, "seen": _seen(row.shown.where, on_refs),
         "disagree": [{"key": other.meta.key, "status": other.meta.status, "branch": other.meta.branch,
-                      "seen": list(other.where)} for other in row.others],
+                      "seen": _seen(other.where, on_refs)} for other in row.others],
     }
 
 
-def as_table(rows: Sequence[ArcRow], unreadable: Sequence[UnreadableArc]) -> str:
+def as_table(rows: Sequence[ArcRow], unreadable: Sequence[UnreadableArc], *, on_refs: bool) -> str:
     """The human listing: a table, then a line per disagreement and per unreadable file, then the note."""
-    lines = _table(rows) if rows else ["no arcs" if not unreadable else "no readable arcs"]
-    lines += [_disagreement(row) for row in rows if row.others]
-    lines += [f"! {item.name}: {item.file} cannot be read ({', '.join(item.where)}): {' '.join(item.reason.split())}"
-              for item in unreadable]
-    lines.append(f"({NOT_FETCHED}.)")
+    lines = _table(rows, on_refs) if rows else ["no arcs" if not unreadable else "no readable arcs"]
+    lines += [_disagreement(row, on_refs) for row in rows if row.others]
+    lines += [f"! {item.name}: {item.file} cannot be read ({', '.join(_seen(item.where, on_refs))}): "
+              f"{' '.join(item.reason.split())}" for item in unreadable]
+    lines.append(f"({note_of_what_was_read(on_refs=on_refs)}.)")
     return "\n".join(lines) + "\n"
 
 
-def _table(rows: Sequence[ArcRow]) -> List[str]:
-    cells = [COLUMNS] + [_cells(row) for row in rows]
+def _seen(where: Sequence[str], on_refs: bool) -> List[str]:
+    """The places of ``where`` as the listing prints them (``keys.printed_places``)."""
+    return list(printed_places(where, on_refs=on_refs))
+
+
+def _table(rows: Sequence[ArcRow], on_refs: bool) -> List[str]:
+    cells = [COLUMNS] + [_cells(row, on_refs) for row in rows]
     widths = [max(len(line[column]) for line in cells) for column in range(len(COLUMNS))]
     return ["  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip() for line in cells]
 
 
-def _cells(row: ArcRow) -> Tuple[str, ...]:
+def _cells(row: ArcRow, on_refs: bool) -> Tuple[str, ...]:
     meta = row.shown.meta
     return (meta.key, row.shown.name, meta.title or row.shown.name, meta.status, meta.branch,
-            "yes" if row.branch_exists else "no", ", ".join(row.shown.where))
+            "yes" if row.branch_exists else "no", ", ".join(_seen(row.shown.where, on_refs)))
 
 
-def _disagreement(row: ArcRow) -> str:
+def _disagreement(row: ArcRow, on_refs: bool) -> str:
     others = "; ".join(f"branch {other.meta.branch} ({other.meta.status}, key {other.meta.key}) on "
-                       f"{', '.join(other.where)}" for other in row.others)
-    return f"! {row.shown.name}: refs disagree — shown from {', '.join(row.shown.where)}; also {others}"
+                       f"{', '.join(_seen(other.where, on_refs))}" for other in row.others)
+    return f"! {row.shown.name}: refs disagree — shown from {', '.join(_seen(row.shown.where, on_refs))}; also {others}"

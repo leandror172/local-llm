@@ -131,10 +131,12 @@ SHARED_STATUS_BASE = hashlib.sha256(SHARED_STATUS.encode("utf-8")).hexdigest()[:
 
 #: The first words of the warning line — the lead-in of step 3.2, before the store's sentence.
 LEAD_IN = "! a handoff would be refused here — "
+#: How `--region` opens its refusal of a store a handoff would refuse (T-175), before the store's sentence.
+REGION_LEAD_IN = "the region is not printed: a handoff would be refused here — "
 # The store check's own words, kind by kind (`store/usable.py`, `store/layout.py`).
 HISTORY_MISSING = "tracking history missing at"
 REPOSITORY_INSIDE = "is a git repository with its git data inside it"
-NOT_A_STORE = "it is not a tracking store"
+NOT_A_STORE = "cannot be used: it is"
 NO_GITDIR_POINTER = "is a folder whose .git is a file but no gitdir pointer"
 NON_EMPTY_FOLDER = "is a non-empty folder that is no tracking store"
 LINKED_ELSEWHERE = "is a linked work tree of the repository whose git data is at"
@@ -143,8 +145,8 @@ DETACHED_STORE = "has no branch checked out (a detached HEAD)"
 DATA_NOT_TAKEN = "git does not take its git data"
 DOES_NOT_EXIST = "does not exist"
 STALE_POINTER = "so the pointer is stale"
-EMPTY_FOLDER = "is an empty folder: it is not a tracking store"
-NOT_A_FOLDER = "is not a folder: it is not a tracking store"
+EMPTY_FOLDER = "cannot be used: it is an empty folder."
+NOT_A_FOLDER = "cannot be used: it is not a folder."
 ANOTHER_WORK_TREE = "another work tree of this repository"
 FROM_ENV, FROM_GIT_CONFIG = "($SESSION_TRACKING_ROOT)", "(git config sessiontracking.root)"
 # Other refusals' own words — they are not the store's, and stay theirs.
@@ -630,6 +632,12 @@ def the_sentence_st_arc_refuses_with(world: World, cwd: Path = None) -> str:
     return result["reason"]
 
 
+def as_the_command_refuses_with_it(command: str, the_sentence: str) -> str:
+    """The store's sentence as ``command`` (a name in `COMMANDS`) refuses with it: a fetch says first that the
+    region is not printed (`REGION_LEAD_IN`); a summary says the sentence alone."""
+    return (REGION_LEAD_IN if command == "region" else "") + the_sentence
+
+
 # ---- when: the command is asked (both repositories are snapshot first) ----------------------------------
 
 def when_st_resume(world: World, *args: str, cwd: Path = None) -> Summary:
@@ -704,10 +712,11 @@ def then_it_printed_under_one_warning(summary: Summary, *, the_sentence: str, sa
 
 
 def then_its_one_warning_line_holds_the_words_of(summary: Summary, *, the_sentence: str, over: list) -> None:
-    """``the_sentence`` holds a line break (else the world tests nothing); exit 0, nothing on stderr; the FIRST line
+    """``the_sentence`` holds NO line break — git's two lines are folded where the writer's sentence is made (T-175);
+    exit 0, nothing on stderr; the FIRST line
     is `LEAD_IN` plus the sentence's words — compared word by word, as the line folds the sentence's breaks; no
     other line starts with `LEAD_IN`; and under it, the summary ``over``, whole — no line spilled from the sentence."""
-    assert "\n" in the_sentence, "the world gave a one-line sentence and there is nothing to fold"
+    assert "\n" not in the_sentence, "the writer's sentence holds a line break: git's words were not folded in it"
     assert (summary.rc, summary.err) == (0, ""), summary.err
     assert summary.lines[:1] and summary.lines[0].startswith(LEAD_IN), summary.lines[:2]
     assert summary.lines[0][len(LEAD_IN):].split() == the_sentence.split(), summary.lines[0]
@@ -821,7 +830,8 @@ def test_a_store_with_nothing_to_read_is_refused_in_the_store_checks_words_not_f
 
     summary = when_st_resume(world, *COMMANDS[command])
 
-    then_it_refused(summary, saying_each=own_words, the_sentence=the_sentence, not_saying=(FILE_NOT_FOUND,))
+    then_it_refused(summary, saying_each=own_words, the_sentence=as_the_command_refuses_with_it(command, the_sentence),
+                    not_saying=(FILE_NOT_FOUND,))
     then_nothing_was_written(world)
 
 
@@ -837,7 +847,7 @@ def test_a_region_is_not_fetched_from_a_store_a_handoff_would_refuse(tmp_path, e
 
     summary = when_st_resume(world, *COMMANDS["region"])
 
-    then_it_refused(summary, saying_each=own_words, the_sentence=the_sentence)
+    then_it_refused(summary, saying_each=own_words, the_sentence=REGION_LEAD_IN + the_sentence)
     then_nothing_was_written(world)
 
 
@@ -882,7 +892,8 @@ def test_a_region_the_store_lacks_is_refused_in_the_stores_words_before_any_fetc
 
     summary = when_st_resume(world, *args)
 
-    then_it_refused(summary, saying_each=(DETACHED_STORE,), the_sentence=the_sentence, not_saying=the_fetchs_words)
+    then_it_refused(summary, saying_each=(DETACHED_STORE,), the_sentence=REGION_LEAD_IN + the_sentence,
+                    not_saying=the_fetchs_words)
     then_nothing_was_written(world)
 
 
@@ -897,7 +908,8 @@ def test_from_a_linked_work_tree_an_in_repo_root_named_by_its_absolute_path_is_r
 
     summary = when_st_resume(world, *COMMANDS[command], cwd=linked_tree)
 
-    then_it_refused(summary, saying_each=(ANOTHER_WORK_TREE, str(world.project)), the_sentence=the_sentence)
+    then_it_refused(summary, saying_each=(ANOTHER_WORK_TREE, str(world.project)),
+                    the_sentence=as_the_command_refuses_with_it(command, the_sentence))
     then_nothing_was_written(world)
 
 

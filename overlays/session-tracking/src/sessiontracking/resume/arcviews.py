@@ -42,7 +42,7 @@ from typing import List, Optional, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arcs.elsewhere import says, short
-from sessiontracking.arcs.keys import WORKING_TREE, scan_arcs
+from sessiontracking.arcs.keys import WORKING_TREE, printed_places, scan_arcs
 from sessiontracking.arcs.listing import ArcRow, arc_rows
 from sessiontracking.entry import Entry, EntryError, number_of, parse_entry
 from sessiontracking.handoff.gitio import SubprocessGit
@@ -83,9 +83,15 @@ def open_arc_lines(project: Path, arcs_folder: Path, memo: Optional[dict] = None
             continue
         lines.append(_arc_line(git, row, refs, default, refs_hold_arcs=refs_hold_arcs))
         lines.extend(_disagreement(row))
-    lines.extend(f"! {item.name}: its record cannot be read ({', '.join(item.where)}): {' '.join(item.reason.split())}"
-                 for item in scan.unreadable)
+    lines.extend(_unreadable_line(item, refs_hold_arcs=refs_hold_arcs) for item in scan.unreadable)
     return lines
+
+
+def _unreadable_line(item, *, refs_hold_arcs: bool) -> str:
+    """The ``!`` line of a record that cannot be read. Its places are printed as ``st-arc`` prints them
+    (``keys.printed_places``; T-175 item 2b): under an external root the folder is the tracking store."""
+    seen = ", ".join(printed_places(item.where, on_refs=refs_hold_arcs))
+    return f"! {item.name}: its record cannot be read ({seen}): {' '.join(item.reason.split())}"
 
 
 def _default_branch(git: SubprocessGit) -> Optional[str]:

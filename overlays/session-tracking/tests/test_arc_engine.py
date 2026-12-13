@@ -289,7 +289,8 @@ def test_an_outside_root_that_is_no_store_is_refused(scratch, command):
     rc, result = scratch.arc(*command)
 
     assert (rc, result["status"]) == (2, "error"), result
-    assert "it is not a tracking store" in result["reason"] and "st-tracking init --external" in result["reason"]
+    assert "cannot be used: it is a non-empty folder that is no tracking store." in result["reason"]
+    assert "st-tracking init --external" in result["reason"]
     assert (scratch.git("for-each-ref"), scratch.git("status", "--porcelain", "--untracked-files=all")) == before
 
 

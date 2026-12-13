@@ -11,11 +11,22 @@ first banner line. ``st-handoff`` was not affected — it prints only ``json.dum
 escapes non-ASCII. Native Windows itself is checked in build Phase 5, including how each consumer
 DECODES the bytes (a PowerShell pipeline may re-decode them in the console code page: garbled, not a
 crash).
+
+**One line** (``on_one_line``; T-175): the fold of a STORE's sentence — ``store.usable`` folds git's own two-line
+message with it where the sentence is made, ``st-resume`` the ``!`` line it makes of one. Top-level, so that
+``store/`` and ``resume/`` both import it and neither imports the other. An unreadable record's reason: T-203.
 """
 
 from __future__ import annotations
 
 import sys
+
+
+def on_one_line(text: str) -> str:
+    """``text`` with its line breaks folded to single spaces: each line stripped of its own surrounding
+    whitespace, empty lines dropped, every other character kept. Git's own two-line message (git data naming an
+    extension this git does not know) becomes one line; its words are not changed."""
+    return " ".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def use_utf8_output() -> None:

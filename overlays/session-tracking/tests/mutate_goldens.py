@@ -995,6 +995,48 @@ FH_AGAIN = "test_the_same_command_after_a_failed_commit_still_leaves_the_copy_ou
 FH_UNREADABLE = "test_a_register_that_cannot_be_read_is_said_and_every_file_is_committed"
 FH_NO_REGISTER = "test_without_a_register_every_file_is_committed_as_before"
 
+# ---- T-175, the wording slice: what the commands SAY under an external store (test_wording_external.py) --------------
+# Every prediction written before the rows' first run.
+TWD = "test_wording_external.py"
+WD_CONSOLE = "src/sessiontracking/console.py"
+WD_EXT, WD_IN = "external", "in-repo"
+WD_KEY = "test_a_key_another_arc_holds_is_refused_naming_where_that_arc_was_seen"
+WD_NAME = "test_a_name_another_arc_holds_is_refused_naming_where_that_folder_was_seen"
+WD_RECORD = "test_a_record_that_cannot_be_read_refuses_a_new_arc_and_says_how_to_mend_it"
+WD_TABLE = "test_the_table_of_list_says_where_each_arc_was_seen_and_what_was_read"
+WD_JSON = "test_the_json_of_list_says_where_each_arc_was_seen_and_what_was_read"
+WD_HELP = "test_the_help_of_st_arc_says_what_list_shows"
+WD_CLOSE = "test_close_tells_the_terminal_where_its_commit_is"
+WD_SAME_JSON = "test_a_command_that_commits_answers_the_same_json_in_both_layouts"
+WD_BIND = "test_bind_past_an_unmerged_branch_is_refused_saying_what_binding_now_would_do"
+WD_OFF = "test_close_off_the_arcs_branch_is_refused_saying_why_it_runs_there"
+WD_FROM = "test_a_from_that_names_no_commit_still_says_the_projects_refs_were_read"
+WD_STORE = "test_a_store_a_handoff_refuses_is_said_in_the_users_words_by_every_command"
+WD_T185 = "test_from_a_linked_work_tree_the_region_of_another_work_trees_root_is_not_printed_and_says_why"
+WD_FOLD = "test_a_text_is_folded_onto_one_line_at_its_line_breaks_and_nowhere_else"
+WD_ONE_WARNING_LINE = "test_a_reason_that_holds_a_line_break_still_gives_one_warning_line"  # row XU25's
+WD_IDENTITY = "test_the_arcs_view_still_leaves_the_checkouts_own_record_out_of_a_disagreement"
+#: The five stories of `st-arc` that name the place an arc was seen and end with the note of what was read.
+WD_READERS = (WD_KEY, WD_NAME, WD_RECORD, WD_TABLE, WD_JSON)
+
+
+def _wd(layout: str, *tests: str) -> set:
+    """Each story of test_wording_external.py in ONE layout."""
+    return {f"{test}[{layout}]" for test in tests}
+
+
+#: The family's stores, by their ids: those "not a tracking store" words; those over which NOTHING loads (the summary
+#: is refused, and so is `--region` at its register); those whose files still load (the summary prints, `--region`
+#: refuses at the finding).
+WD_NOT_A_STORE = ("a-plain-copy", "an-empty-folder", "a-file", "a-repository", "dot-git-no-pointer")
+WD_NOTHING_LOADS = ("another-repositorys-work-tree", "an-empty-folder", "a-file", "a-repository", "folder-gone")
+WD_STILL_LOADS = ("a-work-tree-of-its-own", "a-plain-copy", "dot-git-no-pointer", "an-extension-no-git-knows",
+                  "a-detached-head", "git-data-gone")
+WD_EVERY_STORE = _ids(WD_STORE, *WD_NOTHING_LOADS, *WD_STILL_LOADS)
+# item 2b — found after the ruling and approved the same day (AB-D30): a test file and rows (WDB) of its own
+TWDB = "test_wording_external_2b.py"
+WDB_VIEW = "test_the_arcs_view_says_where_a_record_that_cannot_be_read_was_seen"
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -2331,7 +2373,7 @@ MUTATIONS = [
      "        text = content.decode(fileio.ENCODING)\n", '        text = content.decode(fileio.ENCODING, errors="replace")\n',
      {K_U_UTF8}, KT),
     ("AK15 another arc's key is never asked about", ARC_KEYS,
-     "    refuse_key_of_another_arc(key, scan)\n", "",
+     "    refuse_key_of_another_arc(key, scan, on_refs=on_refs)\n", "",  # re-anchored at T-175
      _ids(K_TAKEN, "open-arc", "closed-arc", "remote-tracking-only", "working-tree-only") | {K_WHERE, K_LAYOUT}, KT),
     # Re-anchored at step 2.2: the folders are found by parsing each ref's raw tree, not `ls-tree`.
     ("AK16 a file beside the arc folders is read as one", GITIO,
@@ -2358,8 +2400,8 @@ MUTATIONS = [
     ("AK21 an arc.yaml that is a folder is read as a file", ARC_KEYS,
      '    if kind != "blob":\n', "    if False:\n", {K_TREE}, KT),
     ("AK22 the arcs folder is spelled, not the layout's", ARC_KEYS,
-     "roots.tracking / register.layout.arcs, on_refs=refs_hold_arcs(roots))",  # re-anchored at step 3.4 slice B, round 2
-     'roots.tracking / "arcs", on_refs=refs_hold_arcs(roots))', {K_LAYOUT}, KT),
+     "roots.tracking / register.layout.arcs, on_refs=on_refs)",  # re-anchored at step 3.4 slice B round 2, and T-175
+     'roots.tracking / "arcs", on_refs=on_refs)', {K_LAYOUT}, KT),
     ("AK23 a schema-1 register is refused as a bad name", ARC_KEYS,
      "    if register.version != 2:\n", "    if False:\n", {K_SCHEMA1}, KT),
     ("AK24 a missing request is told by its word count (the local model's rule)", GITIO,
@@ -2554,9 +2596,11 @@ MUTATIONS = [
      "rows.append(ArcRow(shown, others, shown.meta.branch in local_branches))",
      "rows.append(ArcRow(shown, others, True))", {L_GONE, L_FAR, L_HUMAN, L_WT}, SLT),
     ("SL5 the JSON leaves out the unreadable files", ARC_CLI,
-     "        return as_json(rows, scan.unreadable), 0\n", "        return as_json(rows, ()), 0\n", {L_UNREADABLE}, SLT),
+     "        return as_json(rows, scan.unreadable, on_refs=on_refs), 0\n",  # SL5, SL6 re-anchored at T-175
+     "        return as_json(rows, (), on_refs=on_refs), 0\n", {L_UNREADABLE}, SLT),
     ("SL6 the table leaves out the unreadable files", ARC_CLI,
-     "    return as_table(rows, scan.unreadable), 0\n", "    return as_table(rows, ()), 0\n", {L_HUMAN}, SLT),
+     "    return as_table(rows, scan.unreadable, on_refs=on_refs), 0\n",
+     "    return as_table(rows, (), on_refs=on_refs), 0\n", {L_HUMAN}, SLT),
     ("SL7 an empty listing does not say no arcs", LISTING,
      '["no arcs" if not unreadable else "no readable arcs"]', '["no readable arcs"]', {L_EMPTY}, SLT),
     ("SL8 a disagreement is not flagged", LISTING,
@@ -3344,7 +3388,8 @@ MUTATIONS = [
      "    if answer.returncode == 0:\n        return None\n", "    if answer.returncode in (0, DETACHED):\n        return None\n",
      _ids(XH_STAGE_REFUSED, "store-detached") | _ids(XH_PROMOTE_REFUSED, "store-detached"), TXH),
     ("XH21 git data git will not take passes", STORE_USABLE,
-     "    said = (answer.stderr or answer.stdout).strip()", "    return None\n    said = (answer.stderr or answer.stdout).strip()",
+     "    said = on_one_line(answer.stderr or answer.stdout)",  # re-anchored at T-175 (git's words are folded there)
+     "    return None\n    said = on_one_line(answer.stderr or answer.stdout)",
      {SU_UNTAKEN}, TSU),
     # XH22 and XH31 re-anchored at step 3.2: the chain moved into `store_finding` (same drifts, same red sets).
     ("XH22 an in-repo root is asked whether it is a store", STORE_USABLE,
@@ -3410,8 +3455,8 @@ MUTATIONS = [
      XA_STARTS_IN_PLACE | XA_UNDO_START | {XA_WORKTREE, XA_UNDO_WORKTREE, XA_KEY_AGAIN, XA_PROJECT_DIRTY,
                                            XB_ENV_WORKTREE, XB_PROJECT_BRANCH, XB_UNBORN_START}, TXA),
     ("XA9 the old branch's missing commits are counted in the store", LIFECYCLE,
-     "    _refuse_an_unmerged_branch(here.project, name, meta.branch, branch)\n",
-     "    _refuse_an_unmerged_branch(here.store, name, meta.branch, branch)\n", {XA_BIND_UNMERGED}, TXA),
+     "    _refuse_an_unmerged_branch(here.project, here.roots, name, meta.branch, branch)\n",  # re-anchored at T-175
+     "    _refuse_an_unmerged_branch(here.store, here.roots, name, meta.branch, branch)\n", {XA_BIND_UNMERGED}, TXA),
     ("XA10 the changes in the way of an in-place start are the store's", LIFECYCLE,
      "        _refuse_tracked_changes(here.project)\n", "        _refuse_tracked_changes(here.store)\n",
      {XA_PROJECT_DIRTY, XA_STORE_DIRTY}, TXA),
@@ -3594,7 +3639,8 @@ MUTATIONS = [
      {XA_PROJECT_DIRTY, XA_START, XA_STORE_DIRTY, XB_STORE_BRANCH} | XA_UNDO_START, TXA),
     # check_new_arc's one input: the two decisions taken from adapter identity again
     ("XB15 the ref scan is decided by whether the two adapters are one object", ARC_KEYS,
-     "on_refs=refs_hold_arcs(roots))\n    refuse_key_of_another_arc", "on_refs=store is project)\n    refuse_key_of_another_arc",
+     # re-anchored at T-175: the answer is asked once, on its own line (it also words the three refusals)
+     "    on_refs = refs_hold_arcs(roots)  #", "    on_refs = store is project  #",
      {XB_KEYS_IN_REPO}, TXA),
     ("XB16 how many repositories are grepped is decided by whether the two adapters are one object", ARC_KEYS,
      "    if not roots.is_external:\n        return tracked_key_prefixes(project, key)\n",
@@ -3813,9 +3859,9 @@ MUTATIONS = [
      | _ids(XU_T185, *XU_SUMMARIES) | {XU_BY_FLAG, XU_UNPARSEABLE} | _ids(XU_NO_PROJECT, *XU_SUMMARIES)
      | _xu(XU_ONCE, XU_ONCE_KINDS, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES)
      | _ids(XU_NOT_SWALLOWED, "summary"), TXU),
-    ("XU2 the warning line loses its lead-in", RESUME_CLI,
-     "    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]\n",
-     "    return [] if finding is None else [_on_one_line(finding.reason)]\n",
+    ("XU2 the warning line loses its lead-in", RESUME_CLI,  # XU2, XU25 re-anchored at T-175: the fold is console's
+     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
+     "    return [] if finding is None else [on_one_line(finding.reason)]\n",
      _xu(XU_WARNED, XU_KINDS_READ, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES), TXU),
     # the project's summary has no header, so only the arc's summary can see where the line went
     ("XU3 the warning line goes after the arc's header", RESUME_CLI,
@@ -3862,9 +3908,13 @@ MUTATIONS = [
      _ids(XU_OTHER, "a-step-that-cannot-run"), TXU),
     # the fix round (K9): the `!` line is ONE line
     ("XU25 the warning line keeps the reason's line breaks", RESUME_CLI,
-     "    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]\n",
+     # Since T-175 (item 10) git's two lines are folded where the store's sentence is made, so no store of
+     # test_resume_store_check.py hands the `!` line a reason that holds a line break: the same drift reddened
+     # nothing there (measured by the builder). The `!` line's OWN fold is pinned by a direct test in the wording
+     # file, and this row runs that file (re-pointed by the main session, 2026-12-12; the drift is unchanged).
+     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
      "    return [] if finding is None else [WARNING_LEAD_IN + finding.reason]\n",
-     _ids(XU_ONE_LINE, *XU_SUMMARIES), TXU),
+     {WD_ONE_WARNING_LINE}, TWD),
     # `--region` (`_fetch`):
     ("XU9 the fetch does not ask the store", RESUME_CLI,
      "    _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)\n", "",
@@ -3889,7 +3939,9 @@ MUTATIONS = [
     ("XU21 the fetch fetches under a finding and refuses after", RESUME_CLI,
      "    _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)\n"
      "    return fetch_region(roots, registry_path, args.region, arc).render()\n",
+     # T-175: the replacement words the finding as a fetch does, as the line it replaces now does — the same drift
      "    finding = _store_finding_for_a_reader(roots)\n    if finding is not None:\n"
+     "        finding = _as_a_fetch_says_it(finding)\n"
      "        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)\n"
      "    fetched = fetch_region(roots, registry_path, args.region, arc).render()\n"
      "    _refuse_with(finding)\n    return fetched\n",
@@ -3907,7 +3959,7 @@ MUTATIONS = [
      "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except Exception:\n",
      _ids(XU_NOT_SWALLOWED, "summary", "region"), TXU),
     ("XU10 the fetch refuses the finding before the schema-1 check", RESUME_CLI,
-     "        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)\n", "",
+     "        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=said)\n", "",  # re-anchored at T-175
      _ids(XU_V1_UNUSABLE, "region") | _ids(XU_V1_T185, "region"), TXU),
     # the chain (`store.usable.store_finding`), seen from st-resume; XU14 from the check itself:
     ("XU11 an in-repo root is asked whether it is a store (the in-repo worlds' own st-arc refuses)", STORE_USABLE,
@@ -4345,7 +4397,7 @@ MUTATIONS = [
      "    _refuse_a_conflicted_copy(roots, register, target)\n", "    if target.exists():\n        _refuse_a_conflicted_copy(roots, register, target)\n",
      CF_GONE | CF_OUTSIDE_ALL, TCC),
     ("CF101 a copy's line is printed with the breaks its name holds", RESUME_CLI,
-     "    return [_on_one_line(line) for line in [*said,", "    return [line for line in [*said,", CF_ONE_LINE, TCC),
+     "    return [on_one_line(line) for line in [*said,", "    return [line for line in [*said,", CF_ONE_LINE, TCC),  # T-175
     ("CF102 a symlink is no file", CONFLICTS,
      " or (entry.is_symlink() and os.path.isfile(entry.path))\n", "\n", {CF_SAME_NAME}, TCF),
     ("CF103 start looks for copies after its commit", LIFECYCLE,
@@ -4395,6 +4447,139 @@ MUTATIONS = [
      "    if not registry.is_file():\n        return (), ()\n", "", {FH_NO_REGISTER}, TFH),
     ("FH6 a folder is excluded in the register's letter case alone", STORE_INIT,
      ":(top,exclude,icase,literal)", ":(top,exclude,literal)", {FH_LETTER_CASE}, TFH),
+    # ---- T-175, the wording slice (test_wording_external.py). Every prediction written before the first run. ----
+    # the two definitions: the note of what was read, and the name the folder is printed by
+    ("WD1 the note says the refs were read whatever was read", ARC_KEYS,
+     "    return NOT_FETCHED if on_refs else NO_BRANCH_READ\n", "    return NOT_FETCHED\n", _wd(WD_EXT, *WD_READERS), TWD),
+    ("WD2 the note says no branch was read where the refs were", ARC_KEYS,
+     "    return NOT_FETCHED if on_refs else NO_BRANCH_READ\n", "    return NO_BRANCH_READ\n", _wd(WD_IN, *WD_READERS), TWD),
+    ("WD3 the folder is printed as the working tree under a store", ARC_KEYS,
+     "    folder = WORKING_TREE if on_refs else TRACKING_STORE\n", "    folder = WORKING_TREE\n",
+     _wd(WD_EXT, *WD_READERS), TWD),
+    ("WD4 the folder is printed as the tracking store in-repo", ARC_KEYS,
+     "    folder = WORKING_TREE if on_refs else TRACKING_STORE\n", "    folder = TRACKING_STORE\n",
+     _wd(WD_IN, *WD_READERS), TWD),
+    # each refusal of the key checks takes both from them
+    ("WD5 the key refusal prints the place's identity", ARC_KEYS,
+     '({_places(record.where, on_refs=on_refs)}) "', "({', '.join(record.where)}) \"", _ids(WD_KEY, WD_EXT), TWD),
+    ("WD6 the key refusal keeps the in-repo note", ARC_KEYS,
+     "Choose another key. ({note_of_what_was_read(on_refs=on_refs)}.)", "Choose another key. ({NOT_FETCHED}.)",
+     _ids(WD_KEY, WD_EXT), TWD),
+    ("WD7 the name refusal prints the place's identity", ARC_KEYS,
+     "({_places(folder.where, on_refs=on_refs)})", "({', '.join(folder.where)})", _ids(WD_NAME, WD_EXT), TWD),
+    ("WD8 the name refusal keeps the in-repo note", ARC_KEYS,
+     'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs)}.)")',
+     'not started again. "\n                f"({NOT_FETCHED}.)")', _ids(WD_NAME, WD_EXT), TWD),
+    ("WD9 the unreadable-record refusal prints the place's identity", ARC_KEYS,
+     "({_places(item.where, on_refs=on_refs)}) cannot be read", "({', '.join(item.where)}) cannot be read",
+     _ids(WD_RECORD, WD_EXT), TWD),
+    ("WD10 the unreadable-record refusal keeps the in-repo note", ARC_KEYS,
+     'then try again. "\n            f"({note_of_what_was_read(on_refs=on_refs)}.)")',
+     'then try again. "\n            f"({NOT_FETCHED}.)")', _ids(WD_RECORD, WD_EXT), TWD),
+    ("WD11 an unreadable record's remedy is the in-repo one under a store", ARC_KEYS,
+     '    if on_refs:\n        return ("Fix or remove it there', '    if True:\n        return ("Fix or remove it there',
+     _ids(WD_RECORD, WD_EXT), TWD),
+    ("WD12 an unreadable record's remedy is the store's in-repo", ARC_KEYS,
+     '    if on_refs:\n        return ("Fix or remove it there', '    if False:\n        return ("Fix or remove it there',
+     _ids(WD_RECORD, WD_IN), TWD),
+    ("WD13 E2: the refusal says a stale branch can be deleted", ARC_KEYS,
+     "(a stale branch is the user's to delete — ask them; a remote-tracking \"",
+     '(a stale branch can be deleted; a remote-tracking "', _ids(WD_RECORD, WD_IN), TWD),
+    # `st-arc list`: the note on the table and on the JSON apart, and each place it prints
+    ("WD14 the table's note is the in-repo one whatever was read", LISTING,
+     '    lines.append(f"({note_of_what_was_read(on_refs=on_refs)}.)")\n',
+     '    lines.append(f"({note_of_what_was_read(on_refs=True)}.)")\n', _ids(WD_TABLE, WD_EXT), TWD),
+    ("WD15 the JSON's note is the in-repo one whatever was read", LISTING,
+     '        "note": note_of_what_was_read(on_refs=on_refs),\n', '        "note": note_of_what_was_read(on_refs=True),\n',
+     _ids(WD_JSON, WD_EXT), TWD),
+    ("WD16 the SEEN column prints the place's identity", LISTING,
+     '", ".join(_seen(row.shown.where, on_refs)))', '", ".join(row.shown.where))', _ids(WD_TABLE, WD_EXT), TWD),
+    ("WD17 the table's line of an unreadable record prints the place's identity", LISTING,
+     "cannot be read ({', '.join(_seen(item.where, on_refs))}): \"", "cannot be read ({', '.join(item.where)}): \"",
+     _ids(WD_TABLE, WD_EXT), TWD),
+    ("WD18 the JSON's `seen` of an arc is the place's identity", LISTING,
+     '"seen": _seen(row.shown.where, on_refs),', '"seen": list(row.shown.where),', _ids(WD_JSON, WD_EXT), TWD),
+    ("WD19 the JSON's `seen` of an unreadable record is the place's identity", LISTING,
+     '"seen": _seen(item.where, on_refs),', '"seen": list(item.where),', _ids(WD_JSON, WD_EXT), TWD),
+    ("WD20 list words its listing as under a store, in-repo", ARC_CLI,
+     "    on_refs = refs_hold_arcs(here.roots)   #", "    on_refs = False   #", _wd(WD_IN, WD_TABLE, WD_JSON), TWD),
+    ("WD21 the help line of list says every ref again", ARC_CLI,
+     'help="every arc, and where it was seen"', 'help="every arc on every ref"', {WD_HELP}, TWD),
+    # close: the terminal's line by layout; the JSON left alone
+    ("WD22 close says its commit is on the branch under a store", LIFECYCLE,
+     "    return _closed_on_its_branch if refs_hold_arcs(roots) else _closed_in_the_store\n",
+     "    return _closed_on_its_branch\n", _ids(WD_CLOSE, WD_EXT), TWD),
+    ("WD23 close says its commit is in the tracking store, in-repo", LIFECYCLE,
+     "    return _closed_on_its_branch if refs_hold_arcs(roots) else _closed_in_the_store\n",
+     "    return _closed_in_the_store\n", _ids(WD_CLOSE, WD_IN), TWD),
+    ("WD24 close's JSON gains the terminal's line", ARC_CLI,
+     '        "commit": closed.commit,\n', '        "commit": closed.commit, "headline": closed.headline,\n',
+     {WD_SAME_JSON}, TWD),
+    # bind past an unmerged branch: the harm by layout, E1, and the note that stays
+    ("WD25 bind names the in-repo harm under a store", LIFECYCLE,
+     '    if refs_hold_arcs(roots):\n        return "two branches could mint',
+     '    if True:\n        return "two branches could mint', _ids(WD_BIND, WD_EXT), TWD),
+    ("WD26 bind names the store's harm in-repo", LIFECYCLE,
+     '    if refs_hold_arcs(roots):\n        return "two branches could mint',
+     '    if False:\n        return "two branches could mint', _ids(WD_BIND, WD_IN), TWD),
+    ("WD27 E1: bind tells its reader to delete the branch", LIFECYCLE,
+     'the branch is a leftover — ask the user before deleting "', 'delete "', _ids(WD_BIND, WD_EXT, WD_IN), TWD),
+    ("WD28 bind's unmerged refusal says no branch was read (it reads the project's refs)", LIFECYCLE,
+     "it), then bind. ({NOT_FETCHED}.)", "it), then bind. ({NO_BRANCH_READ}.)", _ids(WD_BIND, WD_EXT, WD_IN), TWD),
+    ("WD29 a --from that names no commit says no branch was read (it reads the project's refs)", LIFECYCLE,
+     "names no commit here ({NOT_FETCHED})", "names no commit here ({NO_BRANCH_READ})", _ids(WD_FROM, WD_EXT, WD_IN), TWD),
+    # close off the arc's branch: the reason by layout
+    ("WD30 close gives the in-repo reason under a store", LIFECYCLE,
+     '    if refs_hold_arcs(roots):\n        return "where its tasks and entries are current"',
+     '    if True:\n        return "where its tasks and entries are current"', _ids(WD_OFF, WD_EXT), TWD),
+    ("WD31 close gives the store's reason in-repo", LIFECYCLE,
+     '    if refs_hold_arcs(roots):\n        return "where its tasks and entries are current"',
+     '    if False:\n        return "where its tasks and entries are current"', _ids(WD_OFF, WD_IN), TWD),
+    # the store check: items 8-11
+    ("WD32 a store whose git data is another repository's says a handoff would commit there", STORE_USABLE,
+     'A_COMMIT_WOULD_GO_THERE = "a commit of the tracking files would go into that repository. "',
+     'A_COMMIT_WOULD_GO_THERE = "a handoff would commit the tracking files into that repository. "',
+     _ids(WD_STORE, "another-repositorys-work-tree", "a-work-tree-of-its-own"), TWD),
+    ("WD33 a folder that is no store is said twice", STORE_USABLE,
+     'cannot be used: it is {kind.value}. "', 'is {kind.value}: it is not a tracking store. "',
+     _ids(WD_STORE, *WD_NOT_A_STORE), TWD),
+    ("WD34 git's words keep their line break in the store's sentence", STORE_USABLE,
+     "    said = on_one_line(answer.stderr or answer.stdout) or", "    said = (answer.stderr or answer.stdout).strip() or",
+     _ids(WD_STORE, "an-extension-no-git-knows"), TWD),
+    ("WD35 the fold collapses every run of white space, not the line breaks alone", WD_CONSOLE,
+     '    return " ".join(line.strip() for line in text.splitlines() if line.strip())\n',
+     '    return " ".join(text.split())\n', _ids(WD_FOLD, "spaces-inside-a-line-stay"), TWD),
+    ("WD36 a detached store says to check out its branch and run again", STORE_USABLE,
+     "Check out its branch first (", "Check out its branch (", _ids(WD_STORE, "a-detached-head"), TWD),
+    # item 12: `--region` says why a reader is refused — at the finding, and after a failed load; the summary does not
+    ("WD37 a refused region says the store's sentence alone", RESUME_CLI,
+     "    return replace(finding, reason=REGION_LEAD_IN + finding.reason)\n", "    return finding\n",
+     WD_EVERY_STORE | {WD_T185}, TWD),
+    ("WD38 a region refused at its register says the store's sentence alone", RESUME_CLI,
+     "finding=said)\n        raise StoreUnusable(said.reason)\n", "finding=finding)\n        raise StoreUnusable(said.reason)\n",
+     _ids(WD_STORE, *WD_NOTHING_LOADS), TWD),
+    ("WD39 a region refused at the finding says the store's sentence alone", RESUME_CLI,
+     "        raise StoreUnusable(said.reason)\n", "        raise StoreUnusable(finding.reason)\n",
+     _ids(WD_STORE, *WD_STILL_LOADS) | {WD_T185}, TWD),
+    ("WD40 a summary refused at a load says the region is not printed", RESUME_CLI,
+     "    if finding is not None:\n        raise StoreUnusable(finding.reason)\n\n\ndef _load_resume_config",
+     "    if finding is not None:\n        raise StoreUnusable(REGION_LEAD_IN + finding.reason)\n\n\ndef _load_resume_config",
+     _ids(WD_STORE, *WD_NOTHING_LOADS), TWD),
+    ("WD41 a summary refused for another work tree's root says the region is not printed", RESUME_CLI,
+     "    if finding is not None and finding.in_another_work_tree:\n        raise StoreUnusable(finding.reason)\n",
+     "    if finding is not None and finding.in_another_work_tree:\n"
+     "        raise StoreUnusable(REGION_LEAD_IN + finding.reason)\n", {WD_T185}, TWD),
+    # item 2, the place's IDENTITY: the arcs view's comparison
+    ("WD42 the arcs view names the checkout's own record in a disagreement", ARCVIEWS,
+     "                 for where in other.where if where != WORKING_TREE]\n", "                 for where in other.where]\n",
+     _ids(WD_IDENTITY, WD_IN), TWD),
+    # ---- item 2b (found after the ruling, approved the same day — AB-D30): rows and a test file of its own ----
+    ("WDB1 the arcs view prints the place's identity for a record that cannot be read", ARCVIEWS,
+     '    seen = ", ".join(printed_places(item.where, on_refs=refs_hold_arcs))\n', '    seen = ", ".join(item.where)\n',
+     _ids(WDB_VIEW, WD_EXT), TWDB),
+    ("WDB2 the arcs view prints the tracking store for it in-repo", ARCVIEWS,
+     "printed_places(item.where, on_refs=refs_hold_arcs))", "printed_places(item.where, on_refs=False))",
+     _ids(WDB_VIEW, WD_IN), TWDB),
 ]
 
 

@@ -43,7 +43,7 @@ from typing import Callable, Dict, Optional, Tuple
 
 from sessiontracking.arcs import lifecycle
 from sessiontracking.arcs.gitops import GitStepError
-from sessiontracking.arcs.keys import NewArcRefusal
+from sessiontracking.arcs.keys import NewArcRefusal, refs_hold_arcs
 from sessiontracking.arcs.lifecycle import ArcCommandRefusal, Outcome, Unwound
 from sessiontracking.arcs.listing import HEADS, arc_rows, as_json, as_table
 from sessiontracking.arcs.scaffold import ScaffoldRefusal
@@ -83,7 +83,7 @@ def _parse_args(argv) -> argparse.Namespace:
     bind = add("bind", help="move an existing arc to the current branch")
     bind.add_argument("name")
 
-    listing = add("list", help="every arc on every ref")
+    listing = add("list", help="every arc, and where it was seen")
     listing.add_argument("--json", action="store_true")
 
     close = add("close", help="close an arc on its bound branch: its open tasks move to the shared task file")
@@ -124,9 +124,10 @@ def _list(args, project: Path) -> Tuple[object, int]:
     # `contains` orders an arc's records when refs DISAGREE about it. Under an external root one folder
     # holds one record of each arc, so it is never called there (measured: zero calls) — hence no test.
     rows = arc_rows(scan, local, here.project.contains)
+    on_refs = refs_hold_arcs(here.roots)   # what the listing SAYS of where it read: the scan's own answer
     if args.json:
-        return as_json(rows, scan.unreadable), 0
-    return as_table(rows, scan.unreadable), 0
+        return as_json(rows, scan.unreadable, on_refs=on_refs), 0
+    return as_table(rows, scan.unreadable, on_refs=on_refs), 0
 
 
 #: What close says after the regions: picking rows to keep is a handoff, not a flag (AB-D22 (3)).
@@ -155,7 +156,7 @@ def _closed_json(closed: lifecycle.Closed) -> dict:
 
 
 def _closed_for_a_terminal(closed: lifecycle.Closed) -> str:
-    lines = [f"closed arc '{closed.arc}' ({closed.key}) on branch '{closed.branch}' — commit {closed.commit[:12]}"]
+    lines = [closed.headline]   # worded where the commit's place is known (``lifecycle._closed_sentence``)
     if closed.destination:
         file, role = closed.destination
         lines.append(f"moved {len(closed.moved)} open tasks to {file} (role {role}): {', '.join(closed.moved_ids)}")

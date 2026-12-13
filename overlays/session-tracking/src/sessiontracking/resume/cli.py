@@ -23,7 +23,9 @@ writers refuse with). With no finding nothing changes. With one: when resume.yam
 LOAD, the finding's sentence is the refusal; a schema-1 register keeps its own refusal; a root inside
 ANOTHER work tree (T-185) is refused; any other finding prints the summary, whole, under ONE ``!`` line
 (``WARNING_LEAD_IN`` plus the sentence, folded onto that one line). ``--region`` refuses any finding, in the
-handoff's order — a base handed out from that store is one no handoff could use. A chain that cannot be asked —
+handoff's order — a base handed out from that store is one no handoff could use — and says why a READER is
+refused (T-175): ``REGION_LEAD_IN``, then the store's sentence, whether the register loaded or not
+(``_as_a_fetch_says_it``); the summary's own refusals keep the plain sentence. A chain that cannot be asked —
 it raises where the previous engine's loads answered — is read as NO finding (``_store_finding_for_a_reader``).
 
 **A sync tool's conflicted copies (step 3.3; AB-D28).** Under schema 2, and with no store finding, the summary
@@ -36,10 +38,11 @@ without those lines. ``--region`` refuses a copy of the fetched role's own file
 import argparse
 import datetime
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import List, Optional
 
-from sessiontracking.console import use_utf8_output
+from sessiontracking.console import on_one_line, use_utf8_output
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, parse_arc
 from sessiontracking.arcs.keys import refs_hold_arcs
@@ -64,9 +67,14 @@ from .steps import Context, StepError, render
 
 #: The register schemas the summary runs.
 SUMMARY_SCHEMAS = (1, 2)
+#: What a reader says before the sentence of whatever would stop a handoff — defined here alone; both lead-ins
+#: below are built from it (T-175).
+A_HANDOFF_WOULD_BE_REFUSED = "a handoff would be refused here — "
 #: How a summary's first line says a handoff from here is refused: this, then the sentence of the store that
 #: cannot be used (step 3.2) or of the conflicted copies (step 3.3).
-WARNING_LEAD_IN = "! a handoff would be refused here — "
+WARNING_LEAD_IN = "! " + A_HANDOFF_WOULD_BE_REFUSED
+#: How ``--region`` opens its refusal of a store a handoff would refuse: what was not done, then why.
+REGION_LEAD_IN = "the region is not printed: " + A_HANDOFF_WOULD_BE_REFUSED
 
 
 class ArcSummaryRefusal(Exception):
@@ -218,8 +226,8 @@ def _refuse_another_work_trees_root(finding: Optional[StoreFinding]) -> None:
 
 def _warning_lines(finding: Optional[StoreFinding]) -> list:
     """The ``!`` line a summary prints over a store a handoff would refuse — ONE line, the reason folded onto it
-    (``_on_one_line``); none without a finding."""
-    return [] if finding is None else [WARNING_LEAD_IN + _on_one_line(finding.reason)]
+    (``console.on_one_line``); none without a finding."""
+    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]
 
 
 def _copy_lines(ctx: Context, finding: Optional[StoreFinding]) -> list:
@@ -232,7 +240,7 @@ def _copy_lines(ctx: Context, finding: Optional[StoreFinding]) -> list:
     owners = owners_a_handoff_uses(ctx.arc, copies, ctx.files_root, ctx.loaded_register)
     refusing, others = partition(copies, owners=owners)
     said = [WARNING_LEAD_IN + refusal_sentence(refusing)] if refusing else []
-    return [_on_one_line(line) for line in [*said, *(f"! {warning}" for warning in warnings_of(others))]]
+    return [on_one_line(line) for line in [*said, *(f"! {warning}" for warning in warnings_of(others))]]
 
 
 def _copies_for_a_reader(ctx: Context) -> List[ConflictedCopy]:
@@ -242,13 +250,6 @@ def _copies_for_a_reader(ctx: Context) -> List[ConflictedCopy]:
         return conflicted_copies(ctx.files_root, ctx.loaded_register)
     except CopiesUnknown:
         return []
-
-
-def _on_one_line(text: str) -> str:
-    """``text`` with its line breaks folded to single spaces: each line stripped of its own surrounding
-    whitespace, empty lines dropped, every other character kept. A reason can hold git's own two-line message
-    (git data naming an extension this git does not know); its words are not changed here."""
-    return " ".join(line.strip() for line in text.splitlines() if line.strip())
 
 
 def _store_finding_for_a_reader(roots: Roots) -> Optional[StoreFinding]:
@@ -267,10 +268,19 @@ def _store_finding_for_a_reader(roots: Roots) -> Optional[StoreFinding]:
 def _refuse_a_fetch_under(finding: Optional[StoreFinding], *, roots: Roots, registry_path: Path) -> None:
     """``--region`` under a finding, in the handoff's order: the register loads (a failed load is refused in
     the finding's sentence), a schema-1 register keeps its own refusal, then ANY finding refuses. Nothing is
-    fetched, not even the ``base:`` line."""
+    fetched, not even the ``base:`` line. Both refusals the finding makes are worded for a fetch
+    (``_as_a_fetch_says_it``)."""
     if finding is not None:
-        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=finding)
-        raise StoreUnusable(finding.reason)
+        said = _as_a_fetch_says_it(finding)
+        _fitting_register(roots, registry_path, schemas=FETCH_SCHEMAS, finding=said)
+        raise StoreUnusable(said.reason)
+
+
+def _as_a_fetch_says_it(finding: StoreFinding) -> StoreFinding:
+    """``finding`` with its sentence as ``--region`` refuses with it: ``REGION_LEAD_IN`` — the region is not
+    printed, a handoff would be refused here — then the store's own sentence. The store's sentence alone speaks of
+    commits, and tells a command that only reads nothing about why IT stopped."""
+    return replace(finding, reason=REGION_LEAD_IN + finding.reason)
 
 
 def _fetch(args) -> str:
