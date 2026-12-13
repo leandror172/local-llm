@@ -3787,8 +3787,11 @@ MUTATIONS = [
      # every story, both layouts (in-repo the clone's git folder is listed too); the plain folder has no `.git`
      XR_STORIES, TXR),
     ("XR25 st-resume sets a key in the clone's git config", RESUME_CLI,
+     # The mutation imports what it calls. T-190 took `import subprocess` out of resume/cli.py, and from then on
+     # the bare call was a NameError that reddened every test reaching the line — 11 more than this set. Found by
+     # the whole-table run of 2026-12-12: the row's anchor still matched, so no stale scan could say so.
      "    root = register_root(roots, register)\n",
-     "    root = register_root(roots, register)\n    subprocess.run([\"git\", \"-C\", str(roots.project), \"config\", \"--local\","
+     "    root = register_root(roots, register)\n    import subprocess\n    subprocess.run([\"git\", \"-C\", str(roots.project), \"config\", \"--local\","
      " \"st.stray\", \"1\"], capture_output=True)\n",
      XR_STORIES, TXR),
     ("XR26 st-resume writes a file beside the tracking root", RESUME_CLI,
