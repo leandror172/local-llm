@@ -43,11 +43,13 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2494 in the package (21 skipped; measured 2026-12-12 on the live tree, after step 3.3,
-  T-201 and T-196's test half, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2536 in the package (21 skipped; measured 2026-12-13 on the live tree, after the wording
+  slice landed, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 928 rows — **the WHOLE table ran on 2026-12-12 on `a11fa50`: 927/928.** The miss, XR25, had been
+  mutation table 972 rows — **the WHOLE table ran on 2026-12-13 on the wording slice as it landed (bar one
+  docstring, whose compiled code is identical): 972/972**, two hours, in the background, on a frozen copy.
+  The day before, on `a11fa50`, it gave 927/928 of the 928 rows it then had. The miss, XR25, had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
   reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
   TI1–TI17 were run again on T-196's test file: 17/17, their sets unchanged. Before that the whole table had last
@@ -141,8 +143,8 @@ state here since November. A compaction is owed; until then the newest bullets a
   (any failed load — ruled (a)); a schema-1 register keeps "schema 1"; a root inside ANOTHER work
   tree (T-185) is refused; any other finding prints the summary whole under ONE first line
   `! a handoff would be refused here — <the sentence>` (`cli.WARNING_LEAD_IN`; the sentence's line
-  breaks folded by `_on_one_line` — ruled (g)). `--region` refuses ANY finding (the register loads,
-  schema 1, then the finding — not even the `base:` line). A store the chain cannot even ask (a
+  breaks folded by `console.on_one_line` — ruled (g)). `--region` refuses ANY finding (the register loads,
+  schema 1, then the finding — not even the `base:` line), each time under `REGION_LEAD_IN` (T-175). A store the chain cannot even ask (a
   symlink loop, a root that can be searched but not listed, a branch name that is not UTF-8) is read
   as before 3.2: the reader catches `OSError`, `RuntimeError` and `UnicodeDecodeError` from the chain
   and goes on with no finding (ruled (f)) — the writers still crash there (T-191). +7 git processes
@@ -164,12 +166,24 @@ state here since November. A compaction is owed; until then the newest bullets a
   file. `start` and `adopt` use none and only warn. Every other copy is one sentence in `warnings`, or a `!` line.
   One git process, and only when a name matches. `init --fresh-history` leaves copies out and names them (T-201).
   `tests/test_conflicts.py`, `test_conflicted_copies.py` (about 30 s), `test_fresh_history_copies.py`; rows CF1–CF110, FH1–FH6.
-- **The wording slice (T-175; AB-D30) is BUILT and NOT LANDED (2026-12-12):** twelve sentences reworded for an
-  external store, in the user's words, plus item 2b (approved later that day). Nothing of it is in this tree yet.
-  The candidate is `/mnt/i/workspaces/tmp/st-190f.TeWqiN/cand`; what is owed before it lands is in T-175
-  (`.claude/tasks.md`). The kept probes `.claude/local/session-arcs-phase3/tools/wording-probe.sh` and
-  `wording-probe-inrepo.sh <src>` print what the commands SAY in each layout, paths and ids masked: two runs of one
-  engine are identical, so two engines are compared with `command diff`.
+- **What the commands SAY under an external store (T-175, the wording slice; AB-D30) — LANDED 2026-12-13:** twelve
+  sentences reworded there, in the user's words, plus item 2b (the arcs view's `!` line). In-repo nothing moved but
+  `list`'s help line, two phrasings that leave deleting a branch to the user — **and `--region`'s lead-in on the
+  T-185 refusal** (a configured in-repo root seen from another work tree; found by the review, kept by the user's
+  ruling of 2026-12-13). `keys.note_of_what_was_read(on_refs=)` and `keys.printed_places(where, on_refs=)` are THE
+  note and THE printed name of a place — the folder prints as `tracking store` there, while its identity stays
+  `keys.WORKING_TREE` in every comparison; `on_refs` is `refs_hold_arcs`' answer, handed on. `st-arc close` prints
+  `Closed.headline`, chosen before the transaction. `console.on_one_line` folds a STORE's sentence (git's two
+  lines, where `store/usable` makes it; the summary's `!` line); an unreadable record's reason is still folded by
+  `split()` (T-203). `--region` opens every store refusal with `the region is not printed: a handoff would be
+  refused here — ` (`resume/cli.REGION_LEAD_IN`); the summary's own refusals keep the plain sentence.
+  `tests/test_wording_external.py` (40 tests, about 35 s, every story in both layouts), rows WD1–WD42;
+  `tests/test_wording_external_2b.py` (2 tests), rows WDB1–WDB2. **Three pins are owed (T-205):** drifts the review
+  made that no test reddens — an in-repo place chosen by counting the places, an empty listing's note chosen by
+  the rows, a JSON value moved in both layouts at once. The kept probes
+  `.claude/local/session-arcs-phase3/tools/wording-probe.sh` and `wording-probe-inrepo.sh <src>` print what the
+  commands SAY in each layout, paths and ids masked: two runs of one engine are identical, so two engines are
+  compared with `command diff` (after T-175: 26 differing places under a store, three in-repo).
 - **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
   every command's project is its work tree's TOP, and a path the user can spell is compared by
   IDENTITY.** Open: a root spelled in another case below

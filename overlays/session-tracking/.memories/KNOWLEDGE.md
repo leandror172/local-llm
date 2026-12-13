@@ -261,7 +261,10 @@ Around it:
   `_load_resume_config` / `_load_register` (a failed load → the finding's sentence),
   `_fitting_register` then `_refuse_another_work_trees_root` (T-185), `_warning_lines` →
   `_render_all(…, warning=)` (the `!` line first, one line), `_refuse_a_fetch_under` (`--region`:
-  any finding). AB-D27 holds the rulings.
+  any finding). AB-D27 holds the rulings. **The sentences name no command (T-175, AB-D30):** `st-arc`
+  and `st-resume` print them too. `--region` words a finding for a reader
+  (`resume/cli._as_a_fetch_says_it`, the lead-in `REGION_LEAD_IN`) and hands THAT finding to the same
+  `_fitting_register`, so the refusal after a failed load and the final one cannot differ.
 - `handoff/cli.py` `Repositories(project, store)` (step 3.4) — the two git adapters of a schema-2
   handoff: the PROJECT's for the branch and detached-HEAD guards, the other refs (AB-D23) and an
   arc's `last_handoff_head`; the STORE's for the clean-tree check, `add`, `commit`, the rollback
@@ -776,6 +779,8 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   so, a day later. XU25 lost its catcher when the wording slice folded git's two lines UPSTREAM of the guard the
   row removes. So: a mutation's replacement text must import what it calls; after moving a transformation, run
   every row that mutates the OLD place; and "only the rows touched" is not a substitute for the whole table.
+  A row's REPLACEMENT column can also inline code a slice changes (XU21, T-175): grep BOTH columns for every
+  function whose words moved.
 - **"The command changed nothing" must be asked of git, not only of the disk** (T-190's review B2; T-196,
   2026-12-12): a staged deletion or `assume-unchanged` leaves every file, ref and config as it was.
   `tests/test_project_identity.py`'s `World.state()` therefore also records `git ls-files --stage` and
@@ -852,6 +857,25 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   disabled in a scratch copy of `src/`). A commit with no identity fails reliably only with
   `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true` and no
   `GIT_AUTHOR_*` / `GIT_COMMITTER_*` — without it git may auto-detect one.
+- **A test that awaits a ruling goes in a FILE of its own (T-175, item 2b):** the table compares the
+  exact red set of ONE file per row, so a droppable test inside a shared file puts its id into other
+  rows' sets. The same holds for tests a review adds after a table run: a new file, rows of its own.
+- **A verdict that compares two layouts' answers pins their EQUALITY, not their words (T-175 review,
+  2026-12-13).** `test_a_command_that_commits_answers_the_same_json_in_both_layouts` stayed green
+  with `start`'s `next` changed in both layouts at once: "X does not move" needs one arm compared
+  with today's LITERAL. And a record seen in ONE place (the working tree alone) is where a place
+  chosen by the LAYOUT and one chosen by COUNTING the places differ — three such drifts printed
+  `(tracking store)` in-repo and stayed green, because every readable in-repo arc of the tests was
+  on a ref too. Give the world that state. (The pins are owed: T-205.)
+- **"An in-repo root never reaches the store chain past its first question" holds only while
+  `git worktree list` names the work tree that holds it (T-175 review).** With that tree's folder
+  moved by hand, the chain classifies the root and every command prints the not-a-store sentence
+  for what is another work tree's in-repo root — the same on the engine before T-175 (T-204).
+- **A kept probe that matches a refusal by a PHRASE goes stale when the words change (T-175
+  review).** `unusable-store-probe.sh` expected `it is not a tracking store`; on the reworded engine
+  it exited 1, `NOT THE STATE IT NAMES` for 9 of 20 states, though each was what it named. Mended
+  (`ALSO_SAID_AS`: the tool compares two engines, so it knows both wordings). When a sentence moves,
+  grep the kept tools under `.claude/local/session-arcs-phase3/tools/` for its words.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
