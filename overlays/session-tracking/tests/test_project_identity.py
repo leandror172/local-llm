@@ -26,7 +26,10 @@ The commands (`COMMANDS`): `st-resume` (the summary, an arc's, `--region`), `st-
 `st-harvest`, `st-harvest --arc alpha` and, last, `st-rotate --dry-run` — the one that may write. A door ENDS AS ITS
 CONTROL when every command gives the same exit code, stdout and stderr, byte for byte once the door's own spelling is
 read as the control's (a letter-case door prints the paths the user spelled), and the world — every file and folder
-under it, the clone's git folder and the redirected home included — is as it was before the door's commands ran.
+under it, the clone's git folder and the redirected home included — is as it was before the door's commands ran, and
+so is what git SAYS about its indexes: `World.state()` also asks, of every work tree of the clone and of an external
+store in the world, `git ls-files --stage` and `git ls-files -v` (the index files themselves stay out: a read-only git
+command may rewrite one) — a staged deletion or an `assume-unchanged` made only in an index is seen (T-196).
 Where a door and its control both WRITE (a worktree, a handoff, init), each runs in a world of its own, built the
 same way, and their answers and worlds are compared with each world's folder read as `<world>`.
 
@@ -60,6 +63,8 @@ from typing import Callable, ContextManager, Iterator, Optional, Tuple
 
 import pytest
 
+from sessiontracking import roots
+
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 
 # ---- the words of the world ---------------------------------------------------------------------------------
@@ -74,6 +79,8 @@ ROOT_KEY, ROOT_VAR = "sessiontracking.root", "SESSION_TRACKING_ROOT"
 #: How the world's tracking root is configured: not at all, by its absolute path in git config, or in the environment.
 DEFAULT_ROOT, BY_GIT_CONFIG, BY_THE_ENVIRONMENT = "default-root", "git-config", "environment"
 CONFIGURATIONS = [DEFAULT_ROOT, BY_GIT_CONFIG, BY_THE_ENVIRONMENT]
+#: What `World.state()` calls the entry holding what git says a repository's index holds; the folder follows.
+INDEX_LABEL = "git index of "
 #: What a world's folder is called in an answer compared across two worlds.
 A_WORLD = "<world>"
 #: The variable that names the case-insensitive candidates, and the folder tried last on the machine T-190 was built on.
@@ -332,9 +339,37 @@ class World:
     # -- what is there --
     def state(self) -> list:
         """Every file and folder under the world, with its bytes' hash (``None`` for a folder) — git's index files
-        aside, which a read-only git command may rewrite."""
-        return sorted((p.relative_to(self.base).as_posix(), _hash(p)) for p in self.base.rglob("*")
-                      if not _is_an_index_file(p))
+        aside, which a read-only git command may rewrite — and, for each repository of the world, what git says its
+        index holds (``git_indexes``)."""
+        on_disk = [(p.relative_to(self.base).as_posix(), _hash(p)) for p in self.base.rglob("*")
+                   if not _is_an_index_file(p)]
+        return sorted(on_disk + self.git_indexes())
+
+    def git_indexes(self) -> list:
+        """One ``(INDEX_LABEL + the folder, what git says its index holds)`` per work tree of the clone and per
+        external store in the world; none while the world holds no repository."""
+        return [(f"{INDEX_LABEL}{tree.relative_to(self.base).as_posix()}", self._the_index_git_tells(tree))
+                for tree in self.repositories()]
+
+    def repositories(self) -> list:
+        """The folders whose index is asked: every work tree of the clone, then the external store — those that
+        exist; ``[]`` for a world with no repository yet."""
+        trees = self._work_trees() if (self.top / ".git").exists() else []
+        store = _store(self)
+        return trees + ([store] if (store / ".git").exists() else [])
+
+    def _work_trees(self) -> list:
+        listing = self.git("worktree", "list", "--porcelain").splitlines()
+        trees = [Path(line[len("worktree "):]) for line in listing if line.startswith("worktree ")]
+        return [self._spelled_in_the_world(tree) for tree in trees if tree.is_dir()]
+
+    def _spelled_in_the_world(self, tree: Path) -> Path:
+        """``tree`` below ``self.base`` as the world spells it — git answers the physical path."""
+        return self.base.joinpath(*Path(os.path.relpath(tree.resolve(), self.base.resolve())).parts)
+
+    def _the_index_git_tells(self, tree: Path) -> str:
+        """``git ls-files --stage``, a line apart, then ``git ls-files -v`` — read-only, and run in ``tree``."""
+        return f"{self.git('ls-files', '--stage', cwd=tree)}\n--\n{self.git('ls-files', '-v', cwd=tree)}"
 
     def snapshot(self) -> None:
         self.before = self.state()
@@ -845,3 +880,165 @@ def test_the_folder_of_a_letter_case_door_is_gone_when_its_test_ends(tmp_path):
 
     assert not after_a_pass.exists(), f"a test that passed left {after_a_pass}"
     assert not after_a_failure.exists(), f"a test that failed left {after_a_failure}"
+
+
+# ---- T-196: the world check asks git what its indexes hold ----------------------------------------------------------
+
+#: A change made ONLY in a git index, by its id: the world it is made in, the folder git is run in, and the git command.
+#: The linked work tree's index lives in another folder than the project's — each is asked on its own. (The store's
+#: git data is not under a folder called `.git`, so its index FILE is in the disk listing already: its test is below.)
+INDEX_ONLY_CHANGES = {
+    "staged-deletion": (a_bare_world, lambda w: w.top,
+                        ("rm", "-q", "--cached", "code.txt")),
+    "assume-unchanged": (a_bare_world, lambda w: w.top,
+                         ("update-index", "--assume-unchanged", "code.txt")),
+    "staged-deletion-in-a-linked-tree": (lambda base, engine: a_world(base, engine, DEFAULT_ROOT),
+                                         lambda w: w.linked, ("rm", "-q", "--cached", "code.txt")),
+}
+
+
+def the_entries_that_differ(before: list, after: list) -> list:
+    """The names of ``before`` and ``after`` whose entry is in one and not in the other, or differs."""
+    return sorted({name for name, _ in set(before) ^ set(after)})
+
+
+def test_an_untouched_world_reads_the_same_twice_and_holds_an_entry_per_repository(tmp_path, engine):
+    """The control of the next test, for the world with a linked work tree AND a store: a world nothing touched reads
+    the same twice, so asking git is no change, and its `state()` holds an entry for the project, the linked work
+    tree and the store. A structural one-off, imperative on purpose: it runs no command of the engine."""
+    world = a_world(tmp_path / "world", engine, DEFAULT_ROOT)
+    store = tmp_path / "world" / "ext" / "store"
+    store.mkdir(parents=True)
+    world.git("init", "-q", "-b", MAIN, cwd=store)
+
+    first, second = world.state(), world.state()
+
+    assert first == second, f"two reads of an untouched world differ at {the_entries_that_differ(first, second)}"
+    indexes = sorted(name for name, _ in first if name.startswith(INDEX_LABEL))
+    assert indexes == [f"{INDEX_LABEL}ext/store", f"{INDEX_LABEL}work/proj", f"{INDEX_LABEL}work/proj-side"], indexes
+
+
+@pytest.mark.parametrize("change", INDEX_ONLY_CHANGES.keys(), ids=INDEX_ONLY_CHANGES.keys())
+def test_state_sees_a_change_made_only_in_a_git_index(tmp_path, engine, change):
+    """`World.state()` is what the doors' "nothing in the world changed" is asked of; a staged deletion or an
+    `assume-unchanged` leaves every file, ref and config as it was (B2 of T-190's review), so only what git says of
+    the index shows it. Each change is made in a world of its own, and the entries that differ are index entries
+    alone. A structural one-off, imperative on purpose: the change is one git command."""
+    build, tree, git_command = INDEX_ONLY_CHANGES[change]
+    world = build(tmp_path / "world", engine)
+    untouched = world.state()
+    assert world.state() == untouched, "the control: an untouched world reads the same twice"
+
+    world.git(*git_command, cwd=tree(world))
+    changed = the_entries_that_differ(untouched, world.state())
+
+    assert changed, f"{change} made in {tree(world)} was not seen"
+    assert all(name.startswith(INDEX_LABEL) for name in changed), f"{change} changed more than an index: {changed}"
+
+
+def test_state_asks_git_for_the_index_of_the_store_too(tmp_path, engine):
+    """An external store's index is asked as the project's is: staging a deletion in the store changes ITS entry and
+    the project's stays. A structural one-off, imperative on purpose."""
+    world = an_external_world(tmp_path / "world", engine)
+    before = dict(world.git_indexes())
+
+    world.git("rm", "-q", "--cached", "context.md", cwd=_store(world))
+    after = dict(world.git_indexes())
+
+    assert after[f"{INDEX_LABEL}ext/store"] != before[f"{INDEX_LABEL}ext/store"], "the store's index was not asked"
+    assert after[f"{INDEX_LABEL}work/proj"] == before[f"{INDEX_LABEL}work/proj"], "the project's entry moved with it"
+
+
+def test_state_of_a_world_with_no_repository_yet_holds_no_index(tmp_path, engine):
+    """A world whose folder is no repository yet (the init worlds before `init`) records no index and does not fail.
+    A structural one-off, imperative on purpose."""
+    world = World(tmp_path / "world", engine)
+
+    first, second = world.state(), world.state()
+
+    assert first == second == [("home", None)], first
+
+
+# ---- T-196: the two small functions of roots.py that no door reaches ------------------------------------------------
+
+def a_scratch_folder_in_no_repository(tmp_path: Path) -> Path:
+    """``tmp_path``, after a control that proves its premise: git, asked without the variables that name another
+    repository, finds no work tree there."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    asked = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=tmp_path, capture_output=True,
+                           encoding="utf-8", env=env)
+    assert asked.returncode != 0, f"{tmp_path} is inside the work tree {asked.stdout.strip()}: no folder here is outside"
+    return tmp_path
+
+
+def a_folder_that_does_not_exist(scratch: Path) -> Path:
+    absent = scratch / "no-such-folder"
+    assert not absent.exists(), f"{absent} exists"
+    return absent
+
+
+def a_folder_outside_any_repository(scratch: Path) -> Path:
+    outside = scratch / "outside"
+    outside.mkdir()
+    return outside
+
+
+def a_folder_that_exists(scratch: Path) -> Path:
+    present = scratch / "present"
+    present.mkdir()
+    return present
+
+
+def spelled_relative(path: Path, scratch: Path) -> Path:
+    """``path`` as it is spelled from ``scratch``, the working folder from here on (the caller moves there)."""
+    return path.relative_to(scratch)
+
+
+def is_the_path_as_given_made_absolute(path: Path) -> None:
+    """THE verdict of `work_tree_top` outside any work tree: the answer is ``path`` as given, made absolute — not git's
+    word, not resolved."""
+    expected = path if path.is_absolute() else Path.cwd() / path
+    assert roots.work_tree_top(path) == expected, f"{path} became {roots.work_tree_top(path)}, not {expected}"
+
+
+TOPLESS_FOLDERS = {"does-not-exist": a_folder_that_does_not_exist, "outside-any-repository": a_folder_outside_any_repository}
+
+
+@pytest.mark.parametrize("relative", [False, True], ids=["absolute", "relative"])
+@pytest.mark.parametrize("folder", TOPLESS_FOLDERS.keys(), ids=TOPLESS_FOLDERS.keys())
+def test_work_tree_top_of_a_path_in_no_work_tree_is_the_path_made_absolute(tmp_path, monkeypatch, folder, relative):
+    """A folder that does not exist, or one outside any repository, is taken as given, made absolute (4.1 of T-190)."""
+    scratch = a_scratch_folder_in_no_repository(tmp_path)
+    path = TOPLESS_FOLDERS[folder](scratch)
+    monkeypatch.chdir(scratch)
+
+    is_the_path_as_given_made_absolute(spelled_relative(path, scratch) if relative else path)
+
+
+def then_same_folder_says(expected: bool, a: Path, b: Path) -> None:
+    """THE verdict of `same_folder`: ``expected``, whichever side is named first."""
+    assert (roots.same_folder(a, b), roots.same_folder(b, a)) == (expected, expected), f"{a} and {b}: expected {expected}"
+
+
+def test_a_folder_and_one_that_does_not_exist_are_not_one_folder(tmp_path):
+    """One side absent: the nearest existing ancestor and the absent tail both count — an absent child is not its
+    existing parent, nor its existing sibling (4.2 of T-190)."""
+    scratch = a_scratch_folder_in_no_repository(tmp_path)
+    present, absent = a_folder_that_exists(scratch), a_folder_that_does_not_exist(scratch)
+
+    then_same_folder_says(False, present, absent)
+    then_same_folder_says(False, scratch, absent)
+
+
+def test_a_folder_that_does_not_exist_is_one_folder_with_itself(tmp_path):
+    """Both absent and equal: the same spelling is one folder, though there is no inode to compare."""
+    absent = a_folder_that_does_not_exist(a_scratch_folder_in_no_repository(tmp_path))
+
+    then_same_folder_says(True, absent, absent)
+
+
+def test_two_folders_that_do_not_exist_are_not_one_folder(tmp_path):
+    """Both absent and different: compared by spelling alone."""
+    scratch = a_scratch_folder_in_no_repository(tmp_path)
+
+    then_same_folder_says(False, a_folder_that_does_not_exist(scratch), scratch / "another-missing-folder")
