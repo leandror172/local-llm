@@ -1036,6 +1036,26 @@ WD_EVERY_STORE = _ids(WD_STORE, *WD_NOTHING_LOADS, *WD_STILL_LOADS)
 # item 2b — found after the ruling and approved the same day (AB-D30): a test file and rows (WDB) of its own
 TWDB = "test_wording_external_2b.py"
 WDB_VIEW = "test_the_arcs_view_says_where_a_record_that_cannot_be_read_was_seen"
+# T-205 — the pins the review of the wording slice asked for, and two more their own reviews found: a test file and
+# rows (WP) of its own
+TWP = "test_wording_pins.py"
+WP_NAME = "test_a_name_only_the_working_tree_holds_is_refused_naming_that_place_by_the_layout"
+WP_KEY = "test_a_key_only_the_working_tree_holds_is_refused_naming_that_place_by_the_layout"
+WP_SEEN = "test_the_seen_column_of_a_record_only_the_working_tree_holds_follows_the_layout"
+WP_JSON_SEEN = "test_the_json_seen_of_a_record_only_the_working_tree_holds_follows_the_layout"
+WP_EMPTY_TABLE = "test_the_table_of_an_empty_listing_ends_with_the_layouts_note"
+WP_EMPTY_JSON = "test_the_json_of_an_empty_listing_holds_the_layouts_note"
+WP_TODAY = "test_a_command_that_commits_answers_todays_json"
+WP_EDITED_JSON = "test_the_json_of_an_arc_edited_by_hand_says_where_the_other_record_was_seen"
+WP_EDITED_TABLE = "test_the_table_of_an_arc_edited_by_hand_says_where_the_other_record_was_seen"
+WP_SHOWN_FROM = "test_the_table_of_a_committed_draft_edited_by_hand_says_where_the_shown_record_is_from"
+WP_NO_RECORD = "test_a_name_taken_by_a_folder_with_no_record_is_refused_with_the_layouts_note"
+
+
+def _wp_in_both_layouts(test: str, command: str) -> set:
+    """One command's two cases of a story of test_wording_pins.py that runs per layout AND per command."""
+    return _ids(test, f"{WD_EXT}-{command}", f"{WD_IN}-{command}")
+
 
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
@@ -4580,6 +4600,75 @@ MUTATIONS = [
     ("WDB2 the arcs view prints the tracking store for it in-repo", ARCVIEWS,
      "printed_places(item.where, on_refs=refs_hold_arcs))", "printed_places(item.where, on_refs=False))",
      _ids(WDB_VIEW, WD_IN), TWDB),
+    # ---- T-205, the pins for the wording slice (test_wording_pins.py). Every prediction written before the first run. ----
+    # story A: a record ONE place holds is printed by the layout — each row chooses the place by COUNTING the places.
+    # WP1's set also holds story E's in-repo cases (its folder is seen in one place too), and WP3's story D's second
+    # world (there the SHOWN record is the working tree's alone).
+    ("WP1 the name refusal chooses the place by counting the places", ARC_KEYS,
+     "({_places(folder.where, on_refs=on_refs)})", "({_places(folder.where, on_refs=len(folder.where) > 1)})",
+     _ids(WP_NAME, f"{WD_IN}-start", f"{WD_IN}-adopt") | _ids(WP_NO_RECORD, f"{WD_IN}-start", f"{WD_IN}-adopt"), TWP),
+    ("WP2 the key refusal chooses the place by counting the places", ARC_KEYS,
+     '({_places(record.where, on_refs=on_refs)}) "', '({_places(record.where, on_refs=len(record.where) > 1)}) "',
+     _ids(WP_KEY, WD_IN), TWP),
+    ("WP3 the table's SEEN chooses the place by counting the places", LISTING,
+     '", ".join(_seen(row.shown.where, on_refs)))', '", ".join(_seen(row.shown.where, len(row.shown.where) > 1)))',
+     _ids(WP_SEEN, WD_IN) | _ids(WP_SHOWN_FROM, WD_IN), TWP),
+    ("WP4 the JSON's seen of a row chooses the place by counting the places", LISTING,
+     '"seen": _seen(row.shown.where, on_refs),', '"seen": _seen(row.shown.where, len(row.shown.where) > 1),',
+     _ids(WP_JSON_SEEN, WD_IN), TWP),
+    # story B: an empty listing's note follows the layout — each row lets the ROWS choose it
+    ("WP5 the table's note is the store's when the listing is empty", LISTING,
+     '    lines.append(f"({note_of_what_was_read(on_refs=on_refs)}.)")\n',
+     '    lines.append(f"({note_of_what_was_read(on_refs=on_refs and bool(rows))}.)")\n',
+     _ids(WP_EMPTY_TABLE, WD_IN), TWP),
+    ("WP6 the JSON's note is the store's when the listing is empty", LISTING,
+     '        "note": note_of_what_was_read(on_refs=on_refs),\n',
+     '        "note": note_of_what_was_read(on_refs=on_refs and bool(rows)),\n',
+     _ids(WP_EMPTY_JSON, WD_IN), TWP),
+    ("WP7 the table's note is the refs' when a store's listing is empty", LISTING,
+     '    lines.append(f"({note_of_what_was_read(on_refs=on_refs)}.)")\n',
+     '    lines.append(f"({note_of_what_was_read(on_refs=on_refs or not rows)}.)")\n',
+     _ids(WP_EMPTY_TABLE, WD_EXT), TWP),
+    ("WP8 the JSON's note is the refs' when a store's listing is empty", LISTING,
+     '        "note": note_of_what_was_read(on_refs=on_refs),\n',
+     '        "note": note_of_what_was_read(on_refs=on_refs or not rows),\n',
+     _ids(WP_EMPTY_JSON, WD_EXT), TWP),
+    # story C: a command that commits answers today's JSON — each row moves ONE value, in both layouts at once
+    ("WP9 start words its next step another way", LIFECYCLE,
+     "f\"this checkout is now on branch '{plan.branch}'. Hand off with \"",
+     "f\"this checkout has moved to branch '{plan.branch}'. Hand off with \"",
+     _wp_in_both_layouts(WP_TODAY, "start"), TWP),
+    ("WP10 bind answers the branch the arc was bound to before", LIFECYCLE,
+     '"committed", name, meta.key, branch, _commit_rewrite(', '"committed", name, meta.key, meta.branch, _commit_rewrite(',
+     _wp_in_both_layouts(WP_TODAY, "bind"), TWP),
+    ("WP11 adopt words its next step with a capital letter", LIFECYCLE,
+     'warnings=warnings,\n        next=f"hand off with', 'warnings=warnings,\n        next=f"Hand off with',
+     _wp_in_both_layouts(WP_TODAY, "adopt"), TWP),
+    ("WP12 close words what stays of a closed arc another way", ARC_CLI,
+     'stays, and its key stays taken.")', 'stays, and its key stays reserved.")',
+     _wp_in_both_layouts(WP_TODAY, "close"), TWP),
+    # story D (asked for by the review of this file, R1): a record the working tree DISAGREES with — the same counting,
+    # at the three places that print a disagreement
+    ("WP13 the JSON's seen of the OTHER record chooses the place by counting the places", LISTING,
+     '"seen": _seen(other.where, on_refs)}', '"seen": _seen(other.where, len(other.where) > 1)}',
+     _ids(WP_EDITED_JSON, WD_IN), TWP),
+    ("WP14 the disagreement line chooses the OTHER record's place by counting the places", LISTING,
+     "{', '.join(_seen(other.where, on_refs))}", "{', '.join(_seen(other.where, len(other.where) > 1))}",
+     _ids(WP_EDITED_TABLE, WD_IN), TWP),
+    ("WP15 the disagreement line chooses the SHOWN record's place by counting the places", LISTING,
+     "shown from {', '.join(_seen(row.shown.where, on_refs))}",
+     "shown from {', '.join(_seen(row.shown.where, len(row.shown.where) > 1))}",
+     _ids(WP_SHOWN_FROM, WD_IN), TWP),
+    # story E (asked for by the second review of this file, F1): the name refusal's note follows the layout where NO
+    # arc can be read — each row lets the scan's readable arcs choose it
+    ("WP16 the name refusal's note is the store's when no arc can be read", ARC_KEYS,
+     'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs)}.)")',
+     'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs and bool(scan.arcs))}.)")',
+     _ids(WP_NO_RECORD, f"{WD_IN}-start", f"{WD_IN}-adopt"), TWP),
+    ("WP17 the name refusal's note is the refs' when a store holds no arc that can be read", ARC_KEYS,
+     'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs)}.)")',
+     'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs or not scan.arcs)}.)")',
+     _ids(WP_NO_RECORD, f"{WD_EXT}-start", f"{WD_EXT}-adopt"), TWP),
 ]
 
 

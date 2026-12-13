@@ -43,12 +43,14 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2536 in the package (21 skipped; measured 2026-12-13 on the live tree, after the wording
-  slice landed, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2568 in the package (21 skipped; measured 2026-12-13 on the live tree, after T-205's pins
+  landed, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 972 rows — **the WHOLE table ran on 2026-12-13 on the wording slice as it landed (bar one
+  mutation table 989 rows — **the WHOLE table last ran on 2026-12-13 on the wording slice as it landed (bar one
   docstring, whose compiled code is identical): 972/972**, two hours, in the background, on a frozen copy.
+  T-205 then added rows WP1–WP17 (17/17, run alone) and changed no `src/` and no older row (equal row for
+  row), so the whole table did NOT run again: it is owed with the next change of `src/`.
   The day before, on `a11fa50`, it gave 927/928 of the 928 rows it then had. The miss, XR25, had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
   reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
@@ -178,9 +180,14 @@ state here since November. A compaction is owed; until then the newest bullets a
   `split()` (T-203). `--region` opens every store refusal with `the region is not printed: a handoff would be
   refused here — ` (`resume/cli.REGION_LEAD_IN`); the summary's own refusals keep the plain sentence.
   `tests/test_wording_external.py` (40 tests, about 35 s, every story in both layouts), rows WD1–WD42;
-  `tests/test_wording_external_2b.py` (2 tests), rows WDB1–WDB2. **Three pins are owed (T-205):** drifts the review
-  made that no test reddens — an in-repo place chosen by counting the places, an empty listing's note chosen by
-  the rows, a JSON value moved in both layouts at once. The kept probes
+  `tests/test_wording_external_2b.py` (2 tests), rows WDB1–WDB2. **Its pins (T-205, landed 2026-12-13):**
+  `tests/test_wording_pins.py` (32 cases, about 23 s; it imports nothing of the package, so the engine before the
+  slice runs it — 12 red, 20 green) and rows WP1–WP17. They pin, each in both layouts: a record only the working
+  tree holds, printed by the LAYOUT (both refusals, SEEN, `seen`); an empty listing's note, by the layout; the JSON
+  of `start` / `bind` / `adopt` / `close`, by literal; a DISAGREEING record's place (`disagree[].seen`, both sides of
+  the `!` line); and the NAME refusal's note where no arc can be read. Of the 18 calls under `src/` that print a
+  place or the note, each is reddened by a row or a sibling test but one, an equivalent mutant (the key refusal's
+  note): the table is in `.claude/local/session-arcs-phase3/reports/T-205-pins-review-2.md`. The kept probes
   `.claude/local/session-arcs-phase3/tools/wording-probe.sh` and `wording-probe-inrepo.sh <src>` print what the
   commands SAY in each layout, paths and ids masked: two runs of one engine are identical, so two engines are
   compared with `command diff` (after T-175: 26 differing places under a store, three in-repo).
