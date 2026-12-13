@@ -889,6 +889,13 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   background run can wake it again: stop the task. **And about handoffs themselves:** a staged run
   that is never promoted keeps its text only in `.claude/local/handoff-runs/<handle>-pending/input.md`;
   when a later handoff covers the same session, compare the two before the pending one is aborted.
+- **A linked work tree moved by hand is read as "no tracking store" — left as it is (T-204 (b); the
+  user's ruling, 2026-12-13).** `git worktree list` keeps the old path, so from the main checkout a
+  tracking root configured as that tree's own folder is not recognised as another work tree's: the
+  store chain classifies the folder, and every command prints the not-a-store sentence with
+  `st-tracking init --external` as the remedy. The remedy is git's — `git worktree repair`, or the
+  folder moved back. No code, by ruling: git itself reports that state as broken. Not asked: whether
+  `find_clone` raising falls through the same way; the `SESSION_TRACKING_ROOT` twin was read, not run.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
