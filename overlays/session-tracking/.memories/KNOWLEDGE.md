@@ -757,12 +757,32 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   spellings — those comparisons must change TOGETHER; and identity cannot fix a subdirectory (it is
   another folder) — only normalizing the project does. Never add a `resolve() ==`, `relative_to`
   or `.parents` comparison of such a path.
-- **Identity decides WHERE a path lies; git still needs the part below the root as the DISK spells it**
-  (T-190's review, 2026-12-12; git 2.34.1 on drvfs, `core.ignorecase=true`). With `.claude/x` dirty,
+- **Identity decides WHERE a path lies; git still needs the part below the root as GIT'S INDEX spells it**
+  (T-190's review, 2026-12-12; git 2.34.1 on drvfs, `core.ignorecase=true`). *This bullet said "as the DISK
+  spells it" until it was measured the same day, before anything was built (AB-D29;
+  `.claude/local/session-arcs-phase3/tools/git-spelling-probe.sh`): for a TRACKED file only the index's
+  spelling works — `status`, `add`, `commit --`, `checkout HEAD --`, `log --` and `HEAD:<path>` alike —
+  whatever the disk says; with the index at `.claude` and the folder re-cased on disk to `.Claude`, the
+  disk's spelling is silent and the default root is right today. Where git holds nothing of a folder,
+  `git add` records the GIVEN spelling, so there the disk's is the right one. Ruled: on a disk that
+  ignores letter case the adapter always asks git, once (`git ls-files`, 10–15 ms).* With `.claude/x` dirty,
   `git status -- .CLAUDE/x` prints nothing with exit 0 and `git add -- .CLAUDE/x` is a silent no-op, so a
   clean check through a re-spelled pathspec passes VACUOUSLY and the commit lacks the file.
   `relative_parts` returns the caller's spelling — not fixed yet (T-194). The tests re-spelled only the
   folders ABOVE the project, which is why 17 of 17 rows were caught and the defect was not.
+- **A mutation row can lose its catcher, or its meaning, without going stale** (two in one day, 2026-12-12).
+  XR25's mutation called `subprocess.run`; T-190 took the import out of the mutated file, so the row became a
+  NameError that reddened every test reaching the line — its anchor still matched, and only the WHOLE table said
+  so, a day later. XU25 lost its catcher when the wording slice folded git's two lines UPSTREAM of the guard the
+  row removes. So: a mutation's replacement text must import what it calls; after moving a transformation, run
+  every row that mutates the OLD place; and "only the rows touched" is not a substitute for the whole table.
+- **"The command changed nothing" must be asked of git, not only of the disk** (T-190's review B2; T-196,
+  2026-12-12): a staged deletion or `assume-unchanged` leaves every file, ref and config as it was.
+  `tests/test_project_identity.py`'s `World.state()` therefore also records `git ls-files --stage` and
+  `git ls-files -v` of every work tree of the clone and of an external store (entries `git index of
+  <folder>`). The index FILES stay out of the disk listing (a read-only git command may rewrite one) —
+  except a store's own (`<data>.git/index`: its folder is not called `.git`), which the listing holds.
+  `tests/test_arc_external.py`'s own "nothing changed" still lacks this (T-187).
 - **`git rev-parse --show-toplevel` answers `GIT_WORK_TREE`, not the folder it runs in** (same review):
   git 2.34's `rebase --exec` exports `GIT_DIR` and `GIT_WORK_TREE`, so the top of a path the user NAMED
   must never be asked with the inherited environment. Since T-177 (2026-12-12) every process the engine

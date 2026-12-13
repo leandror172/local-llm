@@ -333,7 +333,7 @@ Filed: T-194 to T-199. Next: T-177, then T-194 to T-196, the whole mutation tabl
 choices. *(T-132 compaction still owed.)*
 
 Session 156 (2026-12-12): **Session-arcs — T-177 FIXED, step 3.3 BUILT and live (AB-D28), T-201 built, T-200's
-structural half built; pushed.** **T-177:** every process the engine starts runs without the variables that name
+structural half built (this line said "pushed"; it was not — `origin` still held session 154's commit `4d35c32` on 2026-12-12).** **T-177:** every process the engine starts runs without the variables that name
 a repository (`gitenv.git_environment`), so a handoff from inside `git rebase --exec` is safe again. Its builder
 was stopped by a safety classifier while writing the TESTS (the third; `src/` was done): the user ruled to land
 it without them — T-200 keeps the behaviour tests, how they get written is theirs to decide. **Step 3.3:** a sync
@@ -346,6 +346,18 @@ under a folder spelled in another letter case. 11 agents, none stopped, about 2.
 2224 → **2481**; mutation table 808 → **928** rows, none stale; the WHOLE table is still owed. Next: the T-190
 fixes (T-194 to T-196; the brief is written, the user was asked and had not said), then the whole table, the
 wording slice (T-175), the Exit. *(T-132 compaction still owed.)*
+
+The same day, a second conversation (one handoff covers both): **T-194's planned fix was measured WRONG before it was
+built** — git needs the spelling its INDEX holds, not the disk's (AB-D29: on a disk that ignores letter case the
+adapter always asks git, once); its builder was then stopped by a safety classifier at its second step (the fourth
+stop) and **the user parked T-194 and T-195**. **T-196's test half landed** (the identity tests' "the world is as it
+was" also asks git's index; suite 2481 → **2494**). **The whole mutation table ran at last: 927/928** — XR25, broken
+since T-190 by an import that left the mutated file, is mended. **The wording slice (T-175) was ruled — AB-D30, twelve
+rewordings and item 2b, all approved — and BUILT by a Fable subagent, but NOT LANDED:** the candidate waits in
+`/mnt/i/workspaces/tmp/st-190f.TeWqiN/cand` for the rest of its whole-table run and its review (T-175 lists the steps).
+**Carried:** measure a planned fix before briefing a builder on it (the brief's central rule was false); a probe is an
+instrument only once two runs of ONE engine print the same; a builder's "awaiting a ruling" piece goes in a file of
+its own. Next: land the wording slice; then the Exit still waits on T-194 and T-195.
 
 ## Repo Structure
 

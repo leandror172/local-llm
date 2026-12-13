@@ -43,13 +43,15 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2481 in the package (21 skipped; measured 2026-12-12 on the live tree, after step 3.3 and
-  T-201 — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2494 in the package (21 skipped; measured 2026-12-12 on the live tree, after step 3.3,
+  T-201 and T-196's test half, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 928 rows — the WHOLE table last ran on step 3.2 as built (781/781, 2026-12-11,
-  82 minutes); since then only the rows touched were run (the fix round 25/25 plus 46/46 flagged
-  rows; T-190 17/17 new plus 7/7 re-anchored) — **a whole run is owed**
+  mutation table 928 rows — **the WHOLE table ran on 2026-12-12 on `a11fa50`: 927/928.** The miss, XR25, had been
+  broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
+  reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
+  TI1–TI17 were run again on T-196's test file: 17/17, their sets unchanged. Before that the whole table had last
+  run on step 3.2 as built (781/781, 2026-12-11, 82 minutes)
   (`overlays/scripts/mutate-goldens.sh`: about 3 s a row, but the XR and XU rows each run a
   30–50 s test file — over the foreground cap: run ONE copy in the
   background and do not edit `src/` or `tests/` while it runs). The root `make test-overlays` does NOT forward `ARGS` —
@@ -162,10 +164,18 @@ state here since November. A compaction is owed; until then the newest bullets a
   file. `start` and `adopt` use none and only warn. Every other copy is one sentence in `warnings`, or a `!` line.
   One git process, and only when a name matches. `init --fresh-history` leaves copies out and names them (T-201).
   `tests/test_conflicts.py`, `test_conflicted_copies.py` (about 30 s), `test_fresh_history_copies.py`; rows CF1–CF110, FH1–FH6.
+- **The wording slice (T-175; AB-D30) is BUILT and NOT LANDED (2026-12-12):** twelve sentences reworded for an
+  external store, in the user's words, plus item 2b (approved later that day). Nothing of it is in this tree yet.
+  The candidate is `/mnt/i/workspaces/tmp/st-190f.TeWqiN/cand`; what is owed before it lands is in T-175
+  (`.claude/tasks.md`). The kept probes `.claude/local/session-arcs-phase3/tools/wording-probe.sh` and
+  `wording-probe-inrepo.sh <src>` print what the commands SAY in each layout, paths and ids masked: two runs of one
+  engine are identical, so two engines are compared with `command diff`.
 - **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
   every command's project is its work tree's TOP, and a path the user can spell is compared by
   IDENTITY.** Open: a root spelled in another case below
-  the top (`…/proj/.CLAUDE`) commits without its files; a top ending in white space names its sibling;
+  the top (`…/proj/.CLAUDE`) commits without its files (git needs its INDEX's spelling, not the disk's — measured,
+  AB-D29; the contract is `.claude/local/session-arcs-phase3/briefs/T-190-fixes-build-2.md`; its builder was stopped
+  and the user parked it); a top ending in white space names its sibling;
   `--repo-root ..` makes a worktree inside the project. The doors listed next hold.
   `roots.work_tree_top`
   (git asked once; the given spelling kept when it already names the top — `~/workspaces/…` stays;
@@ -176,7 +186,7 @@ state here since November. A compaction is owed; until then the newest bullets a
   `is_external`, `store/init._within` / `_same`, `gitio._pathspecs`, harvest's relative root).
   Costs one git process per command where `--repo-root` is given; nothing else moved in the five
   repositories, the in-repo replay or step 3.2's probe (216/216 captures). Closed T-184 as a side
-  effect. `tests/test_project_identity.py` (29 tests, about 140 s), rows TI1–TI17; the 13 letter-case tests need
+  effect. `tests/test_project_identity.py` (42 tests, about 160 s — since T-196's test half, 2026-12-12, its "the world is as it was" also asks git what each index holds, and `work_tree_top` / `same_folder` have direct tests), rows TI1–TI17; the 13 letter-case tests need
   a case-insensitive folder — here `/mnt/i/workspaces/tmp` — and each removes the one folder it made,
   passed or failed (T-193, user 2026-12-12); `$ST_TEST_CASE_INSENSITIVE_DIRS` names another. Measured first: `.claude/local/session-arcs-phase3/
   reports/T-190-0-*`; the kept probe `tools/path-identity-probe.sh`.
