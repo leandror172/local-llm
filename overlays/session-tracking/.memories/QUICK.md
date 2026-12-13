@@ -196,7 +196,8 @@ state here since November. A compaction is owed; until then the newest bullets a
   IDENTITY.** Open: a root spelled in another case below
   the top (`…/proj/.CLAUDE`) commits without its files (git needs its INDEX's spelling, not the disk's — measured,
   AB-D29; the contract is `.claude/local/session-arcs-phase3/briefs/T-190-fixes-build-2.md`; its builder was stopped
-  and the user parked it); a top ending in white space names its sibling;
+  and the user parked it, then UNPARKED it on 2026-12-13 — the contract cut again on the landed tree is
+  `briefs/T-190-fixes-build-3.md`, not sent); a top ending in white space names its sibling;
   `--repo-root ..` makes a worktree inside the project. The doors listed next hold.
   `roots.work_tree_top`
   (git asked once; the given spelling kept when it already names the top — `~/workspaces/…` stays;

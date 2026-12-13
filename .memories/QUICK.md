@@ -375,6 +375,24 @@ for its words (`unusable-store-probe.sh` matched a phrase and failed on the new 
 adds go in a new file with rows of their own. Filed: T-202 to T-205. Next: the user's decisions on how the owed
 tests and fixes get built (T-198, T-205), the two readings of T-204, then the Exit. *(T-132 compaction still owed.)*
 
+Session 158 (2026-12-13): **Session-arcs — T-205's pins LANDED** (`467c395`), on `feat/session-arcs`. A sixth
+builder was stopped (an Opus workflow agent, as it issued its second local-coder call; no category) with one test
+body of seven written. **The user ruled that the main session finishes them — with a handoff payload written first
+and NOT run**, since the documentation says of two kinds of stop that the same conversation content triggers them
+again (`.claude/local/handoff-draft-s158/`: an assembler over `st-resume --region`, each edit matched exactly once).
+`tests/test_wording_pins.py` — 32 cases over five stories, each in both layouts; it imports nothing of the package,
+so the engine before the slice runs it (12 red, 20 green, as predicted) — and rows WP1–WP17, 17/17. Package suite
+2536 → **2568**; mutation table 972 → **989** rows, none stale — **the whole table did not run** (no `src/` changed;
+the 972 older rows equal row for row). **Two read-only Opus reviewers ran to their end.** The first found one more
+unpinned site; the second, told to ENUMERATE every call that prints a place or the note (18), one more and a false
+docstring of mine; each was closed the same hour, the closure being the reviewer's own drift as a row. **Carried:**
+a review that samples finds one more site each round — set the stop rule on a closed, enumerated set; a contract
+written before a landing is cut again before it is sent; an answer the user gave before a stop was known is asked
+again after it. **Four rulings:** T-194 and T-195 UNPARKED (not started; the contract cut again:
+`briefs/T-190-fixes-build-3.md`), T-200 left open, T-204 closed as it is. Next: T-194, T-195 and T-196's code
+half — who builds them after six stops is worth asking again — then the whole table, then the Exit.
+*(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
