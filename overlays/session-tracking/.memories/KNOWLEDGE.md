@@ -876,6 +876,19 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   it exited 1, `NOT THE STATE IT NAMES` for 9 of 20 states, though each was what it named. Mended
   (`ALSO_SAID_AS`: the tool compares two engines, so it knows both wordings). When a sentence moves,
   grep the kept tools under `.claude/local/session-arcs-phase3/tools/` for its words.
+- **Carried from session 156's FIRST conversation (2026-12-12; step 3.3) — its handoff was staged and
+  never promoted, and the handoff that replaced it kept other lessons. Recorded 2026-12-13 from its
+  payload:** (1) on drvfs `mv a A` is refused when only the letter case differs; `os.rename` does it.
+  (2) Merging the checkout's later changes into a scratch copy before a fix round: `git merge-file
+  --union` for `tests/mutate_goldens.py`, then check that no label was lost or doubled. (3) A new test
+  that JOINS a family reddens every row that breaks the whole family — re-derive those rows too.
+  (4) Many verdict blocks in a subagent's report: feed the report to `.claude/hooks/verdict-capture.py`
+  as a one-message transcript (it dedupes by `call_id`) instead of repeating forty blocks in a message.
+  (5) The fixes get their OWN unanchored review: step 3.3's found the one regression its fix round
+  brought, a disk lookup per pair of files (20 arcs: 2.1 s, back to 0.66 s). (6) A stopped agent's own
+  background run can wake it again: stop the task. **And about handoffs themselves:** a staged run
+  that is never promoted keeps its text only in `.claude/local/handoff-runs/<handle>-pending/input.md`;
+  when a later handoff covers the same session, compare the two before the pending one is aborted.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
