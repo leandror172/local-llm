@@ -205,8 +205,9 @@ def main(
 def cli(argv: Optional[Sequence[str]] = None) -> int:
     """``st-rotate [--repo-root PATH] [--keep N] [--dry-run]`` — the command (step 0.7).
 
-    ``--repo-root`` is recognised only as the FIRST argument (the wrapper always passes it there) and
-    defaults to the current directory; everything after it goes to ``main`` VERBATIM, so its
+    ``--repo-root`` is recognised only as the FIRST argument (the wrapper always passes it there); it names
+    the project (its work tree's top is taken, T-190) and defaults to the work tree the command runs in.
+    Everything after it goes to ``main`` VERBATIM, so its
     messages — ``Unknown argument: …`` on stdout, ``--keep needs an integer`` on stderr — are exactly
     what the goldens pin. The tracking root is resolved as every ``st-*`` command resolves it, and a
     non-default root is refused before anything is touched (AB-D10). Rotation is schema 1's: under

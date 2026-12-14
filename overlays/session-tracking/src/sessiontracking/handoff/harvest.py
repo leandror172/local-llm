@@ -59,18 +59,19 @@ import argparse
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
 from sessiontracking.arc import ArcError, load_arc
+from sessiontracking.arcs.keys import arc_name_as_its_folder_spells
 from sessiontracking.console import use_utf8_output
 from sessiontracking.gitenv import git_environment
+from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.register import (
     Register, RegistryError, arc_metadata_file, load_register, shared_sessions_folder,
 )
 from sessiontracking.roots import (
-    NotInAWorkTree, RootError, Roots, check_v1_register_fits, git_work_tree_top, relative_parts, resolve_roots,
-    work_tree_top,
+    NotInAWorkTree, RootError, Roots, check_v1_register_fits, git_work_tree_top, resolve_roots, work_tree_top,
 )
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
@@ -208,11 +209,14 @@ def written_by_a_handoff(roots: Roots, register: Register) -> Callable[[str], bo
     handoff writes: a shared role's file, or anything under the layout's arcs or sessions folder
     (an arc's role files, its ``arc.yaml`` and its entries are all under the first; the no-arc
     entries and ``LATEST`` under the second). Nothing is, when the tracking root lies outside the
-    repository: no commit of this history can touch it."""
-    parts = relative_parts(roots.tracking, work_tree_top(roots.project))
-    if parts is None:
+    repository (``Roots.is_external``): no commit of this history can touch it, and no process is started
+    to say so. In-repo, the names compared are git's own, so the root's name is spelled as the project's
+    git INDEX holds it (``SubprocessGit.name_git_holds``; T-194) — a NAME compared with names git printed,
+    never a pathspec — and ``roots.project`` already is the top of the work tree, so git is not asked for it
+    again."""
+    if roots.is_external:
         return lambda name: False
-    root = PurePosixPath(*parts).as_posix()
+    root = SubprocessGit(roots.project).name_git_holds(roots.tracking)
     base = "" if root == "." else f"{root}/"
     files = {base + role["file"] for role in register.values() if role["scope"] == "shared"}
     folders = (f"{base}{register.layout.arcs}/", f"{base}{shared_sessions_folder(register)}/")
@@ -235,16 +239,25 @@ def list_since(repo_root: Path, sha: str, dropped: Callable[[str], bool]) -> Lis
     return subjects
 
 
+def _the_arc_and_its_boundary(project: Path, arc: str) -> Tuple[Roots, Register, str, Optional[str]]:
+    """``project``'s roots and register, the arc ``arc`` as its folder spells it (``keys.
+    arc_name_as_its_folder_spells``; T-194, AB-D31 (4) — every note harvest prints then names the folder, in
+    whatever letter case it was typed) and its recorded boundary (``recorded_boundary``). Raises ``RegistryError``
+    / ``RootError`` / ``ArcError`` when the arc cannot be found."""
+    roots = resolve_roots(project)
+    register = load_register(roots.registry, schemas=(1, 2))
+    check_v1_register_fits(roots, register)
+    arc = arc_name_as_its_folder_spells(roots, register, arc)
+    return roots, register, arc, recorded_boundary(roots, register, arc)
+
+
 def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
     """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
     — after a note on ``err`` — when its record cannot be used and the legacy boundary must be.
     ``project`` is the PROJECT root: the register and the tracking root are looked up from it."""
     repo_root = project
     try:
-        roots = resolve_roots(project)
-        register = load_register(roots.registry, schemas=(1, 2))
-        check_v1_register_fits(roots, register)
-        sha = recorded_boundary(roots, register, arc)
+        roots, register, arc, sha = _the_arc_and_its_boundary(project, arc)
     except (RegistryError, RootError, ArcError) as exc:
         print(f"st-harvest: {exc}", file=err)
         return 2
@@ -284,8 +297,9 @@ def main(
     ``--arc`` (the arc's folder name) harvests from the arc's recorded boundary — see the module
     doc — and falls through to the steps below, with a note, when that record cannot be used.
 
-    ``--repo-root`` defaults to the current directory (git finds the repository from any folder
-    inside it). ``argv`` of ``None`` means ``sys.argv[1:]``. Then:
+    ``--repo-root`` names the project: its symlinks are resolved, as harvest always took it, and the top
+    of its work tree is taken (T-190; ``_project``). Default: the top of the work tree the command runs
+    in. ``argv`` of ``None`` means ``sys.argv[1:]``. Then:
     1. ``boundary = find_boundary(repo_root)``; when its ``sha`` is ``None``, print
        ``FALLBACK_NOTE`` to ``err``.
     2. Print each subject from ``list_subjects(repo_root, boundary)`` to ``out``, one per line.

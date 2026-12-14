@@ -1057,6 +1057,76 @@ def _wp_in_both_layouts(test: str, command: str) -> set:
     return _ids(test, f"{WD_EXT}-{command}", f"{WD_IN}-{command}")
 
 
+# ---- T-194 / T-195 (test_paths_git_is_handed.py): the spelling git is handed, and a top as git prints it ----------
+TGP = "test_paths_git_is_handed.py"
+GP_S1 = "test_the_schema_1_writers_end_as_their_true_case_control"
+GP_S2 = "test_the_schema_2_writers_end_as_their_true_case_control"
+GP_ROOT_DOORS = ("root-below-true-case-parents", "root-and-parents-in-another-case")
+GP_GONE = "test_a_file_gone_from_disk_is_seen_under_its_folders_other_spelling"
+GP_CELL = "test_a_dirty_file_is_seen_and_staged_whatever_the_folder_is_called"
+GP_DEFAULT = "test_a_default_root_handoff_commits_its_files_as_the_index_spells_them"
+GP_ABSENT = "test_a_part_that_is_not_on_disk_is_handed_as_given"
+GP_UNHELD = "test_a_file_in_a_folder_git_holds_nothing_of_is_staged_as_the_disk_spells_it"
+GP_TWICE = "test_one_folder_the_index_holds_twice_gives_each_file_its_own_spelling"
+GP_ROLLBACK = "test_a_rejected_commit_of_a_new_file_is_unstaged_under_the_spelling_it_was_staged"
+GP_SWITCH = "test_a_switch_forgets_what_the_index_held"
+GP_INDEX_UTF8 = "test_a_name_in_the_index_that_is_not_utf_8_does_not_stop_the_adapter"
+GP_ONCE = "test_git_lists_its_index_once_per_adapter_and_only_for_a_read_on_a_ref"
+GP_HARVEST = "test_harvest_asks_git_nothing_about_an_external_root"
+GP_CONTROL = "test_where_letter_case_tells_files_apart_two_spellings_stay_two_files_and_git_is_asked_nothing_more"
+GP_DOT_DOT = "test_a_top_named_by_dot_dot_gets_its_worktree_beside_it"
+GP_SPACE = "test_a_top_whose_name_ends_in_white_space_is_not_its_neighbour"
+GP_INIT = "test_init_run_in_a_top_whose_name_ends_in_a_space_points_that_clone"
+GP_TOP_UTF8 = "test_a_top_whose_name_is_not_utf_8_works_with_the_flag"
+# T-194's fix round, part 1 (AB-D31): the rule measured with several paths in one call, and a read on a ref
+GP_MP_SEE = "test_one_call_naming_several_paths_sees_stages_and_commits_them_all"
+GP_MP_UNDO = "test_one_call_naming_several_paths_is_undone_whole"
+GP_STRAY = "test_a_handoff_with_a_stray_in_the_recased_sessions_folder_is_refused_as_its_control"
+GP_SUBC = "test_a_handoff_below_a_recased_sessions_folder_commits_its_new_entry"
+GP_TWOSP = "test_an_index_holding_the_tasks_under_another_spelling_commits_each_handoff_whole"
+GP_A2 = "test_an_arc_on_a_branch_that_spells_the_folder_as_the_register_is_seen_and_its_key_refused"
+GP_ROOT = "test_the_root_itself_is_handed_as_a_dot_and_sees_a_change_anywhere_below_it"
+GP_LITERAL_ENV = "test_an_inherited_literal_pathspecs_setting_does_not_silence_a_changed_file"
+GP_C2 = "test_an_external_stores_adapter_sees_and_stages_a_file_named_in_another_case"
+GP_STORE_DOOR = "test_an_arc_named_in_another_case_under_an_external_store_ends_as_its_true_case_control"
+GP_TRANSACTION = "test_a_staging_transaction_and_its_undo_start_no_listing_of_the_index"
+GP_COMMANDS = "test_a_command_that_reads_refs_lists_the_index_once_per_adapter_and_again_after_a_switch"
+GP_X3 = "test_one_file_the_index_holds_under_two_spellings_reads_dirty_until_the_index_is_mended"
+# T-194's fix round, part 2 (AB-D31 (4), (5); the pins of T-195's sites; the readers of another ref)
+GP_PREMISE = "test_the_true_case_story_is_the_story_it_names"
+GP_GIT_DATA_INIT = "test_init_names_the_store_after_a_clone_whose_git_data_ends_in_a_space"
+GP_GIT_DATA_RUNS = "test_a_run_under_an_external_root_lands_in_the_clones_git_data_whose_name_ends_in_a_space"
+GP_READERS = "test_the_readers_of_another_ref_answer_through_the_commands_as_before_t_194"
+GP_ARC_NAME_DOOR = _ids(GP_S2, "arc-named-in-another-case")
+GP_WHITE = _ids(GP_SPACE, "space", "newline")
+# T-194's fix round, part 3 (the second review's E1-E6, D1; contract 4.1-4.3)
+GP_SUBCS = _ids(GP_SUBC, "in-repo", "external-store")
+GP_E1 = "test_an_arc_whose_branch_holds_only_the_index_spelling_is_seen_and_its_key_refused"
+GP_E3 = "test_a_read_on_a_ref_asks_both_spellings_in_one_git_process"
+GP_E4 = "test_a_ref_holding_the_folder_under_both_spellings_gives_the_folders_and_names_of_both"
+GP_E2 = "test_a_failed_git_step_says_the_arguments_git_was_given"
+GP_BIND_CLOSE = "test_bind_and_close_start_the_git_processes_of_the_engine_before_t_194"
+GP_REGION = "test_a_region_fetch_names_the_arc_as_its_folder_spells_it"
+GP_FILE_ENTRY = "test_a_file_in_the_arcs_folder_does_not_rename_the_arc_typed"
+TNA = "test_paths_not_ascii.py"
+GN_HELD = _ids("test_a_held_name_outside_ascii_handed_in_another_case_is_seen_staged_undone_and_committed",
+               "a-file-part", "a-folder-part", "a-circled-letter")
+GN_LISTED = "test_a_pure_ascii_path_lists_no_folder_and_a_part_outside_ascii_lists_its_own_once"
+GN_NOT_ON_DISK = "test_a_part_that_is_not_on_disk_stays_as_given"
+GN_CONTROL = "test_on_a_disk_that_tells_letter_case_apart_nothing_is_looked_up"
+GP_SWITCHES = _ids(GP_SWITCH, "switch", "switch_detached", "switch-whose-post-checkout-hook-fails")
+#: The probe worlds where git's index and the disk spell the sessions folder apart (W7: the index holds nothing).
+GP_MP_DIFFER = ("W1", "W2", "W4", "W6")
+#: The cells of the probe where git's index and the disk spell the folder differently (index-disk-given).
+GP_INDEX_IS_NOT_THE_DISK = _ids(GP_CELL, *(f"{index}-{disk}-{given}" for index, disk in
+                                           ((".claude", ".Claude"), (".Claude", ".claude"))
+                                           for given in (".claude", ".Claude", ".CLAUDE")))
+#: The cells where the caller names the folder otherwise than git's index does.
+GP_GIVEN_IS_NOT_THE_INDEX = _ids(GP_CELL, *(f"{index}-{disk}-{given}" for index in (".claude", ".Claude")
+                                           for disk in (".claude", ".Claude")
+                                           for given in (".claude", ".Claude", ".CLAUDE") if given != index))
+
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -1253,8 +1323,8 @@ MUTATIONS = [
      "test_store_seam.py"),
     # ---- the rollback restores HEAD (AB-D12; permanent) -------------------------------------------
     ("S7 the rollback restores from the index again", GITIO,
-     '        self._run(["checkout", "--no-overlay", "HEAD", "--", *self._pathspecs(paths)])\n',
-     '        self._run(["checkout", "--", *self._pathspecs(paths)])\n',
+     '        self._run(self._pathspec_call(["checkout", "--no-overlay", "HEAD"], paths))\n',
+     '        self._run(self._pathspec_call(["checkout"], paths))\n',
      {f"test_a_rejected_commit_rolls_the_store_back_to_head[{layout}]" for layout in SEAM_LAYOUTS},
      "test_store_seam.py"),
     ("S8 the rollback leaves the staged archive in the index", ORCHESTRATOR,
@@ -2549,7 +2619,7 @@ MUTATIONS = [
      "        undo.push(f\"remove the folder {folder}\", lambda folder=folder: _remove_if_empty(folder))\n", "",
      {A_REJECT}, SAB),
     ("SB3 the commit takes the whole index", ARC_GITOPS,
-     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))',
      'self._step(["commit", "-q", "-m", message])', {A_STAGED, B_STAGED}, SAB),
     ("SB4 a detached HEAD is not refused", LIFECYCLE,
      "    if branch is None:\n        raise BranchRefusal(f\"this checkout has no branch",
@@ -2767,7 +2837,7 @@ MUTATIONS = [
      "    undo.push(f\"restore {', '.join(map(str, written))}\", lambda: here.store.restore_head(written))\n", "",
      {C_REJECT}, TC),
     ("CC18 the close commit takes the whole index", ARC_GITOPS,
-     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))',
      'self._step(["commit", "-q", "-m", message])', {C_STAGED}, TC),
     ("CC19 close rewrites more of arc.yaml than its status", LIFECYCLE,
      'replace(meta, status="closed")', 'replace(meta, status="closed", phase=None)', {C_MOVES}, TC),
@@ -3189,8 +3259,8 @@ MUTATIONS = [
     ("EL6 a record that is not one is not caught", ELSEWHERE,
      "    except (UnicodeDecodeError, ArcError):\n", "    except UnicodeDecodeError:\n", EL_JUNK, TE),
     ("EL7 one cat-file per ref", ELSEWHERE,
-     '    for ref, answer in zip(refs, git.read_objects([f"{ref}:{spec}" for ref in refs])):\n',
-     '    for ref, answer in zip(refs, [git.read_objects([f"{ref}:{spec}"])[0] for ref in refs]):\n',
+     '    for ref, found in zip(refs, git.objects_on_refs([(ref, arc_file) for ref in refs])):\n',
+     '    for ref, found in zip(refs, [git.objects_on_refs([(ref, arc_file)])[0] for ref in refs]):\n',
      EL_TWO | {EL_TWO_MORE}, TE),
     ("EL8 a remote-tracking ref keeps its full name", ELSEWHERE,
      '    for prefix in ("refs/heads/", "refs/remotes/"):\n', '    for prefix in ("refs/heads/",):\n',
@@ -3293,7 +3363,7 @@ MUTATIONS = [
      "    except RootError as exc:\n        raise PointerRefusal(", "    except ZeroDivisionError as exc:\n        raise PointerRefusal(",
      {"test_a_pointer_value_that_cannot_be_used_is_refused"}, TXI),
     ("XS32 the project is the folder init runs from", STORE_INIT,
-     "    root = Path(top.stdout.strip())\n", "    root = Path(start)\n", {XS_IN_REPO_SUBFOLDER}, TXI),
+     "    root = Path(path_git_printed(top.stdout))\n", "    root = Path(start)\n", {XS_IN_REPO_SUBFOLDER}, TXI),
     ("XS33 --repo-root is ignored", STORE_CLI,
      "    start = Path(args.repo_root).absolute() if args.repo_root else Path.cwd()\n", "    start = Path.cwd()\n",
      {"test_repo_root_names_the_project"}, TXI),
@@ -3668,22 +3738,22 @@ MUTATIONS = [
      {XB_KEYS_IN_REPO}, TXA),
     # the store's commit names its paths: what the user had staged in the store stays staged and out of it
     ("XB17 the store's commit takes the whole index", ARC_GITOPS,
-     'self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])',
+     'self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))',
      'self._step(["commit", "-q", "-m", message])', {XA_STORE_DIRTY}, TXA),
     # ---- step 3.4 slice B, round 3 (the second review's G1–G7) — predicted before their first run ----
     # G1: "the store made ONE commit" is said of the store's whole git state (each st-arc commit goes through here)
     ("XB18 every store commit also puts a second commit on a side ref", ARC_GITOPS,
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n',
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n'
      '        _x = self._step(["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "a second store commit"]).strip()\n'
      '        self._step(["update-ref", "refs/heads/side", _x])\n', XB_ONE_STORE_COMMIT, TXA),
     ("XB19 every store commit also leaves a stray branch", ARC_GITOPS,
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n',
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n'
      '        self._step(["branch", "-f", "stray"])\n', XB_ONE_STORE_COMMIT, TXA),
     ("XB20 every store commit leaves the store on another branch", ARC_GITOPS,
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n',
-     '        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])\n'
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n',
+     '        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))\n'
      '        self._step(["switch", "-q", "-C", "elsewhere"])\n',
      # a given's adopt leaves the store on `elsewhere`, so a later bind or close starts AND ends there (green); in-repo
      # the switch moves the project, and close then runs on the wrong branch before AB-D23 is asked
@@ -4036,9 +4106,8 @@ MUTATIONS = [
      "            parts = path.resolve().relative_to(root).parts if path.resolve().is_relative_to(root) else None\n",
      TPI_EVERY_CASE, TPI),
     ("TI7 harvest's drop filter compares the resolved spellings (C10)", HARVEST_PY,
-     "    parts = relative_parts(roots.tracking, work_tree_top(roots.project))\n",
-     "    top = work_tree_top(roots.project).resolve()\n"
-     "    parts = roots.tracking.resolve().relative_to(top).parts if roots.tracking.resolve().is_relative_to(top) else None\n",
+     "    if roots.is_external:\n",
+     "    if not roots.tracking.resolve().is_relative_to(roots.project.resolve()):\n",
      TPI_EVERY_CASE, TPI),
     # ---- T-190: the normalization skipped at each derivation site ----------------------------------------------------
     ("TI8 st-handoff takes --repo-root as given (D2)", HANDOFF_CLI,
@@ -4065,7 +4134,9 @@ MUTATIONS = [
     # found from `sub`, so only the default root's and schema 1's arc harvest move
     ("TI14 st-harvest takes --repo-root as given (D7, D8)", HARVEST_PY,
      "    return work_tree_top(given)\n", "    return given\n",
-     _ids(TPI_FLAG_SUB, "default-root") | _ids(TPI_S1_DEFAULT, "flag") | _ids(TPI_S1_CONFIG, "flag-below-the-top"), TPI),
+     # Since T-194 (4.2) the drop filter no longer asks git for the top a second time, so a configured root shows
+     # the drift too: every id of the flag-sub test reddens, not the default root alone.
+     TPI_EVERY_FLAG_SUB, TPI),
     ("TI15 st-rotate takes --repo-root, or the working folder, as given (D9, D10)", ROTATE_PY,
      "        roots = resolve_roots(work_tree_top(project))\n", "        roots = resolve_roots(project.absolute())\n",
      _ids(TPI_FLAG_SUB, "default-root") | _ids(TPI_WORKING_FOLDER, "default-root") | _ids(TPI_S1_DEFAULT, "flag",
@@ -4267,7 +4338,9 @@ MUTATIONS = [
      CF_NO_GIT | CF_NO_GIT_AT_ALL, TCC),
     ("CF56 the summary looks through one arc's register", RESUME_CLI,
      "conflicted_copies(ctx.files_root, ctx.loaded_register)", "conflicted_copies(ctx.files_root, ctx.register)",
-     _cf(CF_SUMMARY, "an-arcs-both") | CF_LETTER_CASE, TCC),
+     # Since T-194 (AB-D31 (4)) an arc typed in another letter case is named by its folder before the context is
+     # built, so the one arc's register finds its copy too: the letter-case test no longer tells this drift apart.
+     _cf(CF_SUMMARY, "an-arcs-both"), TCC),
     ("CF57 the fetch looks for no copy", REGION,
      "    _refuse_a_conflicted_copy(roots, register, target)\n", "", 
      CF_REGION | CF_NO_GIT | _ids(CF_COST, "region") | CF_LETTER_CASE | CF_GONE | CF_NO_GIT_AT_ALL | CF_OUTSIDE_ALL, TCC),
@@ -4411,7 +4484,7 @@ MUTATIONS = [
      "    except (subprocess.CalledProcessError, OSError) as exc:\n", "    except subprocess.CalledProcessError as exc:\n",
      CF_NO_GIT_AT_ALL, TCC),
     ("CF99 a file outside the repository is an error", GITIO,
-     "        self._pathspecs(file for file in files if not file.is_absolute())", "        self._pathspecs(files)",
+     "        self._parts_below(file for file in files if not file.is_absolute())", "        self._parts_below(files)",
      CF_OUTSIDE_ALL, TCC),
     ("CF100 the fetch looks for a copy once the file is there", REGION,
      "    _refuse_a_conflicted_copy(roots, register, target)\n", "    if target.exists():\n        _refuse_a_conflicted_copy(roots, register, target)\n",
@@ -4669,6 +4742,236 @@ MUTATIONS = [
      'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs)}.)")',
      'not started again. "\n                f"({note_of_what_was_read(on_refs=on_refs or not scan.arcs)}.)")',
      _ids(WP_NO_RECORD, f"{WD_EXT}-start", f"{WD_EXT}-adopt"), TWP),
+    # ---- T-194, T-195 (test_paths_git_is_handed.py): one row per decision of the contract a test can tell apart.
+    # Re-derived in T-194's fix round, part 1 (AB-D31; every set written before the first run, 2026-12-13 22:13). The
+    # index's spelling (spelling_git_holds) is now what a read on a ref asks beside the given one, and harvest's name:
+    ("GP1 the exact spelling is not looked for first", GITIO,
+     "    if given in spellings:\n        return parts\n", "    if False:\n        return parts\n", {GP_TWICE}, TGP),
+    ("GP2 a spelling in another letter case is taken without asking whether it is the same file", GITIO,
+     "for spelled in spellings if _same_directory_entry(root / spelled, here)),", "for spelled in spellings if True),",
+     {GP_ABSENT}, TGP),
+    # GP3 kept: below a folder git holds nothing of, the disk's name is now what a ref read asks beside the given
+    # spelling (a new arc's folder, as its commit will hold it) — pinned by the unheld test's `name_git_holds`
+    ("GP3 below a folder git holds nothing of, the last part is taken as given, not as the disk lists it", GITIO,
+     "    return (*parent, name_on_disk(root.joinpath(*parts[:-1]), parts[-1]))\n",
+     "    return (*parent, parts[-1])\n", _ids(GP_UNHELD, "arcs/ALPHA", "ARCS/ALPHA"), TGP),
+    ("GP4 a part that is not on disk is not handed as given", GITIO,
+     "_same_directory_entry(folder / other, folder / name)), name)\n",
+     "_same_directory_entry(folder / other, folder / name)), name.lower())\n",
+     # (not the premise's name no folder answers to since part 3: `keys.arc_name_as_its_folder_spells` keeps a name
+     # as typed unless the entry is a FOLDER, so a lower-cased miss reaches no answer)
+     {GP_ABSENT}, TGP),
+    ("GP5 git is asked what its index holds for every path", GITIO,
+     # (and, since part 3, the A2 world's process list: `subfolders` asks the folder's spellings once PER REF — run)
+     "        if self._held is None:\n", "        if True:\n", {GP_ONCE, GP_E3} | _ids(GP_COMMANDS, "ignores-letter-case"),
+     TGP),
+    ("GP6 a switch keeps what the index held", ARC_GITOPS,
+     '        self.forget_the_index()\n        self._step(["switch", "-q", "--no-guess", branch])\n',
+     '        self._step(["switch", "-q", "--no-guess", branch])\n',
+     # (not the commands' count: `st-arc start` lists again through the NEW checkout's adapter that
+     # `lifecycle._branch_point_checkout` builds after its switch — read in the code, and this row's run)
+     _ids(GP_SWITCH, "switch", "switch-whose-post-checkout-hook-fails"), TGP),
+    ("GP7 a detaching switch keeps what the index held", ARC_GITOPS,
+     '        self.forget_the_index()\n        self._step(["switch", "-q", "--detach", commit])\n',
+     '        self._step(["switch", "-q", "--detach", commit])\n', _ids(GP_SWITCH, "switch_detached"), TGP),
+    ("GP8 every disk is taken to ignore letter case", GITIO,
+     '    return _same_directory_entry(root / ".git", root / ".GIT")\n', "    return True\n",
+     {GP_CONTROL, GP_BIND_CLOSE} | _ids(GP_COMMANDS, "tells-letter-case-apart") | _ids(GP_E2, "tells-letter-case-apart"),
+     TGP),
+    ("GP16 a ref is asked under the spelling the disk lists, not the one git's index holds", GITIO,
+     "    in_the_index = _spelling_in_the_index(parts, root, held)\n", "    in_the_index = None\n",
+     # (not the switch cases: a switch that empties a folder re-creates it as the new index spells it, so the disk
+     # follows the index there — `ls -a` after a switch, 2026-12-13)
+     {GP_TWICE}, TGP),
+    ("GP17 the listing of the index must be UTF-8", GITIO,
+     '                                 encoding="utf-8", errors="surrogateescape", check=True, env=git_environment())\n',
+     '                                 encoding="utf-8", check=True, env=git_environment())\n', {GP_INDEX_UTF8}, TGP),
+    # AB-D31 (1): every pathspec under letter-case magic, `--no-literal-pathspecs` first, the root a plain `.`
+    ("GP18 the letter-case magic is dropped: a pathspec is the path as given", GITIO,
+     '    return f":(top,icase,literal){spelled}" if any_letter_case and parts else spelled\n', "    return spelled\n",
+     # (not the arc-name doors since part 2: the name is spelled as its folder before any path is built, so git is
+     # handed the true case there; and the absent-part test since it asks git, C7 — run 2026-12-14)
+     _ids(GP_S1, *GP_ROOT_DOORS) | _ids(GP_S2, *GP_ROOT_DOORS) | GP_GIVEN_IS_NOT_THE_INDEX
+     | _ids(GP_DEFAULT, ".Claude") | {GP_ABSENT, GP_GONE, GP_TWICE, GP_INDEX_UTF8, GP_LITERAL_ENV, GP_C2, GP_TWOSP, GP_X3, GP_TRANSACTION}
+     | GP_SUBCS | {GP_E1} | _ids(GP_E2, "ignores-letter-case")
+     | _ids(GP_UNHELD, "arcs/ALPHA", "ARCS/ALPHA") | _ids(GP_ROLLBACK, "a-folder-git-holds", "a-folder-git-holds-nothing-of")
+     | {GP_READERS} | _ids(GP_STRAY, "in-repo-control-disk-as-the-index")
+     | _ids(GP_MP_SEE, *(f"{world}-{paths}" for world in GP_MP_DIFFER for paths in ("A-files", "B-folder")))
+     | _ids(GP_MP_UNDO, *(f"{world}-{paths}" for world in GP_MP_DIFFER for paths in ("A-files", "B-folder"))), TGP),
+    ("GP19 --no-literal-pathspecs is not put before the subcommand", GITIO,
+     '        flags = ["--no-literal-pathspecs"] if blind else ["--literal-pathspecs"] if literal else []\n',
+     '        flags = [] if blind else ["--literal-pathspecs"] if literal else []\n',
+     {GP_LITERAL_ENV} | _ids(GP_E2, "ignores-letter-case"), TGP),
+    ("GP20 the root is handed under the magic, followed by a dot", GITIO,
+     '    return f":(top,icase,literal){spelled}" if any_letter_case and parts else spelled\n',
+     '    return f":(top,icase,literal){spelled}" if any_letter_case else spelled\n', {GP_ROOT}, TGP),
+    ("GP24 a pathspec call lists the index", GITIO,
+     "        parts = self._parts_below(paths)\n        blind",
+     "        parts = [self._as_git_holds(each) for each in self._parts_below(paths)]\n        blind",
+     # (and, since part 3, the failed step's message: it echoes `.claude/new.md`, the index's spelling, not the
+     # `.CLAUDE/new.md` git was handed — run)
+     {GP_TRANSACTION, GP_ONCE} | _ids(GP_E2, "ignores-letter-case"), TGP),
+    # AB-D31 (2): a read on a ref asks under the given spelling AND the index's, the two deduplicated
+    ("GP21 a ref is asked under the index's spelling alone", GITIO,
+     "        return tuple(dict.fromkeys((given, held)))\n", "        return (held,)\n",
+     {GP_A2, GP_READERS, GP_E1, GP_E3, GP_E4}, TGP),
+    ("GP22 a ref is asked under the given spelling alone", GITIO,
+     "        return tuple(dict.fromkeys((given, held)))\n", "        return (given,)\n",
+     # (not the counts: the index's spelling is still computed, so the listing still happens — measured)
+     # (not the arc-name door since part 2: the name reaches the refs as its folder spells it)
+     GP_SWITCHES | {GP_INDEX_UTF8, GP_E1, GP_E4} | _ids(GP_S2, *GP_ROOT_DOORS), TGP),
+    ("GP23 the two spellings of a ref read are not deduplicated", GITIO,
+     "        return tuple(dict.fromkeys((given, held)))\n", "        return (given, held)\n", {GP_A2}, TGP),
+    ("GP25 a switch forgets the index only after its step", ARC_GITOPS,
+     '        self.forget_the_index()\n        self._step(["switch", "-q", "--no-guess", branch])\n',
+     '        self._step(["switch", "-q", "--no-guess", branch])\n        self.forget_the_index()\n',
+     _ids(GP_SWITCH, "switch-whose-post-checkout-hook-fails"), TGP),
+    ("GP26 only a .git FOLDER says the disk ignores letter case", GITIO,
+     '    return _same_directory_entry(root / ".git", root / ".GIT")\n',
+     '    return (root / ".git").is_dir() and _same_directory_entry(root / ".git", root / ".GIT")\n',
+     # (not the external door since part 2: the arc is named as its folder spells it; and since part 3 the SUBC world
+     # in an EXTERNAL store, the second review's E6: the store's `.git` is a file, its new entry left out)
+     {GP_C2} | _ids(GP_SUBC, "external-store"), TGP),
+    # 4.2, harvest reads git's names:
+    ("GP9 harvest spells the tracking root's name as the caller did", HARVEST_PY,
+     "    root = SubprocessGit(roots.project).name_git_holds(roots.tracking)\n",
+     "    root = roots.tracking.relative_to(roots.project).as_posix()\n",
+     _ids(GP_S2, "root-below-true-case-parents", "root-and-parents-in-another-case"), TGP),
+    ("GP10 harvest asks git for the top again before it calls a root external", HARVEST_PY,
+     "    if roots.is_external:\n        return lambda name: False\n",
+     "    if Roots(work_tree_top(roots.project), roots.tracking).is_external:\n        return lambda name: False\n",
+     {GP_HARVEST}, TGP),
+    # 4.3-4.5, a top as git prints it:
+    ("GP11 the top git prints loses its white space", ROOTS,
+     "    top = path_git_printed(answer.stdout)\n", "    top = answer.stdout.strip()\n", GP_WHITE, TGP),
+    ("GP12 init's top loses its white space", STORE_INIT,
+     "    root = Path(path_git_printed(top.stdout))\n", "    root = Path(top.stdout.strip())\n", {GP_INIT}, TGP),
+    ("GP13 a path git printed is stripped of every white space", ROOTS,
+     '    return answer[:-1] if answer.endswith("\\n") else answer\n', "    return answer.strip()\n",
+     GP_WHITE | {GP_INIT, GP_GIT_DATA_INIT, GP_GIT_DATA_RUNS}, TGP),
+    ("GP14 a top must be UTF-8", ROOTS,
+     '                            errors="surrogateescape",  # a top whose name is not UTF-8, as `pathlib` spells it\n',
+     "", {GP_TOP_UTF8}, TGP),
+    ("GP15 a top given with a .. part keeps it", ROOTS,
+     '    if ".." in Path(path).parts:\n', "    if False:\n", {GP_DOT_DOT}, TGP),
+    # T-194's fix round, part 2 (2026-12-14; every set written before the first run). AB-D31 (4): an arc is named by
+    # its folder — at each of the four boundaries that take a name, the name as typed:
+    # (re-anchored in part 3: the lookup moved from `arcs/cli` into `lifecycle.bind` / `close`, contract 4.1)
+    ("GP27 st-arc bind / close carry the arc's name as typed", LIFECYCLE,
+     "    return here, arc_name_as_its_folder_spells(here.roots, here.register, name)\n",
+     "    return here, name\n", GP_ARC_NAME_DOOR | {GP_STORE_DOOR}, TGP),
+    ("GP28 st-handoff stages and writes --arc as typed", HANDOFF_CLI,
+     "            return _stage_v2(_arc_as_its_folder_spells(args, roots, register), roots, register, repos)\n",
+     "            return _stage_v2(args, roots, register, repos)\n", GP_ARC_NAME_DOOR, TGP),
+    ("GP29 st-resume names the arc as typed", RESUME_CLI,
+     "    return _arc_context(roots, register, arc_name_as_its_folder_spells(roots, register, arc), date, root=root,\n",
+     "    return _arc_context(roots, register, arc, date, root=root,\n", GP_ARC_NAME_DOOR | {GP_STORE_DOOR}, TGP),
+    ("GP30 st-harvest --arc names the arc as typed", HARVEST_PY,
+     "    arc = arc_name_as_its_folder_spells(roots, register, arc)\n", "", GP_ARC_NAME_DOOR, TGP),
+    ("GP31 a name no folder answers to is not kept as typed", ARC_KEYS,
+     # (re-anchored in part 3: the name the disk lists is kept only for a FOLDER, 4.3)
+     "    return listed if (arcs / listed).is_dir() else name\n",
+     "    return listed if (arcs / listed).is_dir() else name.lower()\n", _ids(GP_PREMISE, "schema-2"), TGP),
+    # T-195's sites (the review's C1, A1): exactly ONE newline off what git printed, at each site
+    ("GP32 a path git printed loses every trailing newline", ROOTS,
+     '    return answer[:-1] if answer.endswith("\\n") else answer\n', '    return answer.rstrip("\\n")\n',
+     _ids(GP_SPACE, "newline"), TGP),
+    ("GP33 the clone's common dir (where an external root's runs land) is stripped", ROOTS,
+     "    common_dir = Path(path_git_printed(result.stdout))\n", "    common_dir = Path(result.stdout.strip())\n",
+     {GP_GIT_DATA_RUNS}, TGP),
+    ("GP34 the clone's common dir st-tracking init names the store after is stripped", STORE_INIT,
+     '    common = (root / path_git_printed(_git(root, "rev-parse", "--git-common-dir"))).resolve()\n',
+     '    common = (root / _git(root, "rev-parse", "--git-common-dir").strip()).resolve()\n', {GP_GIT_DATA_INIT}, TGP),
+    # contract 4.5: each reader of ANOTHER ref asked under ONE spelling alone — the index's
+    ("GP35 ArcOnRef.read asks a ref under the index's spelling alone", ARCREF,
+     "        found = self.git.objects_on_refs([(self.ref, path)])[0]\n",
+     "        found = self.git.objects_on_refs([(self.ref, Path(self.git.repo_root) / self.git.name_git_holds(path))])[0]\n",
+     {GP_READERS}, TGP),
+    ("GP36 ArcOnRef.name asks a ref under the index's spelling alone", ARCREF,
+     "        spellings = self.git.spellings_on_a_ref(path)\n", "        spellings = (self.git.name_git_holds(path),)\n",
+     {GP_READERS}, TGP),
+    ("GP37 ArcOnRef.files_in asks a ref under the index's spelling alone", ARCREF,
+     '        specs = [f"{spelled}/" for spelled in self.git.spellings_on_a_ref(folder)]\n',
+     '        specs = [f"{self.git.name_git_holds(folder)}/"]\n', {GP_READERS, GP_E3}, TGP),
+    ("GP38 SubprocessGit.files_in asks a ref under the index's spelling alone", GITIO,
+     "                for tries in self._on_refs(folders)]\n",
+     "                for tries in self._on_refs([(ref, Path(self.repo_root) / self.name_git_holds(folder))\n"
+     "                                            for ref, folder in folders])]\n", {GP_READERS, GP_E4}, TGP),
+    ("GP39 the recent-sessions view reads a ref's entries under the index's spelling alone", ARCVIEWS,
+     "for spec, answer in filter(None, git.objects_on_refs(wanted))]",
+     "for spec, answer in filter(None, git.objects_on_refs([(ref, Path(git.repo_root) / git.name_git_holds(path))"
+     " for ref, path in wanted]))]", {GP_READERS}, TGP),
+    ("GP40 AB-D23 reads the arc's record on every ref under the index's spelling alone", ELSEWHERE,
+     "git.objects_on_refs([(ref, arc_file) for ref in refs])",
+     "git.objects_on_refs([(ref, Path(git.repo_root) / git.name_git_holds(arc_file)) for ref in refs])",
+     {GP_READERS}, TGP),
+    ("GP41 the last change of a ref's record is looked for under the index's spelling alone", GITIO,
+     '        listing = self._run(self._pathspec_call(["log", "-1", "--format=%H", ref], [path], literal=True))\n',
+     '        listing = self._run(["--literal-pathspecs", "log", "-1", "--format=%H", ref, "--",'
+     " self.name_git_holds(path)])\n", {GP_READERS}, TGP),
+    ("GP42 a ref's states of the record are looked for under the index's spelling alone", GITIO,
+     '        listing = self._run(self._pathspec_call(["log", "-m", "--no-renames", "--format=", "--raw", "--no-abbrev",'
+     ' ref],\n                                                [path], literal=True))\n',
+     '        listing = self._run(["--literal-pathspecs", "log", "-m", "--no-renames", "--format=", "--raw",'
+     ' "--no-abbrev", ref, "--", self.name_git_holds(path)])\n', {GP_READERS}, TGP),
+    # T-194's fix round, part 3 (2026-12-14; every set written before the first run): the second review's drifts D8,
+    # D2, D3, D4 and their twins, verbatim where the review wrote them, and the decisions of contract 4.1-4.3.
+    ("GP43 a folder found on a ref is named under the GIVEN spelling, not the one that ref holds (D8)", GITIO,
+     '                found.extend((ref, f"{spelled}/{name}") for name in names[oid])\n',
+     '                found.extend((ref, f"{tries[0][0]}/{name}") for name in names[oid])\n', {GP_E1, GP_E4}, TGP),
+    ("GP44 a failed git step prints the plain paths, not the arguments git was given (D2)", ARC_GITOPS,
+     '            raise GitStepError(f"`git {\' \'.join(args)}` failed: {said}")\n',
+     '            plain = [a.replace(":(top,icase,literal)", "") for a in args if a != "--no-literal-pathspecs"]\n'
+     '            raise GitStepError(f"`git {\' \'.join(plain)}` failed: {said}")\n',
+     _ids(GP_E2, "ignores-letter-case"), TGP),
+    ("GP45 the second spelling of a ref read is asked in a cat-file of its own (D3)", GITIO,
+     '        answers = iter(self.read_objects([f"{ref}:{spelled}" for ref, spellings in asked for spelled in spellings]))\n'
+     "        return [[(spelled, next(answers)) for spelled in spellings] for _, spellings in asked]\n",
+     '        firsts = self.read_objects([f"{ref}:{spellings[0]}" for ref, spellings in asked])\n'
+     '        more = [f"{ref}:{spelled}" for ref, spellings in asked for spelled in spellings[1:]]\n'
+     "        rest = iter(self.read_objects(more) if more else [])\n"
+     "        return [[(spellings[0], first), *((spelled, next(rest)) for spelled in spellings[1:])]\n"
+     "                for (_, spellings), first in zip(asked, firsts)]\n", {GP_E3}, TGP),
+    ("GP46 subfolders stops at the first spelling a ref holds (D4)", GITIO,
+     '                found.extend((ref, f"{spelled}/{name}") for name in names[oid])\n',
+     '                found.extend((ref, f"{spelled}/{name}") for name in names[oid])\n                break\n',
+     {GP_E4}, TGP),
+    ("GP47 files_in reads a ref under the first spelling alone (D4's twin)", GITIO,
+     '        return [list(dict.fromkeys(name for _, answer in tries if answer is not None and answer[1] == "tree"\n',
+     '        return [list(dict.fromkeys(name for _, answer in tries[:1] if answer is not None and answer[1] == "tree"\n',
+     {GP_E4}, TGP),
+    ("GP48 files_in names a file the ref holds under both spellings twice", GITIO,
+     '        return [list(dict.fromkeys(name for _, answer in tries if answer is not None and answer[1] == "tree"\n',
+     '        return [list(list(name for _, answer in tries if answer is not None and answer[1] == "tree"\n',
+     {GP_E4}, TGP),
+    ("GP49 ArcOnRef.files_in lists each spelling in an ls-tree of its own", ARCREF,
+     '        listing = self.git._run(["--literal-pathspecs", "ls-tree", "-z", self.ref, "--", *specs])\n',
+     '        listing = type("Listing", (), {"stdout": "".join(self.git._run(["--literal-pathspecs", "ls-tree", "-z",'
+     ' self.ref, "--", spec]).stdout for spec in specs)})\n', {GP_E3}, TGP),
+    ("GP50 st-arc bind looks the arc's name up in arcs/cli again (one git config more)", ARC_CLI,
+     "    return _written(lifecycle.bind(project, args.name))\n",
+     '    return _written(lifecycle.bind(project, (__import__("sessiontracking.roots", fromlist=["resolve_roots"])'
+     ".resolve_roots(project), args.name)[1]))\n", {GP_BIND_CLOSE}, TGP),
+    ("GP51 st-resume --region --arc keeps the arc's name as typed", REGION,
+     "    arc = None if arc is None else arc_name_as_its_folder_spells(roots, register, arc)\n", "", {GP_REGION}, TGP),
+    ("GP52 a FILE in the arcs folder renames the arc typed (D1)", ARC_KEYS,
+     "    return listed if (arcs / listed).is_dir() else name\n", "    return listed\n", {GP_FILE_ENTRY}, TGP),
+    # ---- AB-D31 (5) (test_paths_not_ascii.py): a part holding a letter outside ASCII, spelled as the disk lists it
+    ("GN1 no part is spelled as the disk lists it before the magic", GITIO,
+     "        spelled = [outside_ascii_as_the_disk_lists(Path(self.repo_root), each) for each in parts] if blind else"
+     " parts\n", "        spelled = parts\n", GN_HELD | {GN_LISTED}, TNA),
+    ("GN2 a pure-ASCII part is looked up too", GITIO,
+     "        outside_ascii = not part.isascii()\n", "        outside_ascii = True\n", {GN_LISTED}, TNA),
+    ("GN5 only an isalpha() letter outside ASCII is looked up (a folded character like the circled a is not)", GITIO,
+     "        outside_ascii = not part.isascii()\n",
+     "        outside_ascii = any(not letter.isascii() and letter.isalpha() for letter in part)\n",
+     _ids("test_a_held_name_outside_ascii_handed_in_another_case_is_seen_staged_undone_and_committed",
+          "a-circled-letter"), TNA),
+    ("GN3 a listed name that differs in letter case is taken without the identity check", GITIO,
+     "other.lower() == name.lower() and _same_directory_entry(folder / other, folder / name)), name)",
+     "other.lower() == name.lower()), name)", _ids(GN_NOT_ON_DISK, "kelvin-sign"), TNA),
+    ("GN4 the disk is asked on a disk that tells letter case apart too", GITIO,
+     "for each in parts] if blind else parts\n", "for each in parts]\n", {GN_CONTROL}, TNA),
 ]
 
 

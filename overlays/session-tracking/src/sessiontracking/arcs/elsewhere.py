@@ -34,9 +34,9 @@ history, the ref's history of the file (``git log --raw``), with HEAD's read onc
 arc on every ref — by listing the arcs folder once per ref: 1.4 s on 34 refs against 0.27 s here.)
 
 Git is read through an injected adapter (``handoff.gitio.SubprocessGit``): ``branch_refs``,
-``read_objects``, ``last_commit_changing``, ``contains``, ``file_states``, and ``_pathspecs`` for the
-path. The path is
-handed in ABSOLUTE (the store seam).
+``objects_on_refs``, ``last_commit_changing``, ``contains`` and ``file_states``. The path is handed in
+ABSOLUTE (the store seam), and the adapter decides how git is asked for it on a disk that ignores letter
+case (``spellings_on_a_ref``; T-194).
 """
 
 from __future__ import annotations
@@ -67,14 +67,13 @@ def news_elsewhere(git, arc_file: Path, meta: ArcMeta) -> List[Sighting]:
 def records_on_refs(git, arc_file: Path) -> List[Sighting]:
     """``(ref, record)`` for every local branch and remote-tracking ref that holds a READABLE record
     at the ABSOLUTE ``arc_file``, in ref order — two git processes, whatever the number of refs."""
-    (spec,) = git._pathspecs([arc_file])
     refs = git.branch_refs()
     parsed: Dict[str, Optional[ArcMeta]] = {}  # by object id: each blob read once
     records = []
-    for ref, answer in zip(refs, git.read_objects([f"{ref}:{spec}" for ref in refs])):
-        if answer is None:
+    for ref, found in zip(refs, git.objects_on_refs([(ref, arc_file) for ref in refs])):
+        if found is None:
             continue
-        oid, _, content = answer
+        oid, _, content = found[1]
         if oid not in parsed:
             parsed[oid] = _read(content)
         if parsed[oid] is not None:

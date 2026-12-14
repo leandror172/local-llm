@@ -45,7 +45,7 @@ from typing import List, Optional
 from sessiontracking.console import on_one_line, use_utf8_output
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, parse_arc
-from sessiontracking.arcs.keys import refs_hold_arcs
+from sessiontracking.arcs.keys import arc_name_as_its_folder_spells, refs_hold_arcs
 from sessiontracking.conflicts import (
     ConflictedCopy, CopiesUnknown, conflicted_copies, owners_a_handoff_uses, partition, refusal_sentence,
     warnings_of,
@@ -138,6 +138,14 @@ def _build_context(args, roots: Roots, registry_path: Path, arc, *, finding: Opt
     if arc is None:
         return Context(roots.project, register, date, files_root=root, refs_hold_arcs=arcs_on_refs,
                        sessions=root / shared_sessions_folder(register))
+    return _arc_context(roots, register, arc_name_as_its_folder_spells(roots, register, arc), date, root=root,
+                        arcs_on_refs=arcs_on_refs)
+
+
+def _arc_context(roots: Roots, register, arc: str, date: str, *, root: Path, arcs_on_refs: bool) -> Context:
+    """The summary's context for ``arc`` — named as its folder spells it (``keys.arc_name_as_its_folder_spells``;
+    T-194, AB-D31 (4)), so its header and every line say the folder's name, in whatever letter case it was typed.
+    ``root`` is the tracking root the register's files hang off; ``arcs_on_refs`` the summary's one answer."""
     own = instantiate(register, arc)  # the arc-name rules, before any path is joined
     arc_file = root / arc_metadata_file(register, arc)
     meta, on_ref = _arc_record(roots.project, arc_file, arc, refs_hold_arcs=arcs_on_refs)

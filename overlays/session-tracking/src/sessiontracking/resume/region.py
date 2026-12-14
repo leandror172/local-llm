@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Optional
 
 from sessiontracking import fileio
+from sessiontracking.arcs.keys import arc_name_as_its_folder_spells
 from sessiontracking.conflicts import CopiesUnknown, copies_beside, refusal_sentence
 from sessiontracking.register import (
     LocatorError, Register, instantiate, load_register, locate, region_base,
@@ -53,11 +54,16 @@ class Fetched:
 def fetch_region(roots: Roots, registry_path: Path, role_name: str, arc: Optional[str] = None) -> Fetched:
     """The region ``role_name`` names, for arc ``arc`` (its folder name) when one is given.
 
+    The arc is named as its folder spells it (``keys.arc_name_as_its_folder_spells``; T-194, AB-D31 (4)) once the
+    register is loaded, before its role is instantiated: a refusal that quotes the arc or its path says the folder's
+    name, in whatever letter case it was typed; a name no folder answers to is quoted as typed.
+
     Raises ``RegistryError`` / ``RootError`` from the register and the root, and
     ``RegionFetchError`` for everything about the role and its file.
     """
     register = load_register(registry_path, schemas=FETCH_SCHEMAS)
     check_v1_register_fits(roots, register)
+    arc = None if arc is None else arc_name_as_its_folder_spells(roots, register, arc)
     role = _role(register, role_name, arc)
     target = register_root(roots, register) / role["file"]
     _refuse_a_conflicted_copy(roots, register, target)

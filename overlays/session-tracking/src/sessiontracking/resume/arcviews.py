@@ -240,12 +240,8 @@ def _newest_on_refs(git: SubprocessGit, folders: List[Tuple[str, Path]], count: 
         return []
     wanted = [(ref, folder / name) for (ref, folder), names in zip(folders, git.files_in(folders))
               for name in _newest(names, count)]
-    specs = [f"{ref}:{git._pathspecs([path])[0]}" for ref, path in wanted]
-    texts = []
-    for spec, answer in zip(specs, git.read_objects(specs)):
-        if answer is not None:
-            texts.append((spec, answer[2].decode(fileio.ENCODING, errors="replace")))
-    return texts
+    return [(spec, answer[2].decode(fileio.ENCODING, errors="replace"))
+            for spec, answer in filter(None, git.objects_on_refs(wanted))]
 
 
 def _session_line(entry: Entry) -> str:

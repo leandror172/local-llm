@@ -79,7 +79,8 @@ from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
 from sessiontracking.arcs import closing, elsewhere
 from sessiontracking.arcs.gitops import ArcGit, GitStepError
 from sessiontracking.arcs.keys import (
-    NO_BRANCH_READ, NOT_FETCHED, WORKING_TREE, ArcScan, check_new_arc, refs_hold_arcs, scan_arcs,
+    NO_BRANCH_READ, NOT_FETCHED, WORKING_TREE, ArcScan, arc_name_as_its_folder_spells, check_new_arc, refs_hold_arcs,
+    scan_arcs,
 )
 from sessiontracking.arcs.scaffold import scaffold_arc
 from sessiontracking.conflicts import (
@@ -192,6 +193,14 @@ def open_checkout(project: Path) -> Checkout:
     checkout = _read_checkout(project)
     require_schema_2(checkout.register)
     return checkout
+
+
+def _open_checkout_for(project: Path, name: str) -> Tuple[Checkout, str]:
+    """``open_checkout(project)``, and the arc ``name`` as its folder spells it (``keys.arc_name_as_its_folder_spells``;
+    T-194, AB-D31 (4)) — what ``bind`` and ``close`` carry into their checks, commit subjects and answers, in whatever
+    letter case it was typed. Asked where the roots and the register are already in hand: no git process more."""
+    here = open_checkout(project)
+    return here, arc_name_as_its_folder_spells(here.roots, here.register, name)
 
 
 def _read_checkout(project: Path) -> Checkout:
@@ -427,7 +436,7 @@ def _default_branch_warnings(git: ArcGit, branch: str, name: str) -> Tuple[str, 
 
 def bind(project: Path, name: str) -> Outcome:
     """Move an existing arc to the current branch, writing only ``branch:`` — see the module doc."""
-    here = open_checkout(project)
+    here, name = _open_checkout_for(project, name)
     arc_file = _arc_file_of(here, name)
     branch = _current_branch_with_a_commit(here.project, "bind")
     _require_committed_here(here, name, arc_file, branch)
@@ -569,7 +578,7 @@ class _ClosePlan:
 
 def close(project: Path, name: str) -> Closed:
     """Close arc ``name`` on its bound branch — see the module doc."""
-    here = open_checkout(project)
+    here, name = _open_checkout_for(project, name)
     arc_file = _arc_file_to_close(here, name)
     branch = _branch_to_close_on(here.project)
     _require_the_arc_here(here, name, arc_file, branch)

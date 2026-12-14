@@ -19,7 +19,7 @@ this arises"): the store's one folder holds every arc and no ref of the project 
 ``arc_on_a_ref`` is what the command calls: told that no ref holds an arc (``arcs.keys.refs_hold_arcs``,
 asked once in ``resume.cli``), it reads no ref and refuses an arc the folder lacks in words true there.
 
-Git is read through ``handoff.gitio.SubprocessGit`` (``read_objects``, ``_pathspecs``, and
+Git is read through ``handoff.gitio.SubprocessGit`` (``objects_on_refs``, ``spellings_on_a_ref``, and
 ``arcs.elsewhere.records_on_refs`` over it). That is ``resume`` importing from ``handoff``, which
 the package's layering says not to do: the adapter is the store seam, a primitive that lives in
 ``handoff`` by history.
@@ -54,22 +54,23 @@ class ArcOnRef:
 
     def read(self, path: Path) -> Optional[str]:
         """The text of the file at ``path`` on the ref; ``None`` when the ref holds no such file."""
-        answer = self.git.read_objects([self.name(path)])[0]
-        if answer is None or answer[1] != "blob":
+        found = self.git.objects_on_refs([(self.ref, path)])[0]
+        if found is None or found[1][1] != "blob":
             return None
-        return answer[2].decode(fileio.ENCODING)
+        return found[1][2].decode(fileio.ENCODING)
 
     def files_in(self, folder: Path) -> List[str]:
         """The names of the files directly inside ``folder`` on the ref; none when it has no such folder."""
-        (spec,) = self.git._pathspecs([folder])
-        listing = self.git._run(["--literal-pathspecs", "ls-tree", "-z", self.ref, "--", f"{spec}/"])
+        specs = [f"{spelled}/" for spelled in self.git.spellings_on_a_ref(folder)]
+        listing = self.git._run(["--literal-pathspecs", "ls-tree", "-z", self.ref, "--", *specs])
         entries = (entry.partition("\t") for entry in listing.stdout.split("\0") if entry)
-        return [path.rsplit("/", 1)[-1] for info, _, path in entries if info.split()[1] == "blob"]
+        return list(dict.fromkeys(path.rsplit("/", 1)[-1] for info, _, path in entries if info.split()[1] == "blob"))
 
     def name(self, path: Path) -> str:
         """``<ref>:<path from the top of the repository>`` — what ``git show`` takes."""
-        (spec,) = self.git._pathspecs([path])
-        return f"{self.ref}:{spec}"
+        spellings = self.git.spellings_on_a_ref(path)
+        found = self.git.objects_on_refs([(self.ref, path)])[0] if len(spellings) > 1 else None
+        return found[0] if found is not None else f"{self.ref}:{spellings[0]}"
 
 
 def arc_on_its_branch(project: Path, arc_file: Path, arc: str) -> ArcOnRef:

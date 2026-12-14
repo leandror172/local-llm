@@ -73,9 +73,8 @@ class ArcGit(SubprocessGit):
 
     def is_committed(self, path) -> bool:
         """Whether the ABSOLUTE ``path`` is a file in HEAD's tree."""
-        (spec,) = self._pathspecs([path])
-        answer = self.read_objects([f"HEAD:{spec}"])[0]
-        return answer is not None and answer[1] == "blob"
+        found = self.objects_on_refs([("HEAD", path)])[0]
+        return found is not None and found[1][1] == "blob"
 
     # ---- steps, each with its undo -----------------------------------------------------------
 
@@ -88,9 +87,15 @@ class ArcGit(SubprocessGit):
         self._step(["branch", "-D", "--end-of-options", name])
 
     def switch(self, branch: str) -> None:
+        """Move this checkout to ``branch``. What git's index held is forgotten FIRST (``forget_the_index``; T-194)
+        — a failing post-checkout hook makes a switch that happened exit 1 — so the next path is spelled as the
+        index arrived at holds it."""
+        self.forget_the_index()
         self._step(["switch", "-q", "--no-guess", branch])
 
     def switch_detached(self, commit: str) -> None:
+        """``switch``, to a commit and no branch; the index is forgotten the same way."""
+        self.forget_the_index()
         self._step(["switch", "-q", "--detach", commit])
 
     def add_worktree(self, path: Path, branch: str) -> None:
@@ -102,13 +107,13 @@ class ArcGit(SubprocessGit):
         self._step(["worktree", "remove", "--force", str(path)])
 
     def stage(self, paths: Iterable) -> None:
-        self._step(["add", "--", *self._pathspecs(paths)])
+        self._step(self._pathspec_call(["add"], paths))
 
     def unstage_new(self, paths: Iterable) -> None:
         """Take NEW files out of the index again — the exact inverse of ``stage`` for a path HEAD
         lacks, and harmless for one never staged (``--ignore-unmatch``). Their files stay on disk."""
-        self._step(["rm", "-q", "--cached", "--ignore-unmatch", "--", *self._pathspecs(paths)])
+        self._step(self._pathspec_call(["rm", "-q", "--cached", "--ignore-unmatch"], paths))
 
     def commit_paths(self, message: str, paths: Iterable) -> None:
         """Commit the ABSOLUTE ``paths``, already staged, and nothing else that is staged."""
-        self._step(["commit", "-q", "-m", message, "--", *self._pathspecs(paths)])
+        self._step(self._pathspec_call(["commit", "-q", "-m", message], paths))

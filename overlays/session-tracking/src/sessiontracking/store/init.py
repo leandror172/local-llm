@@ -42,8 +42,8 @@ from sessiontracking.conflicts import ConflictedCopy, CopiesUnknown, conflicted_
 from sessiontracking.gitenv import git_environment
 from sessiontracking.register import RegistryError, load_register
 from sessiontracking.roots import (
-    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, read_git_config_root, relative_parts,
-    same_folder,
+    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, path_git_printed, read_git_config_root,
+    relative_parts, same_folder,
 )
 from sessiontracking.store.ownership import linked_work_tree, work_tree_of_its_own
 from sessiontracking.store.layout import (
@@ -128,8 +128,8 @@ def find_clone(start: Path) -> Clone:
         top = None
     if top is None or top.returncode != 0 or not top.stdout.strip():
         raise NotARepository(f"{start} is not inside a git work tree — run st-tracking in one, or pass --repo-root")
-    root = Path(top.stdout.strip())
-    common = (root / _git(root, "rev-parse", "--git-common-dir").strip()).resolve()
+    root = Path(path_git_printed(top.stdout))
+    common = (root / path_git_printed(_git(root, "rev-parse", "--git-common-dir"))).resolve()
     listed = [Path(line[len("worktree "):]) for line in _git(root, "worktree", "list", "--porcelain").splitlines()
               if line.startswith("worktree ")]
     return Clone(root, common, tuple(dict.fromkeys([root, *listed])))

@@ -21,10 +21,18 @@ root: ``register_root`` is the one place that says which root a register's paths
 
 **The project is the TOP of the work tree a command names, and two paths are compared by IDENTITY (T-190, ruled
 2026-12-11).** Every command takes ``work_tree_top`` of its ``--repo-root`` (else of the folder it runs in): a
-subdirectory becomes its top, and a top keeps the spelling it was given. "Are these one folder" is
+subdirectory becomes its top, and a top keeps the spelling it was given (unless that spelling holds a ``..``:
+then git's own, T-195). "Are these one folder" is
 ``same_folder`` and "is this inside that" is ``relative_parts`` — the inode, never the spelling: on a
 case-insensitive filesystem ``/mnt/i/WORKSPACES/x`` and ``/mnt/i/workspaces/x`` are one folder, and an in-repo
 root named in another letter case is still in-repo.
+
+**Identity says WHERE a path lies, not how git spells it (T-194).** ``relative_parts`` returns the parts below a
+root in the PATH's own spelling, and git matches a pathspec by its letters: what git is handed is the adapter's
+to decide (``handoff.gitio.SubprocessGit._pathspec_call`` — letter-case magic on a disk that ignores letter
+case — and ``spellings_on_a_ref`` for a read on a ref's tree; AB-D31). **A path git PRINTED is read by
+``path_git_printed`` (T-195):** the one newline git ends it with comes off and nothing else — a folder's name may
+end in white space.
 
 **The folder a command is given decides which repository git answers for (T-177, ruled 2026-12-12):** every process
 the engine starts runs without the environment variables that name another one (``gitenv.git_environment``).
@@ -105,7 +113,8 @@ def work_tree_top(path: Path) -> Path:
     """The project a command takes for ``path``: the TOP of the git work tree ``path`` is in (git is asked once,
     ``git rev-parse --show-toplevel`` in ``path``). ``path`` itself, made absolute and spelled AS GIVEN, when it
     IS that top (``same_folder``) — a ``--repo-root ~/workspaces/llm`` keeps printing ``~/workspaces/…`` paths,
-    though git answers the physical one; git's answer when ``path`` lies below it. Outside any work tree — git
+    though git answers the physical one; git's answer when ``path`` lies below it, or is spelled with a ``..``
+    part (``git_work_tree_top``). Outside any work tree — git
     says so, or cannot be run there (a folder that does not exist) — ``path`` as given, made absolute: a path in
     no repository is taken as it always was."""
     try:
@@ -121,13 +130,28 @@ class NotInAWorkTree(Exception):
 def git_work_tree_top(path: Path) -> Path:
     """``work_tree_top``'s answer for a command that REFUSES a folder outside any work tree (``st-arc`` and
     ``st-harvest --arc`` with no ``--repo-root``): ``NotInAWorkTree`` where git says there is none, and the
-    ``OSError`` of a folder git cannot be run in, instead of the path as given."""
+    ``OSError`` of a folder git cannot be run in, instead of the path as given.
+
+    git's answer is read as git prints it (T-195): one newline off (``path_git_printed``), a name that is not
+    UTF-8 as ``pathlib`` spells it. A ``path`` with a ``..`` part gets git's own spelling even when it IS the
+    top: ``Path.absolute()`` keeps the ``..`` (``<top>/sub/..``, whose ``.name`` is ``..``), and
+    ``os.path.abspath`` is lexical — wrong across a symlink."""
     answer = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path, capture_output=True,
+                            errors="surrogateescape",  # a top whose name is not UTF-8, as `pathlib` spells it
                             encoding="utf-8", env=git_environment())
-    top = answer.stdout.strip()
+    top = path_git_printed(answer.stdout)
     if answer.returncode != 0 or not top:
         raise NotInAWorkTree(answer.stderr)
+    if ".." in Path(path).parts:
+        return Path(top)
     return Path(path).absolute() if same_folder(path, top) else Path(top)
+
+
+def path_git_printed(answer: str) -> str:
+    """A PATH as git printed it: ``answer`` without the ONE newline git ends a line with, and with every other
+    character kept — a folder's name may end in white space, which ``strip()`` would eat (T-195). An answer
+    that is not a path (a ref, a count, a config value) is not read with this. ``""`` still means "no answer"."""
+    return answer[:-1] if answer.endswith("\n") else answer
 
 
 def same_folder(a: Path, b: Path) -> bool:
@@ -136,7 +160,7 @@ def same_folder(a: Path, b: Path) -> bool:
     each is compared by identity and the absent rest by spelling — what does not exist has no inode, so on a
     case-insensitive filesystem ``x/New`` and ``x/new`` compare UNEQUAL while neither exists (measured, accepted:
     T-190). Both sides are ``resolve()``d first, as every comparison here was before. Never raises for a missing
-    path."""
+    path; a symlink loop raises ``RuntimeError``, as ``Path.resolve`` does (Python < 3.13)."""
     return folder_identity(a) == folder_identity(b)
 
 
@@ -150,7 +174,9 @@ def relative_parts(path: Path, root: Path) -> Optional[Tuple[str, ...]]:
     """The parts of ``path`` below ``root`` — ``()`` when it IS ``root`` — when it is ``root`` or lies inside it
     BY IDENTITY (``same_folder``), else ``None``. ``path``'s own folders are asked from the deepest up; the parts
     below the first that is ``root``'s folder are returned in ``path``'s own spelling (its symlinks resolved, as
-    every comparison here was before). Never raises for a missing path."""
+    every comparison here was before) — not in git's: what git is handed is the adapter's to decide
+    (``handoff.gitio.SubprocessGit._pathspec_call``, ``spellings_on_a_ref``; T-194). Never raises for a missing
+    path; a symlink loop raises ``RuntimeError``, as ``Path.resolve`` does (Python < 3.13)."""
     wanted = _identity(Path(root).resolve())
     resolved = Path(path).resolve()
     for folder in (resolved, *resolved.parents):
@@ -232,7 +258,7 @@ def read_git_common_dir(project: Path) -> Path:
         raise RootError(_not_in_a_clone(project)) from None
     if result.returncode != 0:
         raise RootError(_not_in_a_clone(project))
-    common_dir = Path(result.stdout.strip())
+    common_dir = Path(path_git_printed(result.stdout))
     return common_dir.resolve() if common_dir.is_absolute() else (project / common_dir).resolve()
 
 

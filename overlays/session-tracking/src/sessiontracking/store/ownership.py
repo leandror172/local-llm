@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Optional
 
 from sessiontracking.gitenv import git_environment
+from sessiontracking.roots import path_git_printed
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ def _resolved_dir(folder: Path, flag: str) -> Optional[Path]:
     """git's answer to ``rev-parse <flag>`` in ``folder``, read against it and resolved (git answers
     ``.git`` from a main checkout, an absolute path from a linked one); ``None`` when git cannot answer."""
     answer = _ask_git(folder, "rev-parse", flag)
-    return (folder / answer.stdout.strip()).resolve() if answer.returncode == 0 else None
+    return (folder / path_git_printed(answer.stdout)).resolve() if answer.returncode == 0 else None
 
 
 def work_tree_of_its_own(folder: Path) -> Optional[str]:

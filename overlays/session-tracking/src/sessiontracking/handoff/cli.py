@@ -33,6 +33,7 @@ from sessiontracking.handoff.runlog import (
 from sessiontracking.handoff.mechanics import current_session_number as _current_session_number
 from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.handoff import schema2
+from sessiontracking.arcs.keys import arc_name_as_its_folder_spells
 from sessiontracking.handoff.guards import BranchError
 from sessiontracking.roots import Roots, RootError, check_v1_register_fits, resolve_roots, work_tree_top
 from sessiontracking.store.usable import check_usable_store
@@ -324,6 +325,16 @@ def _stage_v2(args, roots: Roots, register, repos: Repositories) -> int:
     return 0
 
 
+def _arc_as_its_folder_spells(args, roots: Roots, register) -> argparse.Namespace:
+    """``args`` with ``--arc`` as the arc's folder spells it (``keys.arc_name_as_its_folder_spells``; T-194, AB-D31
+    (4)): the name the stage validates and admits the run with, and WRITES into the run folder — so the promote
+    step, its commit subject and its answers carry the folder's spelling, in whatever letter case it was typed. A
+    copy: ``args`` itself is not changed. Without ``--arc``, ``args`` as they are."""
+    if args.arc is None:
+        return args
+    return argparse.Namespace(**{**vars(args), "arc": arc_name_as_its_folder_spells(roots, register, args.arc)})
+
+
 def _staged_handoff(target, payload) -> RunReport:
     edits = schema2.check(target, payload, clock=schema2.now)
     return RunReport(0, False, False, "", True, edits, entry=schema2.NOT_MINTED)
@@ -452,7 +463,7 @@ def main(argv=None) -> int:
     if register.version == 2:
         repos = repositories(roots)
         if args.payload:
-            return _stage_v2(args, roots, register, repos)
+            return _stage_v2(_arc_as_its_folder_spells(args, roots, register), roots, register, repos)
         if args.abort:
             return _abort_path(args, roots, register, repos.store)
         return _promote_v2(args, roots, register, repos)

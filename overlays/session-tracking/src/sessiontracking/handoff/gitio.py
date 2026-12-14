@@ -9,6 +9,17 @@
 # Where git runs is therefore independent of where the register's paths resolve and
 # of the project: the v1 layout, a tracking root inside the project, and Phase 3's
 # external store (this class pointed at the tracking folder) all use this one class.
+#
+# What git is handed (T-194; measured, AB-D31): a path is PLACED by identity
+# (roots.relative_parts), but git matches a pathspec by its LETTERS and names an UNTRACKED file
+# by the letters the disk lists — no one spelling serves every call. So on a disk that ignores
+# letter case a PATHSPEC call hands git each path under letter-case magic (`pathspec_for`,
+# `_pathspec_call`; no listing of the index — but a part holding a letter outside ASCII, which the magic
+# does not fold, spelled first as the disk lists it), and a read on a REF's tree — which takes no such
+# magic — asks under the spelling given AND the one git's INDEX holds, in one process
+# (`spellings_on_a_ref`; ONE `git ls-files` per adapter, when the first ref read needs it — and one more
+# after a switch, `forget_the_index`). On a disk that tells letter case apart: the path as given, and no
+# process more.
 
 import glob
 import os
@@ -21,6 +32,10 @@ from sessiontracking.gitenv import git_environment
 from sessiontracking.roots import folder_identity, relative_parts
 
 
+#: What ``git cat-file --batch`` gives for an object it found: (object id, type, content bytes).
+_Object = Tuple[str, str, bytes]
+
+
 class StoreError(Exception):
     """A path handed to the adapter is relative, or lies outside the adapter's repository."""
 
@@ -30,6 +45,10 @@ class SubprocessGit:
 
     def __init__(self, repo_root):
         self.repo_root = str(repo_root)
+        #: Whether this repository's disk ignores letter case (``_disk_ignores_letter_case``) and what git's index
+        #: holds there (``_as_git_holds``) — each asked ONCE, when the first path needs it; ``None`` until then.
+        self._ignores_letter_case: Optional[bool] = None
+        self._held: Optional[Dict[str, List[str]]] = None
 
     def _run(self, args: List[str]) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -40,33 +59,106 @@ class SubprocessGit:
             check=True, env=git_environment(),
         )
 
-    def _pathspecs(self, paths: Iterable) -> List[str]:
-        """Each absolute path as a pathspec relative to this repository's root.
+    def _parts_below(self, paths: Iterable) -> List[Tuple[str, ...]]:
+        """Each ABSOLUTE path's parts below this repository's root, in the path's OWN spelling.
 
         The path is placed by IDENTITY (``roots.relative_parts``; T-190), so a path reached through a
         symlink (``~/workspaces`` -> ``/mnt/i/workspaces`` on the dev machine) or spelled in another letter
-        case on a case-insensitive filesystem still roots correctly. A relative path is refused, never
-        guessed at: read against the wrong root, git reports a missing file as clean, and the
-        precondition passes vacuously.
+        case on a case-insensitive filesystem is still found to lie in this repository. How git is handed
+        those parts is decided apart: ``_pathspec_call`` for a pathspec, ``spellings_on_a_ref`` for a read on
+        a ref's tree (T-194). A relative path is refused, never guessed at: read against the wrong root, git
+        reports a missing file as clean, and the precondition passes vacuously.
         """
         root = Path(self.repo_root).resolve()
-        specs = []
+        found = []
         for path in map(Path, paths):
             if not path.is_absolute():
                 raise StoreError(f"{path} is a relative path; the store at {root} takes absolute paths only")
             parts = relative_parts(path, root)
             if parts is None:
                 raise StoreError(f"{path} is outside the store at {root}")
-            specs.append(PurePosixPath(*parts).as_posix())
-        return specs
+            found.append(parts)
+        return found
+
+    def _pathspec_call(self, command: Sequence[str], paths: Iterable, *, literal: bool = False) -> List[str]:
+        """THE arguments of a git call limited to the ABSOLUTE ``paths``: ``command`` (the subcommand and its
+        options), ``--``, then each path as ``pathspec_for`` hands it (T-194, AB-D31). On a disk that ignores
+        letter case ``--no-literal-pathspecs`` comes BEFORE the subcommand — an inherited
+        ``GIT_LITERAL_PATHSPECS=1`` (``gitenv`` passes it through) would make the magic silent with exit 0 —
+        and replaces a ``literal`` call's ``--literal-pathspecs``. On a disk that tells letter case apart: the
+        arguments the engine passed before T-194, ``--literal-pathspecs`` where ``literal`` asks for it. On such a
+        disk a part holding a letter outside ASCII is first spelled as the disk lists it
+        (``outside_ascii_as_the_disk_lists``; AB-D31 (5)): the magic folds ASCII letters only."""
+        parts = self._parts_below(paths)
+        blind = self._disk_ignores_letter_case()
+        flags = ["--no-literal-pathspecs"] if blind else ["--literal-pathspecs"] if literal else []
+        spelled = [outside_ascii_as_the_disk_lists(Path(self.repo_root), each) for each in parts] if blind else parts
+        return [*flags, *command, "--", *(pathspec_for(each, any_letter_case=blind) for each in spelled)]
+
+    def _disk_ignores_letter_case(self) -> bool:
+        """Whether this repository's disk ignores letter case (``ignores_letter_case``) — asked once per adapter."""
+        if self._ignores_letter_case is None:
+            self._ignores_letter_case = ignores_letter_case(Path(self.repo_root).resolve())
+        return self._ignores_letter_case
+
+    def spellings_on_a_ref(self, path) -> Tuple[str, ...]:
+        """THE spellings a read on a REF's tree asks for the ABSOLUTE ``path`` (T-194, AB-D31), from this
+        repository's root: the path as GIVEN and, on a disk that ignores letter case, as git's INDEX holds it
+        (``_as_git_holds``) — the two deduplicated, so a path given as git holds it is asked once, as before.
+        ``<ref>:<path>`` and ``ls-tree`` take no letter-case magic (``ls-tree`` refuses it, rc 128), and a ref
+        may hold the folder in the caller's spelling while this checkout's index holds another: asked under
+        both, in ONE process, each is found. A ref that holds a THIRD spelling is not found there.
+
+        A path that is NOT ON DISK is asked under the given spelling alone: the index's case-variant is taken only
+        when it is the same directory entry as the path (``_spelling_in_the_index``), and an absent path has none.
+        The world that shows it (the second review's D2, measured 2026-12-14): a checkout that leaves the arcs
+        folder out — a sparse checkout without `.claude/`, or the folder moved away — whose index and refs hold
+        `.claude/Arcs/…` while the register says `arcs`: no ref's arc is found, as on the engine before T-194.
+        Left as it is; whether to ask the index's spelling there too is the user's to rule."""
+        (parts,) = self._parts_below([path])
+        given, held = (PurePosixPath(*spelled).as_posix() for spelled in (parts, self._as_git_holds(parts)))
+        return tuple(dict.fromkeys((given, held)))
+
+    def _as_git_holds(self, parts: Tuple[str, ...]) -> Tuple[str, ...]:
+        """``parts`` — a path below this repository's root — as git's INDEX holds them (``spelling_git_holds``).
+        On a disk that tells letter case apart, and for the root itself: as given, and nothing is asked. Else git
+        is asked once per adapter — ``_index_names`` — when the first path needs it; only ``forget_the_index``
+        makes it ask again. Never what a PATHSPEC is handed (``_pathspec_call``): for a new file below a folder
+        the index spells otherwise than the disk, that spelling reaches nothing once a second pathspec is in the
+        call (AB-D31)."""
+        if not parts or not self._disk_ignores_letter_case():
+            return parts
+        if self._held is None:
+            self._held = spellings_by_lowercase(self._index_names())
+        return spelling_git_holds(parts, Path(self.repo_root).resolve(), self._held)
+
+    def _index_names(self) -> List[str]:
+        """Every path git's index holds — ONE ``git ls-files`` over the whole index, with no pathspec (so
+        ``GIT_LITERAL_PATHSPECS`` cannot empty it). Asked only where ``<root>/.git`` exists
+        (``ignores_letter_case``), so this adapter's root IS the top of the work tree and the names are relative
+        to it. A name that is not UTF-8 is decoded as ``_tracked_names_like`` decodes it."""
+        listing = subprocess.run(["git", "ls-files", "-z"], cwd=self.repo_root, capture_output=True,
+                                 encoding="utf-8", errors="surrogateescape", check=True, env=git_environment())
+        return [name for name in listing.stdout.split("\0") if name]
+
+    def forget_the_index(self) -> None:
+        """Forget what git's index held, so the next ref read asks again — for the step that moves the checkout
+        to another commit (``ArcGit.switch``), whose index may hold a folder under another spelling."""
+        self._held = None
+
+    def name_git_holds(self, path) -> str:
+        """The ABSOLUTE ``path`` as git's INDEX names it from this repository's root (``_as_git_holds``) — what a
+        caller compares with names git PRINTED (``harvest.written_by_a_handoff``); ``.`` for the root itself."""
+        (parts,) = self._parts_below([path])
+        return PurePosixPath(*self._as_git_holds(parts)).as_posix()
 
     def is_clean(self, paths: Iterable) -> bool:
         """True if none of the given absolute paths have uncommitted changes."""
-        result = self._run(["status", "--porcelain", "--", *self._pathspecs(paths)])
+        result = self._run(self._pathspec_call(["status", "--porcelain"], paths))
         return result.stdout.strip() == ""
 
     def add(self, paths: Iterable) -> None:
-        self._run(["add", "--", *self._pathspecs(paths)])
+        self._run(self._pathspec_call(["add"], paths))
 
     def commit(self, message: str) -> None:
         self._run(["commit", "-m", message])
@@ -79,7 +171,7 @@ class SubprocessGit:
         so a plain ``checkout --`` "restored" the new content after a failed commit. Every path
         must be known to git (in HEAD or the index), or git aborts the whole restore.
         """
-        self._run(["checkout", "--no-overlay", "HEAD", "--", *self._pathspecs(paths)])
+        self._run(self._pathspec_call(["checkout", "--no-overlay", "HEAD"], paths))
 
     def current_branch(self) -> Optional[str]:
         """The branch this checkout is on, or ``None`` on a detached HEAD (session-arcs step 1.5).
@@ -134,7 +226,7 @@ class SubprocessGit:
         or lists a name that IS that very file (``_listed_otherwise``): on a case-insensitive disk git may spell the
         name, or a folder above it, in another letter case."""
         files = {Path(path) for path in paths}
-        self._pathspecs(file for file in files if not file.is_absolute())  # refuses a relative one, in its words
+        self._parts_below(file for file in files if not file.is_absolute())  # refuses a relative one, in its words
         listed = [Path(self.repo_root) / name for name in self._tracked_names_like({file.name for file in files})]
         as_spelled = files.intersection(listed)
         return as_spelled | _listed_otherwise(files - as_spelled, listed)
@@ -173,25 +265,42 @@ class SubprocessGit:
         """``(ref, path)`` for every folder directly inside the ABSOLUTE path ``folder`` on each of
         ``refs``, the path from the top of the repository, in ``refs``' order then the tree's; a ref
         with no such folder gives none. ONE ``git cat-file --batch`` for them all, each tree parsed
-        once however many refs share it."""
-        (spec,) = self._pathspecs([folder])
+        once however many refs share it. The folder is asked under each of ``spellings_on_a_ref``, and a
+        path found is below the spelling THAT ref holds; a ref holding both gives the folders of both."""
         names: dict = {}
         found: List[Tuple[str, str]] = []
-        for ref, answer in zip(refs, self.read_objects([f"{ref}:{spec}" for ref in refs])):
-            if answer is None or answer[1] != "tree":
-                continue
-            oid, _, content = answer
-            if oid not in names:
-                names[oid] = tree_folders(content, len(oid) // 2)
-            found.extend((ref, f"{spec}/{name}") for name in names[oid])
+        for ref, tries in zip(refs, self._on_refs([(ref, folder) for ref in refs])):
+            for spelled, answer in tries:
+                if answer is None or answer[1] != "tree":
+                    continue
+                oid, _, content = answer
+                if oid not in names:
+                    names[oid] = tree_folders(content, len(oid) // 2)
+                found.extend((ref, f"{spelled}/{name}") for name in names[oid])
         return found
 
     def files_in(self, folders: Sequence[Tuple[str, object]]) -> List[List[str]]:
         """For each ``(ref, ABSOLUTE folder)``, the names of the files directly inside that folder on
-        that ref — none when the ref has no such folder. ONE ``git cat-file --batch`` for them all."""
-        specs = [f"{ref}:{self._pathspecs([folder])[0]}" for ref, folder in folders]
-        return [[] if answer is None or answer[1] != "tree" else tree_files(answer[2], len(answer[0]) // 2)
-                for answer in self.read_objects(specs)]
+        that ref — none when the ref has no such folder. ONE ``git cat-file --batch`` for them all. The
+        folder is asked under each of ``spellings_on_a_ref``; a ref holding both gives the names of both,
+        each once."""
+        return [list(dict.fromkeys(name for _, answer in tries if answer is not None and answer[1] == "tree"
+                                   for name in tree_files(answer[2], len(answer[0]) // 2)))
+                for tries in self._on_refs(folders)]
+
+    def objects_on_refs(self, wanted: Sequence[Tuple[str, object]]) -> List[Optional[Tuple[str, _Object]]]:
+        """For each ``(ref, ABSOLUTE path)`` of ``wanted``: ``(<ref>:<path> as found, (object id, type, content))``
+        — the path in the first of ``spellings_on_a_ref`` that ref holds — or ``None`` when it holds none. ONE
+        ``git cat-file --batch`` for them all."""
+        return [next(((f"{ref}:{spelled}", answer) for spelled, answer in tries if answer is not None), None)
+                for (ref, _), tries in zip(wanted, self._on_refs(wanted))]
+
+    def _on_refs(self, wanted: Sequence[Tuple[str, object]]) -> List[List[Tuple[str, Optional[_Object]]]]:
+        """For each ``(ref, ABSOLUTE path)`` of ``wanted``: ``(spelling, what read_objects answered)`` for each of
+        the path's ``spellings_on_a_ref`` — every request of them all in ONE ``git cat-file --batch``."""
+        asked = [(ref, self.spellings_on_a_ref(path)) for ref, path in wanted]
+        answers = iter(self.read_objects([f"{ref}:{spelled}" for ref, spellings in asked for spelled in spellings]))
+        return [[(spelled, next(answers)) for spelled in spellings] for _, spellings in asked]
 
     def read_objects(self, specs: Sequence[str]) -> List[Optional[Tuple[str, str, bytes]]]:
         """Each ``<rev>:<path>`` of ``specs`` through ONE ``git cat-file --batch``: its (object id,
@@ -227,8 +336,7 @@ class SubprocessGit:
         """The full id of the commit that last changed the ABSOLUTE ``path`` in ``ref``'s history —
         git's default history simplification: a merge that took the file from one parent unchanged
         leads to that parent's change — or ``None`` when no commit there touched it."""
-        (spec,) = self._pathspecs([path])
-        listing = self._run(["--literal-pathspecs", "log", "-1", "--format=%H", ref, "--", spec])
+        listing = self._run(self._pathspec_call(["log", "-1", "--format=%H", ref], [path], literal=True))
         return listing.stdout.strip() or None
 
     def file_states(self, ref: str, path) -> List[str]:
@@ -236,9 +344,8 @@ class SubprocessGit:
         each once (at its most recent appearance). A merge is compared with each parent (``-m``), so
         a state a merge itself wrote is among them; a deletion is no state. Empty when no commit
         there touched the path."""
-        (spec,) = self._pathspecs([path])
-        listing = self._run(["--literal-pathspecs", "log", "-m", "--no-renames", "--format=", "--raw", "--no-abbrev",
-                             ref, "--", spec])
+        listing = self._run(self._pathspec_call(["log", "-m", "--no-renames", "--format=", "--raw", "--no-abbrev", ref],
+                                                [path], literal=True))
         states: List[str] = []
         for line in listing.stdout.split("\n"):
             if not line.startswith(":"):
@@ -272,6 +379,109 @@ def _listed_otherwise(files: Set[Path], listed: Sequence[Path]) -> Set[Path]:
         held.setdefault((place(path.parent), path.name.lower()), []).append(path)
     return {file for file in files for path in held.get((place(file.parent), file.name.lower()), ())
             if path.name == file.name or _same_directory_entry(path, file)}
+
+
+def pathspec_for(parts: Tuple[str, ...], *, any_letter_case: bool) -> str:
+    """THE pathspec git is handed for ``parts`` — a path below a repository's top, in any spelling (T-194, AB-D31).
+    With ``any_letter_case`` (the disk ignores it): ``:(top,icase,literal)<parts joined by "/">``, measured right
+    in every index/disk world for ``status``, ``add``, ``commit --``, ``checkout --no-overlay HEAD --``,
+    ``rm --cached`` and ``log`` — git reaches a tracked file and an untracked one under any spelling, and a new
+    file is recorded under the folder spelling the index holds, else the disk's. The root itself stays ``.``:
+    the magic followed by ``.`` lists NOTHING, with exit 0. Else the parts as given, joined.
+
+    Measured limits, left as they are: git's letter-case magic folds ASCII letters only, so a part holding a letter
+    outside ASCII reaches here already spelled as the DISK lists it (``outside_ascii_as_the_disk_lists``) — what is
+    left is a name whose INDEX and DISK spellings differ in the case of such a letter (the index holds ``É.md``, the
+    disk lists ``é.md``): not matched, silently, on git 2.34 and Git for Windows 2.55 alike. One FILE the index
+    holds under two spellings (``x.md`` and ``X.md``, one file on such a disk) is listed twice by ``status`` and
+    taken once by ``add`` and ``commit``, so it reads dirty until the index is mended (AB-D31, 4.6)."""
+    spelled = PurePosixPath(*parts).as_posix()
+    return f":(top,icase,literal){spelled}" if any_letter_case and parts else spelled
+
+
+def outside_ascii_as_the_disk_lists(root: Path, parts: Tuple[str, ...]) -> Tuple[str, ...]:
+    """``parts`` — a path below the repository's top ``root``, on a disk that ignores letter case — with each part
+    that holds a letter outside ASCII spelled as the DISK lists it (``name_on_disk``: its folder listed once, the
+    entry found by identity), before git's letter-case magic, which folds ASCII letters only, is applied to them
+    (T-194, AB-D31 (5)): a held ``é.md`` given as ``É.md`` — ONE file on such a disk — was silently missed. A part
+    that is pure ASCII is kept, and its folder is not listed: the magic matches it. A part that is not on disk stays
+    as given. Each part's folder is the parts before it, as already spelled. Not for a read on a ref: there the
+    index's spelling is asked (``spellings_on_a_ref``), which folds any letter. "A letter outside ASCII" is any
+    character outside it: the disk folds some that are no ``isalpha()`` letter (``Ⓐ.md`` and ``ⓐ.md`` are one file
+    on drvfs, measured 2026-12-14), and a part looked up that needed none costs one listing."""
+    spelled: Tuple[str, ...] = ()
+    for part in parts:
+        outside_ascii = not part.isascii()
+        spelled += (name_on_disk(root.joinpath(*spelled), part) if outside_ascii else part,)
+    return spelled
+
+
+def ignores_letter_case(root: Path) -> bool:
+    """Whether the disk under the repository at ``root`` ignores letter case — by identity and without a process:
+    its ``.git`` and ``.GIT`` are ONE directory entry. With no ``.git`` there (``root`` is no work tree's top):
+    ``False``, and its paths are handed to git as given."""
+    return _same_directory_entry(root / ".git", root / ".GIT")
+
+
+def spellings_by_lowercase(names: Iterable[str]) -> Dict[str, List[str]]:
+    """Every path git's index holds — each of ``names`` AND each folder above one — keyed by its lower-cased
+    spelling: the spellings the index holds for it, in the order met, each once. Folders are in it because git
+    holds a folder only as the prefix of its files, and a caller names folders too (an archive, ``<ref>:<folder>``)."""
+    seen: Set[str] = set()
+    held: Dict[str, List[str]] = {}
+    for name in names:
+        spelled = name
+        while spelled and spelled not in seen:   # a folder already seen brought the folders above it
+            seen.add(spelled)
+            held.setdefault(spelled.lower(), []).append(spelled)
+            spelled = spelled.rpartition("/")[0]
+    return held
+
+
+def spelling_git_holds(parts: Tuple[str, ...], root: Path, held: Dict[str, List[str]]) -> Tuple[str, ...]:
+    """THE spelling git is handed for ``parts`` — a path below the repository's top ``root`` — on a disk that
+    ignores letter case; ``held`` is what git's index holds (``spellings_by_lowercase``). Measured (AB-D29):
+    1. the path as the INDEX holds it (``_spelling_in_the_index``) — for a tracked file only that spelling works;
+    2. else the same question for its parent, then its last part as that folder lists it ON DISK
+       (``name_on_disk``) — where git holds nothing of a folder, ``git add`` records the spelling it is handed;
+    3. a part that is not on disk: as given."""
+    if not parts:
+        return ()
+    in_the_index = _spelling_in_the_index(parts, root, held)
+    if in_the_index is not None:
+        return in_the_index
+    parent = spelling_git_holds(parts[:-1], root, held)
+    return (*parent, name_on_disk(root.joinpath(*parts[:-1]), parts[-1]))
+
+
+def _spelling_in_the_index(parts: Tuple[str, ...], root: Path,
+                           held: Dict[str, List[str]]) -> Optional[Tuple[str, ...]]:
+    """The spelling git's index holds for ``parts`` (a tracked file, or a folder above one): ``parts`` themselves
+    when the index holds exactly that — the disk is not asked — else the first held spelling that differs only in
+    letter case AND is the same file on disk; ``None`` when it holds neither (a case-variant that is gone from
+    disk, or is a second file on a disk that tells letter case apart, is not this path)."""
+    given = "/".join(parts)
+    spellings = held.get(given.lower(), ())
+    if given in spellings:
+        return parts
+    here = root.joinpath(*parts)
+    return next((tuple(spelled.split("/")) for spelled in spellings if _same_directory_entry(root / spelled, here)),
+                None)
+
+
+def name_on_disk(folder: Path, name: str) -> str:
+    """THE name ``folder`` lists the entry ``name`` under: ``name`` itself when it is listed exactly, else the one
+    listed name that differs only in letter case and is the same file; ``name`` as given when the entry is not on
+    disk, or the folder cannot be listed. The folder is listed once. Any entry answers — a file or a folder: a caller
+    that wants a folder only asks that itself (``keys.arc_name_as_its_folder_spells``)."""
+    try:
+        listed = os.listdir(folder)
+    except OSError:
+        return name
+    if name in listed:
+        return name
+    return next((other for other in listed
+                 if other.lower() == name.lower() and _same_directory_entry(folder / other, folder / name)), name)
 
 
 def _same_directory_entry(a: Path, b: Path) -> bool:

@@ -47,6 +47,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.arc import ArcError, ArcMeta, parse_arc, validate_key
+from sessiontracking.handoff.gitio import name_on_disk
 from sessiontracking.register.locator import key_prefix_pattern
 from sessiontracking.register.schema import ARC_FILE, Register, RegistryError, arc_folder
 from sessiontracking.roots import Roots
@@ -326,6 +327,24 @@ def refs_hold_arcs(roots: Roots) -> bool:
     only place read. Decided here from the roots, never learnt by catching the ``StoreError`` a store
     path raises in the project's adapter."""
     return not roots.is_external
+
+
+def arc_name_as_its_folder_spells(roots: Roots, register: Register, name: str) -> str:
+    """THE arc's name as its folder spells it (T-194, AB-D31 (4)) — what a command handed an arc's name carries
+    from the moment it knows the folder exists: into its commit subjects, its answers and its sentences. The name
+    the register's arcs folder under the tracking root lists for the entry ``name``: ``name`` itself when it is
+    listed exactly, else the ONE listed name that differs in letter case alone and is the same directory entry
+    (``gitio.name_on_disk``, by identity — on a disk that tells letter case apart ``ALPHA`` is another arc and
+    keeps its spelling) — and only when that entry is a FOLDER: an arc is named by its folder, so a FILE ``Beta``
+    does not rename a typed ``beta`` (the second review's D1). As TYPED when no folder answers to it — the "no such
+    arc" refusals quote what was typed — and under register schema 1, which has no arcs folder. An arc that is not
+    in the working tree (one read from a ref) keeps the typed name too: only the folder on disk is asked. No git
+    process; the folder is listed once."""
+    if register.layout is None:
+        return name
+    arcs = roots.tracking / register.layout.arcs
+    listed = name_on_disk(arcs, name)
+    return listed if (arcs / listed).is_dir() else name
 
 
 def scan_arcs(git, arcs_folder: Path, *, on_refs: bool = True) -> ArcScan:
