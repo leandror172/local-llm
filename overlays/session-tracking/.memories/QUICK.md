@@ -43,14 +43,16 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2568 in the package (21 skipped; measured 2026-12-13 on the live tree, after T-205's pins
-  landed, 11 minutes — a COPY of the package outside the checkout runs two fewer and skips two more, so
+- **Tests:** 2664 in the package (21 skipped; measured 2026-12-14 on the live tree, after T-194 to
+  T-196 landed — a COPY of the package outside the checkout runs two fewer and skips two more, so
   compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
   plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 989 rows — **the WHOLE table last ran on 2026-12-13 on the wording slice as it landed (bar one
-  docstring, whose compiled code is identical): 972/972**, two hours, in the background, on a frozen copy.
-  T-205 then added rows WP1–WP17 (17/17, run alone) and changed no `src/` and no older row (equal row for
-  row), so the whole table did NOT run again: it is owed with the next change of `src/`.
+  mutation table 1046 rows — **the WHOLE table last ran on 2026-12-14 on the T-194 change as it landed: 1046 of
+  1046** — eight groups side by side (each row works in a copy of its own), about 90 minutes, in the background,
+  on a frozen copy: 1044 caught exactly in the whole run, and two OLDER rows whose red sets had changed without
+  going stale (TI14 gained two tests, CF56 lost two) re-derived with the reason beside each and re-run alone.
+  Before that: 2026-12-13, the wording slice as it landed, 972/972 of the rows it then had (T-205 then added
+  WP1–WP17, run alone).
   The day before, on `a11fa50`, it gave 927/928 of the 928 rows it then had. The miss, XR25, had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
   reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
@@ -191,14 +193,9 @@ state here since November. A compaction is owed; until then the newest bullets a
   `.claude/local/session-arcs-phase3/tools/wording-probe.sh` and `wording-probe-inrepo.sh <src>` print what the
   commands SAY in each layout, paths and ids masked: two runs of one engine are identical, so two engines are
   compared with `command diff` (after T-175: 26 differing places under a store, three in-repo).
-- **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, two of its defects NOT YET FIXED (T-194, T-195):
-  every command's project is its work tree's TOP, and a path the user can spell is compared by
-  IDENTITY.** Open: a root spelled in another case below
-  the top (`…/proj/.CLAUDE`) commits without its files (git needs its INDEX's spelling, not the disk's — measured,
-  AB-D29; the contract is `.claude/local/session-arcs-phase3/briefs/T-190-fixes-build-2.md`; its builder was stopped
-  and the user parked it, then UNPARKED it on 2026-12-13 — the contract cut again on the landed tree is
-  `briefs/T-190-fixes-build-3.md`, not sent); a top ending in white space names its sibling;
-  `--repo-root ..` makes a worktree inside the project. The doors listed next hold.
+- **T-190 — BUILT 2026-12-11, REVIEWED 2026-12-12, its defects FIXED 2026-12-14 (T-194, T-195, T-196 — the
+  bullet after this one): every command's project is its work tree's TOP, and a path the user can spell is
+  compared by IDENTITY.** The doors listed next hold.
   `roots.work_tree_top`
   (git asked once; the given spelling kept when it already names the top — `~/workspaces/…` stays;
   a path in no work tree, or one that does not exist, taken as given), `roots.same_folder` /
@@ -212,6 +209,29 @@ state here since November. A compaction is owed; until then the newest bullets a
   a case-insensitive folder — here `/mnt/i/workspaces/tmp` — and each removes the one folder it made,
   passed or failed (T-193, user 2026-12-12); `$ST_TEST_CASE_INSENSITIVE_DIRS` names another. Measured first: `.claude/local/session-arcs-phase3/
   reports/T-190-0-*`; the kept probe `tools/path-identity-probe.sh`.
+- **What git is handed, and how an arc is named (T-194, T-195, T-196; AB-D31) — LANDED 2026-12-14 (`d931bc9`).**
+  Identity says WHERE a path lies; what git is handed is the adapter's to spell. On a disk that ignores letter case
+  (asked once per adapter by identity, `gitio.ignores_letter_case`: `<root>/.git` and `.GIT` are one entry, a `.git`
+  FILE counts) every pathspec call goes through `SubprocessGit._pathspec_call` and `gitio.pathspec_for`:
+  `:(top,icase,literal)<path>` in any spelling, `--no-literal-pathspecs` before the subcommand, the root a plain `.`;
+  a part holding a character outside ASCII is first spelled as the disk lists it (`outside_ascii_as_the_disk_lists`,
+  through `name_on_disk` — git's magic folds ASCII letters only). A read on a ref's tree (`cat-file`, `ls-tree`) is
+  asked under the given spelling AND the index's (`spellings_on_a_ref`; ONE `git ls-files -z` per adapter, forgotten
+  before a switch), in one process, and hands on the spelling it FOUND. On a disk that tells letter case apart nothing
+  moves: the same git processes, argument for argument (`st-harvest --arc` starts one fewer). **An arc is named by
+  its FOLDER** (`keys.arc_name_as_its_folder_spells`, once per command: `lifecycle._open_checkout_for` for `bind` and
+  `close`, `handoff/cli`, `resume/cli`, `region.fetch_region`, `harvest`): `--arc ALPHA` commits and prints `alpha`; a
+  name no folder answers to, or a FILE of that name, stays as typed. A path git PRINTED is read by
+  `roots.path_git_printed` (one newline off, nothing else); a top that is not UTF-8 and a given `..` work. The message
+  of a FAILED git step echoes git's real arguments (ruled: kept). **Left as it is:** a path absent from disk is asked
+  on a ref under the given spelling alone (D2, awaiting a ruling); one FILE the index holds under two spellings reads
+  dirty until its index is mended; a ref holding a third spelling; T-211 to T-215. Cost on this drive: nothing
+  measurable for `st-resume` and a staged handoff, about 50 ms for `st-arc list`. `tests/test_paths_git_is_handed.py`
+  (89 cases, about 190 s; its letter-case worlds need a case-insensitive folder) and `tests/test_paths_not_ascii.py`
+  (7), rows GP1–GP52 and GN1–GN5. The kept probes `.claude/local/session-arcs-phase3/tools/git-multipath-probe.sh`
+  and `git-multipath-extra-probe.sh` measure git itself (index against disk, every call the engine makes, git 2.34
+  and Git for Windows): run them before changing what git is handed. The whole run of that session, in order:
+  `.claude/local/session-arcs-phase3/reports/T-190-fixes-state.md`.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),

@@ -772,7 +772,7 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   ignores letter case the adapter always asks git, once (`git ls-files`, 10–15 ms).* With `.claude/x` dirty,
   `git status -- .CLAUDE/x` prints nothing with exit 0 and `git add -- .CLAUDE/x` is a silent no-op, so a
   clean check through a re-spelled pathspec passes VACUOUSLY and the commit lacks the file.
-  `relative_parts` returns the caller's spelling — not fixed yet (T-194). The tests re-spelled only the
+  `relative_parts` returns the caller's spelling — FIXED 2026-12-14 at the adapter (T-194, AB-D31: the next two bullets). The tests re-spelled only the
   folders ABOVE the project, which is why 17 of 17 rows were caught and the defect was not.
 - **git matches a pathspec by ITS letters and names an UNTRACKED file by the DISK's — no one spelling serves
   every call** (T-194's multi-path probe, 2026-12-13; git 2.34.1, drvfs; seven worlds, three runs equal, one of
@@ -798,6 +798,18 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   alone equals `.`, the magic followed by `.` lists NOTHING with exit 0; one FILE the index holds under two
   spellings is listed twice by `status` while `add` and `commit` take one. **Measure a spelling rule with MULTI-path calls, and through commit and undo — not status and add
   alone.**
+- **What was built on that measurement (T-194, landed 2026-12-14; AB-D31)** — `gitio.pathspec_for` and
+  `SubprocessGit._pathspec_call` are THE pathspec, `spellings_on_a_ref` THE spellings of a ref read (given, then the
+  index's; one `cat-file`), `keys.arc_name_as_its_folder_spells` THE arc's name once its folder is known (it keeps
+  the disk's name only for a FOLDER; `gitio.name_on_disk` answers for any entry, because it spells path parts).
+  **A ref read that FINDS a spelling hands it on:** `subfolders` returns `(ref, path)` under the spelling THAT ref
+  holds and `keys.scan_arcs` reads `<ref>:<path>/arc.yaml` below it — a test world for it needs an arc on a ref that
+  holds ONLY the index's spelling, not in the working tree. **A failed pathspec call's message echoes git's argv**,
+  so on a case-ignoring disk it prints the magic — the one printed sentence the rule moves (ruled: kept).
+  `st-arc start`'s second listing of the index is a NEW adapter's (`lifecycle._branch_point_checkout`), not the
+  switch's forget; and git's switch re-creates a folder it emptied in the new index's spelling, so after a switch
+  the disk follows the index. `bind` and `close` look the name up in `lifecycle._open_checkout_for`, where the roots
+  and the register are in hand: looked up in `arcs/cli` it cost one `git config` more on every disk.
 - **`git add` folds the case of a folder the index holds (`core.ignorecase`); `status`, `checkout`, `commit --`
   and `rm --cached` do not** (the same probe, and review C of T-194). A test whose only verdict is "add staged
   it right" can be green on an engine that hands git the wrong spelling: read `status`, the commit or the
@@ -824,6 +836,10 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   every row that mutates the OLD place; and "only the rows touched" is not a substitute for the whole table.
   A row's REPLACEMENT column can also inline code a slice changes (XU21, T-175): grep BOTH columns for every
   function whose words moved.
+  **And a row's red SET can change with its anchor intact** (T-194, 2026-12-14): TI14 gained two tests when
+  harvest stopped asking git for the top a second time, CF56 lost two when an arc's name became its folder's
+  before the context is built — both older rows over files no builder was asked to run, both found only by the
+  whole table. Re-derive such a row with the reason in a comment beside it, and re-run it alone.
 - **"The command changed nothing" must be asked of git, not only of the disk** (T-190's review B2; T-196,
   2026-12-12): a staged deletion or `assume-unchanged` leaves every file, ref and config as it was.
   `tests/test_project_identity.py`'s `World.state()` therefore also records `git ls-files --stage` and
