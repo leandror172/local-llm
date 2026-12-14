@@ -767,12 +767,55 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   spelling works — `status`, `add`, `commit --`, `checkout HEAD --`, `log --` and `HEAD:<path>` alike —
   whatever the disk says; with the index at `.claude` and the folder re-cased on disk to `.Claude`, the
   disk's spelling is silent and the default root is right today. Where git holds nothing of a folder,
-  `git add` records the GIVEN spelling, so there the disk's is the right one. Ruled: on a disk that
+  a plain `git add` of that ONE path records the GIVEN spelling (under letter-case magic it records the
+  disk's; beside another pathspec the given spelling can stage nothing — the next bullet). Ruled: on a disk that
   ignores letter case the adapter always asks git, once (`git ls-files`, 10–15 ms).* With `.claude/x` dirty,
   `git status -- .CLAUDE/x` prints nothing with exit 0 and `git add -- .CLAUDE/x` is a silent no-op, so a
   clean check through a re-spelled pathspec passes VACUOUSLY and the commit lacks the file.
   `relative_parts` returns the caller's spelling — not fixed yet (T-194). The tests re-spelled only the
   folders ABOVE the project, which is why 17 of 17 rows were caught and the defect was not.
+- **git matches a pathspec by ITS letters and names an UNTRACKED file by the DISK's — no one spelling serves
+  every call** (T-194's multi-path probe, 2026-12-13; git 2.34.1, drvfs; seven worlds, three runs equal, one of
+  them the main session's: `.claude/local/session-arcs-phase3/tools/git-multipath-probe.sh`, report
+  `reports/T-194-multipath-probe-report.md`). The rule of the bullet above — the index's spelling — was measured
+  with ONE pathspec per call, where the walk starts inside the folder and finds a new file anyway. With index
+  `.claude/Sessions`, disk `.claude/sessions`: `status -- .claude/context.md .claude/Sessions/002-two.md` does
+  not list the new file and `add` does not stage it (exit 0, silent); the disk's spelling misses the TRACKED
+  file instead. After `add`, the index holds a new file under the folder spelling IT holds, else the disk's —
+  never the handed one where they differ — so `commit --` and `checkout --no-overlay HEAD --` handed the add's
+  spelling fail (rc 1) and `rm --cached --ignore-unmatch` is a silent no-op. A folder handed under both
+  spellings is right for `status` and `add` and aborts `commit` (ONE pathspec git does not know aborts it all).
+  **`:(top,icase,literal)<path>`, in any spelling, with `--no-literal-pathspecs` before the subcommand, was
+  right in every measured cell** (status, add, commit, checkout, rm, log) and needs no listing of the index;
+  without `--no-literal-pathspecs` an inherited `GIT_LITERAL_PATHSPECS=1` makes the magic silent with exit 0.
+  `ls-tree` refuses `icase` (rc 128) and `cat-file` takes no pathspec: a `<ref>:<path>` found both a ref that
+  kept the given spelling and the checked-out one only when asked under the index's AND the given spelling in
+  one call. Not measured: a disk that tells letter case apart (there the magic would match two files).
+  **Ruled 2026-12-13 (AB-D31): that pathspec for every pathspec call, both spellings for a read on
+  a ref.** Measured after the ruling (`tools/git-multipath-extra-probe.sh`, two runs equal): Git for Windows
+  2.55.0 agrees with git 2.34.1 in every cell asked; **the magic folds ASCII letters only** — a held `é.md`
+  given as `É.md`, one file on this disk, is silently missed on both; **the root must stay `.`** — the magic
+  alone equals `.`, the magic followed by `.` lists NOTHING with exit 0; one FILE the index holds under two
+  spellings is listed twice by `status` while `add` and `commit` take one. **Measure a spelling rule with MULTI-path calls, and through commit and undo — not status and add
+  alone.**
+- **`git add` folds the case of a folder the index holds (`core.ignorecase`); `status`, `checkout`, `commit --`
+  and `rm --cached` do not** (the same probe, and review C of T-194). A test whose only verdict is "add staged
+  it right" can be green on an engine that hands git the wrong spelling: read `status`, the commit or the
+  rollback too.
+- **An input made uniform at the boundary hides everything behind it from a test that varies that input**
+  (T-194's fix round, 2026-12-14). Once an arc's name is spelled as its folder before any path is built, the
+  door that types `ALPHA` for `alpha` no longer reaches git's spelling rules at all: three mutation rows on the
+  pathspec stopped reddening it. Pin what lies behind the boundary where it is still reachable — at the
+  adapter, or through an input the boundary does not touch (the index and the disk disagreeing).
+  **And a reader whose miss reads as a legitimate answer needs a state where the answer FLIPS:** a `git log`
+  on another ref that finds nothing looks like "news" (AB-D23), which the refusal already says — it was pinned
+  only by a `-s ours` merge and a re-spelled leftover, where the missed log turns a refusal into a commit.
+- **A cache's "not asked again" rule shows only as a COST** (review C of T-194, 2026-12-13). After `git add`
+  the index already holds the staged spelling, so asking it again gives the same answer and a rollback test
+  cannot fail for a needless forget. Pin such a rule by COUNTING the processes across the whole sequence
+  (stage → commit → undo), not by the rollback's result. **The same holds for a rule whose only observable is
+  a MESSAGE** (second review, 2026-12-14): "both spellings in ONE process" and "a failed step echoes git's real
+  arguments" stayed green under their drifts until the process list, or the message, was asserted WHOLE.
 - **A mutation row can lose its catcher, or its meaning, without going stale** (two in one day, 2026-12-12).
   XR25's mutation called `subprocess.run`; T-190 took the import out of the mutated file, so the row became a
   NameError that reddened every test reaching the line — its anchor still matched, and only the WHOLE table said
