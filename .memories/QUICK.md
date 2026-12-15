@@ -393,6 +393,22 @@ again after it. **Four rulings:** T-194 and T-195 UNPARKED (not started; the con
 half — who builds them after six stops is worth asking again — then the whole table, then the Exit.
 *(T-132 compaction still owed.)*
 
+Sessions 159–161 (2026-12-13 → 2026-12-15): **Session-arcs — T-194 to T-196 LANDED (`d931bc9`; AB-D31), then the Phase 3
+Exit measured, ruled (AB-D32), tested and LANDED (`4c00c1d`): Phase 3, the external store, is BUILT**, on
+`feat/session-arcs`. **s159:** git is handed a letter-case pathspec, a ref is asked under both spellings, an arc is named by
+its folder. **s160:** the Exit's four clauses run as ONE sequence on three disk layouts; they hold, and the sequence found the
+one command never given the store check, `st-harvest --arc`; a network drop then cut off two agents. **s161:** their work was
+finished by fresh agents on the same contracts plus a short addendum, the partial outputs given as leads. The change to
+`handoff/harvest.py` was reviewed with no defect (43 store states, both engines); `tests/test_store_exit.py` (63 tests, six
+worlds each built once) was reviewed by three agents split by question, a verifier each, and a critic who ran the proposed
+mends TOGETHER. Package suite **2768** (a copy; 23 skipped); mutation table **1097 of 1097**; the five repositories identical.
+**Carried:** every real finding of the day was in the new TESTS, not the engine — a verdict that snapshots two folders and
+says "nothing was written", an answer taken from another command's words, a last step nothing follows; a checker's required
+changes are read WHOLE (a truncated notice hid the list, and I had acted on its first item); the old rows ran while the new
+tests were still changing, and stayed valid because `src/` did not move. **User, 2026-12-15:** subagents on Opus or Sonnet,
+not Fable; scoped, told what to read; their `.memories` suggestions judged by the main session. Next: Phase 4 (install and
+harnesses) on the user's go-ahead, T-171 first; row 4.7 awaits a ruling. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
