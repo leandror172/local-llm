@@ -167,7 +167,9 @@ Around it:
   under the tracking root", as first built: at the default root that is `.claude/`, and 159 commits
   of real work in the five repos touch nothing else (AB-D20 (6)). `is_ancestor` first:
   `git log <sha>..HEAD` does not fail after a rebase, it credits the whole branch again. This path
-  loads the register (the layout says where `arc.yaml` is); without `--arc` harvest reads none.
+  loads the register (the layout says where `arc.yaml` is) and, since the Phase 3 Exit (AB-D32 (2)), asks
+  the store chain ONCE before it (`_the_register_as_the_store_allows` — a reader, as `st-resume` is);
+  without `--arc` harvest reads no register and asks no store.
   `main` binds `sys.stdout`/`sys.stderr` as DEFAULT ARGUMENTS — a test must pass its own streams,
   `capsys` captures nothing.
 - `handoff/runlog.py` — per-run dir in `runlog.runs_folder(roots)`, the ONE answer `create_run_dir`,
@@ -256,8 +258,9 @@ Around it:
   `--abort` is gated by it too (stricter than an abort needs). **Since step 3.2 the chain is
   `store_finding(roots)`** → `StoreFinding(reason, in_another_work_tree)` / `None` (in-repo: `None`,
   no git); `check_usable_store` raises `StoreUnusable(finding.reason)`, so the writers did not move.
-  `st-resume` asks it through `resume/cli._store_finding_for_a_reader` (a chain that RAISES reads as
-  no finding — the writers' crashes there are T-191's) and decides what a finding means:
+  `st-resume` and `st-harvest --arc` ask it each through its OWN `_store_finding_for_a_reader`
+  (`resume/cli`, `handoff/harvest` — two copies on purpose until T-218; a chain that RAISES reads as
+  no finding — the writers' crashes there are T-191's); `st-resume` decides what a finding means:
   `_load_resume_config` / `_load_register` (a failed load → the finding's sentence),
   `_fitting_register` then `_refuse_another_work_trees_root` (T-185), `_warning_lines` →
   `_render_all(…, warning=)` (the `!` line first, one line), `_refuse_a_fetch_under` (`--region`:
@@ -955,6 +958,46 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   `st-tracking init --external` as the remedy. The remedy is git's — `git worktree repair`, or the
   folder moved back. No code, by ruling: git itself reports that state as broken. Not asked: whether
   `find_clone` raising falls through the same way; the `SESSION_TRACKING_ROOT` twin was read, not run.
+- **A stage consumes its payload file, and `--payload` of a file that is gone is a traceback (measured
+  2026-12-14 by the Phase 3 Exit's probe; not fixed).** A successful stage unlinks the payload — the
+  last step of `handoff/cli._stage_v2` and of `_stage_path` — so sending the SAME path twice ends in
+  `FileNotFoundError`, exit 1, no JSON. Measured under schema 2 against an external store; schema 1's
+  path reads the file inside the same `except PayloadError` and was read, not run. A stage REFUSED
+  after its run directory was made (a stale base) leaves a `-failed` run directory, by design: a run
+  always keeps its `input.md`, and the author's file stays. Under an external root that directory is
+  in the clone's git folder — so "Nothing was written" is true of both repositories and not of
+  `<git-common-dir>/session-tracking/handoff-runs/`.
+- **A reader that only LISTS can be wrong with no symptom (Phase 3 Exit, 2026-12-15).** Before AB-D32 (2),
+  `st-harvest --arc` from a linked work tree read the MAIN checkout's arc (T-185) and said exit 0, empty
+  stderr, an empty list. Every step had been tested alone; only running the Exit as ONE sequence found the
+  command nobody had given the store check.
+- **"Any failed load" needs a fixture whose load fails for a reason OTHER than a missing file.** Every
+  store with nothing to read is a missing file, so a drift that refused only `File not found` left all 40
+  tests green; a detached store with a register that does not parse tells the two apart.
+- **"Nothing was written" must list the whole world, not the two folders it expects.** Snapshots of the
+  project and the store without `.git` missed a stray folder in the clone's git folder, beside the store,
+  and in the linked tree a story ran from (T-187's gap, in a new file). `test_harvest_store_check.World.
+  state` lists everything below the world's folder and leaves out only a git directory's own `index` (a
+  read rewrites it; what it HOLDS is asked of git). A `HEAD` beside an `index` does not make a git
+  directory: `logs/` and `refs/remotes/origin/` hold one. Costs: the test's OWN git write between snapshot
+  and verdict reads as the command's (a branch renamed and back adds reflog lines), and a snapshot taken
+  after a first run of the same command cannot see a write both runs make.
+- **A world built once and read by many tests (`built_once`, as `test_store_exit.py`):** any exception in
+  its driver is the same failure in every test that reads it — `stage.result["handle"]` made 63 of 63 red
+  for one key rename; read with `.get` and recorded as `NOT_REACHED` it is 28, each claim told apart. Only
+  git failing and the test's own files may stop a build. **The sequence's LAST step has no successor to
+  trip over what it left:** `close` committing `arc.yaml` alone left 63 of 63 green until the store was
+  asserted clean after it. And `git ls-files` reads the INDEX — what a commit holds is `git ls-tree -r`.
+- **A verdict that takes its expected words from ANOTHER command's answer reddens for that command's
+  drift.** Spell them from the record (the git data's path, the store). Taking them from a sibling command
+  instead only moves the coupling: a trial moved row EX17's set from 2 to 4.
+- **A mend that adds an assertion comes with a one-drift row, or it is not a test** — one proposed here
+  stayed green under all thirty rows and every single-edit drift; the claim is pinned in another file, and
+  the comment now says so. Rows over a file with an arm that can SKIP are exact only where the arm runs: a
+  skip counts as green.
+- **A driver that captures output with `contextlib.redirect_stdout` in threads loses results:** the
+  redirect is process-wide, so of four drifts run side by side one block was printed, with no name on it.
+  One process per drift; and count the answers before reading them.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).

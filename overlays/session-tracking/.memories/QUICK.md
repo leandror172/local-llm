@@ -43,17 +43,14 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2664 in the package (21 skipped; measured 2026-12-14 on the live tree, after T-194 to
-  T-196 landed — a COPY of the package outside the checkout runs two fewer and skips two more, so
-  compare a copy with a copy; on a machine with no case-insensitive scratch folder 13 more skip),
-  plus 9 ref-indexing and 73 installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11);
-  mutation table 1046 rows — **the WHOLE table last ran on 2026-12-14 on the T-194 change as it landed: 1046 of
-  1046** — eight groups side by side (each row works in a copy of its own), about 90 minutes, in the background,
-  on a frozen copy: 1044 caught exactly in the whole run, and two OLDER rows whose red sets had changed without
-  going stale (TI14 gained two tests, CF56 lost two) re-derived with the reason beside each and re-run alone.
-  Before that: 2026-12-13, the wording slice as it landed, 972/972 of the rows it then had (T-205 then added
-  WP1–WP17, run alone).
-  The day before, on `a11fa50`, it gave 927/928 of the 928 rows it then had. The miss, XR25, had been
+- **Tests:** 2768 passed, 23 skipped on a COPY of the package (2026-12-15, the Phase 3 Exit as it landed) — a
+  copy outside the checkout runs two fewer and skips two more than the checkout, so compare a copy with a
+  copy; on a machine with no case-insensitive scratch folder about 22 more skip. Plus 9 ref-indexing and 73
+  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1097 rows, 1097
+  caught exactly (2026-12-15):** the 1046 older ones in one whole run, six groups side by side in 93 minutes,
+  in the background on a frozen copy (each row works in a copy of its own); the 51 HS and EX rows on the
+  final files. Run it WHOLE after the last change to `src/`: only that finds a row whose red set changed
+  without its anchor going stale (TI14 and CF56, 2026-12-14). On 2026-12-12 it gave 927/928: XR25 had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
   reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
   TI1–TI17 were run again on T-196's test file: 17/17, their sets unchanged. Before that the whole table had last
@@ -157,6 +154,16 @@ state here since November. A compaction is owed; until then the newest bullets a
   Known tracebacks, both layouts: an unborn project branch under `st-resume <arc>` (T-181), an
   `origin/HEAD` naming a ref that is gone (T-182). `tests/test_resume_external.py` (34 tests,
   every story in both layouts, executable-spec style), rows XR1–XR26.
+- **`st-harvest --arc` asks whether the store can be used (AB-D32 (2), 2026-12-15) — as `st-resume` does.**
+  `handoff/harvest._the_register_as_the_store_allows` asks `store_finding` ONCE, after the roots and before
+  the register loads, through harvest's OWN copy of the reader (`handoff` never imports `resume`; T-218
+  extracts it). Any failed register load → the store's sentence, exit 2; schema 1 keeps "schema 1"; a root
+  inside ANOTHER work tree (T-185) is refused; any other finding → ONE `!` line, the FIRST on stderr, word
+  for word `st-resume`'s, then the list, or harvest's own note or refusal, as before. A chain that raises
+  is no finding. Without `--arc` nothing is asked, whatever the store. +3 to +7 git processes under an
+  external root, none in-repo. The two commands' first lines still differ where `st-resume` refuses first
+  (an arc the store lacks, a missing `resume.yaml`) and for a conflicted copy, of which harvest says
+  nothing. `tests/test_harvest_store_check.py` (43 tests, about 55 s), rows HS1–HS19.
 - **The folder a command is given decides which repository git answers for (T-177, built 2026-12-12,
   `14d225e`):** `gitenv.git_environment()` — the process's environment without the variables that name a
   repository — is the `env=` of all 18 processes the engine starts (`run:` steps included). **Every new
@@ -232,6 +239,18 @@ state here since November. A compaction is owed; until then the newest bullets a
   and `git-multipath-extra-probe.sh` measure git itself (index against disk, every call the engine makes, git 2.34
   and Git for Windows): run them before changing what git is handed. The whole run of that session, in order:
   `.claude/local/session-arcs-phase3/reports/T-190-fixes-state.md`.
+- **The Phase 3 Exit — MEASURED as one sequence (2026-12-14), ruled (AB-D32), TESTED (2026-12-15).** A cycle
+  against a store whose path has spaces; the folder moved (every command refuses naming
+  `sessiontracking.root` and `st-tracking init --external <new path>`; after that one command the summary is
+  byte for byte the one from before and a run staged BEFORE the move is promoted — the user's ruling of what
+  "still works" means); the git data gone, put back, or replaced by a fresh history; a planted conflicted
+  copy. `tests/test_store_exit.py`: 63 tests over six worlds, each built once by `built_once` and read as a
+  frozen record (70–150 s); the cycle runs on two disks, and an arm SKIPS where its kind of disk is not
+  there. Rows EX1–EX32. Two halves of its claims are recorded and NOT asserted — the comment after the
+  old-path test says what was measured and where each is caught. Filed, not fixed: T-216 (`init`'s "holds no
+  register yet"), T-217 (`--payload` of a file that is gone). The kept probe:
+  `.claude/local/session-arcs-phase3/tools/exit-probe.sh --arm D --near <a new empty folder> --engine <src>
+  --clauses 1,2`, then `3,4` (about 110 s each); its table: `reports/3-exit-0-measure-report.md`.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),
