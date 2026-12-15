@@ -862,6 +862,85 @@ XU_EMPTY_UNLISTED = "test_an_empty_root_that_can_be_searched_but_not_listed_stil
 XU_FILES_UNLISTED = "test_a_root_holding_the_files_that_can_be_searched_but_not_listed_prints_as_before"
 XU_NOT_UTF8 = "test_a_usable_store_whose_branch_name_is_not_utf8_prints_as_before"
 
+# ---- Phase 3 Exit, step 0b: st-harvest --arc asks whether its store can be used (test_harvest_store_check.py) ----
+THS = "test_harvest_store_check.py"
+HS_NOTHING = _ids("test_a_store_with_nothing_to_read_is_refused_in_the_store_checks_words_not_file_not_found",
+                  "folder-gone", "empty-folder", "a-file", "plain-folder-without-them")
+HS_T185 = "test_from_a_linked_work_tree_an_in_repo_root_named_by_its_absolute_path_is_refused"
+HS_STILL = _ids("test_a_store_a_handoff_would_refuse_still_gives_the_same_list_under_one_warning_line",
+                "git-data-gone", "a-repository", "dot-git-no-pointer", "a-plain-copy", "another-repositorys-work-tree",
+                "core-worktree-set", "detached-head", "git-data-git-will-not-take", "an-extension-no-git-knows")
+HS_SAME_LINE = _ids("test_the_warning_line_is_the_first_line_st_resume_prints_for_the_same_store",
+                    "git-data-gone", "detached-head")
+HS_OWN = "test_under_a_store_a_handoff_would_refuse_harvests_own_notes_and_refusals_follow_the_warning_line"
+HS_OWN_ALL = _ids(HS_OWN, "records-no-handoff-yet", "not-in-the-store", "a-name-that-is-no-folder")
+HS_EXTERNAL_GIT = "test_under_a_usable_store_an_arc_harvest_adds_only_the_store_chains_git_processes"
+HS_ONCE = "test_one_command_asks_the_store_once_with_arc_and_never_without"
+HS_FOLD = "test_the_warning_line_folds_a_sentence_that_holds_a_line_break"
+HS_SWALLOW = "test_a_chain_that_raises_anything_else_is_not_swallowed"
+HS_NO_ARC = "test_without_arc_a_store_whose_folder_is_gone_changes_nothing"
+HS_NO_ARC_GIT = "test_without_arc_harvest_starts_the_git_processes_it_started_before_whatever_the_store"
+HS_NOT_UTF8 = "test_a_usable_store_whose_branch_name_is_not_utf8_says_as_before"
+HS_UNLISTED = "test_a_root_holding_the_files_that_cannot_be_listed_says_as_before"
+HS_SCHEMA_1 = "test_a_schema_1_register_in_a_store_a_handoff_would_refuse_keeps_its_own_refusal"
+HS_SCHEMA_1_T185 = "test_a_schema_1_register_whose_root_is_in_another_work_tree_says_schema_1"
+HS_LOOP = "test_a_pointer_at_a_symlink_loop_still_says_file_not_found"
+# step 0c (2026-12-15): the review's blind verdicts mended — findings 1, 2 and 5 of 3-exit-0b-harvest-review-2.md
+HS_PARSE = "test_under_a_finding_a_register_that_does_not_parse_is_refused_in_the_stores_sentence"
+HS_PARSE_CONTROL = "test_without_a_finding_a_register_that_does_not_parse_is_refused_in_its_own_words"
+HS_T185_WORDS = "test_a_store_only_warned_of_in_a_folder_named_with_the_t185_words_is_listed_not_refused"
+HS_LISTS = _ids("test_a_usable_store_and_an_in_repo_root_list_the_work_since_the_handoff_and_nothing_else",
+                "external", "in-repo")
+HS_NO_SUCH = "test_an_arc_the_store_does_not_hold_is_refused_in_harvests_own_words"
+HS_NO_HANDOFF = "test_an_arc_with_no_handoff_yet_says_so_and_falls_back_to_the_last_commits"
+#: The kinds of HS_STILL whose builder points the root AWAY from the folder the story's first run read.
+HS_STILL_REPOINTED = _ids("test_a_store_a_handoff_would_refuse_still_gives_the_same_list_under_one_warning_line",
+                          "a-repository", "a-plain-copy", "another-repositorys-work-tree", "core-worktree-set")
+#: Every `!` line the file reads: the nine kinds, the same line as st-resume, harvest's own answers, the fold — and,
+#: since step 0c, the store in a folder named with the T-185 words.
+HS_EVERY_WARNING = HS_STILL | HS_SAME_LINE | HS_OWN_ALL | {HS_FOLD, HS_T185_WORDS}
+
+# ---- Phase 3 Exit, step 1: the Exit's own test (test_store_exit.py; each clause's world built ONCE per run) ----
+TEX = "test_store_exit.py"
+EX_APPLIER = "src/sessiontracking/handoff/applier.py"
+EX_ARCVIEWS = "src/sessiontracking/resume/arcviews.py"
+EX_DISKS = ("case-sensitive", "case-insensitive")
+EX_STORE_HISTORY = _ids("test_the_stores_history_is_exactly_the_commits_the_cycle_made", *EX_DISKS)
+EX_PROJECT = _ids("test_no_command_gave_the_project_a_file_or_a_commit", *EX_DISKS)
+EX_CHECKOFF = _ids("test_the_checkoff_ticked_the_task_in_the_stores_arc_task_file", *EX_DISKS)
+EX_HEAD = _ids("test_last_handoff_head_is_the_projects_head_at_handoff_2", *EX_DISKS)
+EX_HARVEST_CYCLE = _ids("test_harvest_after_handoff_1_listed_exactly_the_project_commit_made_since", *EX_DISKS)
+EX_SUMMARY = _ids("test_the_summary_after_handoff_2_shows_what_it_wrote_newest_first", *EX_DISKS)
+EX_RESENT = _ids("test_the_first_payload_sent_again_is_refused_for_its_stale_base_and_the_store_is_as_it_was",
+                 *EX_DISKS)
+EX_RUNS = _ids("test_every_run_directory_lies_in_the_clones_git_folder_and_the_store_holds_no_local", *EX_DISKS)
+EX_CLOSE = _ids("test_closing_moved_the_open_task_to_the_shared_task_file_in_the_store", *EX_DISKS)
+EX_MOVED_REFUSED = "test_after_the_move_each_command_is_refused_naming_the_pointer_and_the_mend"
+EX_OLD_PATH = "test_after_each_refused_command_nothing_is_at_the_old_path"
+EX_EIGHT = ("summary", "arc-summary", "region", "stage", "promote", "list", "start", "harvest")
+EX_ADOPTED = "test_init_adopts_the_moved_folder_and_warns_naming_both_paths"
+EX_MOVED_HARVEST = "test_after_adopting_harvest_lists_exactly_the_project_commit_made_since_the_new_handoff"
+EX_SAME_SUMMARY = "test_after_the_remedy_the_summary_equals_the_one_from_before"
+EX_STAGED_PROMOTED = "test_after_the_remedy_the_run_staged_before_the_break_is_promoted"
+EX_NEW_HANDOFF = "test_after_the_remedy_a_new_handoff_commits_in_the_store"
+EX_WRITER = "test_with_the_git_data_gone_each_writer_is_refused_in_the_stores_sentence"
+EX_WRITERS = _ids(EX_WRITER, "stage", "promote", "list", "start")
+EX_READERS = _ids("test_with_the_git_data_gone_each_summary_prints_as_before_under_one_warning_line",
+                  "summary", "arc-summary")
+EX_REGION = "test_with_the_git_data_gone_region_prints_no_region_under_its_own_lead_in"
+EX_GONE_HARVEST = "test_with_the_git_data_gone_harvest_lists_as_before_under_the_summarys_line"
+EX_GONE_UNCHANGED = "test_while_the_git_data_is_gone_the_store_files_the_project_and_the_staged_run_stay_as_they_were"
+EX_INIT_REFUSED = "test_init_without_the_flag_refuses_naming_the_fresh_history_command"
+EX_PUT_BACK = "test_with_the_git_data_put_back_the_history_is_whole"
+EX_FRESH = "test_a_fresh_history_is_one_commit_holding_every_file_of_the_store"
+EX_COPY_STAGE = "test_a_stage_beside_a_copy_is_refused_naming_the_copy_and_its_original"
+EX_COPY_NOTHING = "test_a_stage_refused_for_a_copy_stages_nothing_and_leaves_the_store_as_it_was"
+EX_COPY_SUMMARY = "test_the_summary_beside_a_copy_says_once_that_a_handoff_would_be_refused_naming_it"
+EX_COPY_PROMOTE = "test_a_copy_that_arrives_after_the_stage_stops_the_promote_and_the_run_waits"
+EX_COPY_SAME_RUN = "test_with_the_copy_moved_away_the_same_run_commits"
+EX_NOTES_HANDOFF = "test_beside_an_unrelated_file_the_handoff_commits_with_no_warning"
+EX_NOTES_FILE = "test_beside_an_unrelated_file_the_file_stays_byte_for_byte_and_untracked"
+
 
 def _xu(test: str, kinds: tuple, *commands: str) -> set:
     """``test`` of test_resume_store_check.py for every kind × command named (`<kind>-<command>` ids)."""
@@ -4972,6 +5051,223 @@ MUTATIONS = [
      "other.lower() == name.lower()), name)", _ids(GN_NOT_ON_DISK, "kelvin-sign"), TNA),
     ("GN4 the disk is asked on a disk that tells letter case apart too", GITIO,
      "for each in parts] if blind else parts\n", "for each in parts]\n", {GN_CONTROL}, TNA),
+    # ---- Phase 3 Exit, step 0b: st-harvest --arc asks whether its store can be used (the user's ruling of 2026-12-14).
+    # ---- Every set written before its row's first run (2026-12-14).
+    # ---- RE-DERIVED in step 0c (2026-12-15), before any run, for its three tests and the whole-world snapshot: HS1
+    # ---- gains the parse and T-185-words stories, HS3 the parse story, HS6 and HS9 the T-185-words story (through
+    # ---- HS_EVERY_WARNING); each other row walked through the three and through the widened verdict, unchanged.
+    # HS1 + parse (no finding: the parser's words) + t185-words (no `!` line)
+    ("HS1 st-harvest --arc never asks the store", HARVEST_PY,
+     "    finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 0b)\n",
+     "    finding = None\n",
+     HS_NOTHING | {HS_T185} | HS_STILL | HS_SAME_LINE | HS_OWN_ALL | {HS_EXTERNAL_GIT, HS_FOLD, HS_SWALLOW}
+     | _ids(HS_ONCE, "usable-with-arc", "the-load-succeeds-with-arc", "the-load-fails-with-arc")
+     | {HS_PARSE, HS_T185_WORDS}, THS),
+    # asked on the legacy path too — without --arc, and a second time on --arc's fallback
+    ("HS2 the store is asked without --arc", HARVEST_PY,
+     "    boundary = find_boundary(repo_root)\n",
+     "    for line in _warning_lines(_store_finding_for_a_reader(resolve_roots(repo_root))):\n"
+     "        print(line, file=err)\n    boundary = find_boundary(repo_root)\n",
+     {HS_NO_ARC, HS_NO_ARC_GIT} | _ids(HS_OWN, "records-no-handoff-yet")
+     | _ids(HS_ONCE, "usable-without-arc", "the-load-succeeds-without-arc", "the-load-fails-without-arc",
+            "usable-with-arc", "the-load-succeeds-with-arc"), THS),
+    # HS3 + parse (step 0c): a register that does not parse under a finding says the parser's words
+    ("HS3 a register that fails to load is refused in its own words (File not found), not the store's", HARVEST_PY,
+     "    except RegistryError:\n        _refuse_with(finding)\n", "    except RegistryError:\n", HS_NOTHING | {HS_PARSE},
+     THS),
+    ("HS4 a root in another work tree is listed under a warning line, not refused (T-185)", HARVEST_PY,
+     "    _refuse_another_work_trees_root(finding)\n", "", {HS_T185}, THS),
+    # no real store hands the line a sentence holding a line break (T-175 folds git's where it is made): the direct pin
+    ("HS5 the warning line keeps the sentence's line breaks", HARVEST_PY,
+     "[WARNING_LEAD_IN + on_one_line(finding.reason)]", "[WARNING_LEAD_IN + finding.reason]", {HS_FOLD}, THS),
+    ("HS6 the warning line goes to stdout", HARVEST_PY,
+     "        print(line, file=err)\n", "        print(line, file=out)\n", HS_EVERY_WARNING, THS),
+    ("HS7 the warning line comes after harvest's own notes and refusals", HARVEST_PY,
+     "    for line in _warning_lines(finding):\n        print(line, file=err)\n"
+     "    return _harvest_from_the_record(roots, register, arc, out, err)\n",
+     "    done = _harvest_from_the_record(roots, register, arc, out, err)\n"
+     "    for line in _warning_lines(finding):\n        print(line, file=err)\n    return done\n",
+     HS_OWN_ALL | {HS_FOLD}, THS),
+    ("HS8 the reader's guard lets a UnicodeDecodeError through", HARVEST_PY,
+     "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except (OSError, RuntimeError):\n",
+     {HS_NOT_UTF8}, THS),
+    ("HS9 the lead-in is reworded in harvest alone", HARVEST_PY,
+     'WARNING_LEAD_IN = "! a handoff would be refused here — "',
+     'WARNING_LEAD_IN = "! a handoff would be refused from here — "', HS_EVERY_WARNING, THS),
+    # a second, UNGUARDED ask on the arc's record path: more processes, and a raise where the chain cannot be asked
+    ("HS10 the store is asked again once the register is in hand", HARVEST_PY,
+     "    repo_root = roots.project\n", "    repo_root = roots.project\n    store_finding(roots)\n",
+     _ids(HS_ONCE, "usable-with-arc", "the-load-succeeds-with-arc") | {HS_EXTERNAL_GIT, HS_NOT_UTF8, HS_UNLISTED}, THS),
+    ("HS11 the reader's guard swallows every error", HARVEST_PY,
+     "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except Exception:\n", {HS_SWALLOW}, THS),
+    # HS12 re-derived for the schema-1/T-185 test added after its first run (unfitted, T-185 refuses first there)
+    ("HS12 a schema-1 register is not fitted to the root before the finding is read", HARVEST_PY,
+     "    check_v1_register_fits(roots, register)\n", "", {HS_SCHEMA_1, HS_SCHEMA_1_T185}, THS),
+    # added after the advisor's review, sets written before their first run: the guard removed (XU22's twin), and 4.2's
+    # items 2 and 3 swapped (XU8's twin)
+    ("HS13 the reader asks the chain unguarded", HARVEST_PY,
+     "    try:\n        return store_finding(roots)\n    except (OSError, RuntimeError, UnicodeDecodeError):\n"
+     "        return None\n",
+     "    return store_finding(roots)\n", {HS_NOT_UTF8, HS_UNLISTED, HS_LOOP}, THS),
+    ("HS14 T-185 is refused before the schema-1 check", HARVEST_PY,
+     "    check_v1_register_fits(roots, register)\n    _refuse_another_work_trees_root(finding)\n",
+     "    _refuse_another_work_trees_root(finding)\n    check_v1_register_fits(roots, register)\n",
+     {HS_SCHEMA_1_T185}, THS),
+    # ---- step 0c (2026-12-15): the review's drifts D1, D2, D3, D3a and D14 (its tools/drift.py), every set written before
+    # ---- the first run; the test file's sha256 and the time are in the mender's report. D2, D3 and D3a write on a path
+    # ---- a story's FIRST run takes too: a story that runs the command before its snapshot already holds the write
+    # ---- (`then_nothing_was_written` says so) — unless its builder then points the root elsewhere (D3's beside-folder).
+    ("HS15 a failed load under a finding is refused in the store's words only when the file is missing", HARVEST_PY,
+     "    except RegistryError:\n        _refuse_with(finding)\n        raise\n",
+     "    except RegistryError as exc:\n        _refuse_with(finding if \"File not found\" in str(exc) else None)\n"
+     "        raise\n", {HS_PARSE}, THS),
+    # the warned path, past the load: only the stories with no first run before their snapshot
+    ("HS16 st-harvest --arc makes a folder in the clone's git folder", HARVEST_PY,
+     "    for line in _warning_lines(finding):\n",
+     "    (roots.project / \".git\" / \"session-tracking\" / \"stray\").mkdir(parents=True, exist_ok=True)\n"
+     "    for line in _warning_lines(finding):\n", HS_LISTS | {HS_NO_SUCH, HS_NO_HANDOFF}, THS),
+    # HS16's stories, and those whose root was pointed elsewhere after the first run (the unlisted one: a plain copy)
+    ("HS17 st-harvest --arc makes a folder beside the tracking root", HARVEST_PY,
+     "    for line in _warning_lines(finding):\n",
+     "    (roots.tracking.parent / \"stray beside the store\").mkdir(exist_ok=True)\n"
+     "    for line in _warning_lines(finding):\n",
+     HS_LISTS | {HS_NO_SUCH, HS_NO_HANDOFF, HS_UNLISTED, HS_T185_WORDS} | HS_STILL_REPOINTED, THS),
+    # every --arc story with no first run, the two linked-tree ones among them (their tree is `work/proj-side`)
+    ("HS18 st-harvest --arc writes a stray file into the work tree it runs for", HARVEST_PY,
+     "    try:\n        roots, register, finding = _the_register_as_the_store_allows(project)\n",
+     "    (project / \"stray.txt\").write_text(\"x\\n\", encoding=\"utf-8\")\n"
+     "    try:\n        roots, register, finding = _the_register_as_the_store_allows(project)\n",
+     HS_NOTHING | HS_LISTS | {HS_PARSE, HS_PARSE_CONTROL, HS_T185, HS_SCHEMA_1_T185, HS_NO_SUCH, HS_NO_HANDOFF,
+                              HS_SCHEMA_1, HS_LOOP}, THS),
+    ("HS19 T-185 is decided by the sentence's words, not the finding's flag", HARVEST_PY,
+     "    if finding is not None and finding.in_another_work_tree:\n",
+     "    if finding is not None and \"another work tree of this repository\" in finding.reason:\n",
+     {HS_T185_WORDS}, THS),
+    # ---- Phase 3 Exit, step 1: the Exit's own test. Every set written before the row's first run (2026-12-15) but
+    # ---- EX3's and EX30's, re-derived after it (the reason beside each). A world is built once, so a drift on a step
+    # ---- every world takes reddens more than one clause: each set is walked through all six worlds.
+    # the cycle
+    ("EX1 an amend's commit is titled otherwise", SCHEMA2,
+     'AMEND_TITLE = "amend"\n', 'AMEND_TITLE = "amended"\n', EX_STORE_HISTORY, TEX),
+    ("EX2 the runs folder is the project's top, not its git folder", RUNLOG,
+     "    return read_git_common_dir(roots.project) / CLONE_RUNS\n", "    return roots.project / CLONE_RUNS\n",
+     EX_PROJECT | EX_RUNS | EX_RESENT | {EX_COPY_PROMOTE}, TEX),
+    # a checkoff written as `[X]` fails the verifier's own `[x]`: handoff 2's STAGE is refused, and the cycle after it
+    # moves (the resend is stale anyway — handoff 1 changed its regions). RE-DERIVED after its first run (2026-12-15):
+    # EX_RUNS added — handoff 2's promote is never reached, and the run-directory claim reddens on that premise.
+    ("EX3 a checkoff ticks `[X]`", EX_APPLIER,
+     'flipped_interior = region.interior.replace("[ ]", "[x]", 1)',
+     'flipped_interior = region.interior.replace("[ ]", "[X]", 1)',
+     EX_STORE_HISTORY | EX_CHECKOFF | EX_HEAD | EX_SUMMARY | EX_RUNS, TEX),
+    ("EX4 last_handoff_head is the store's HEAD (XH4's drift)", SCHEMA2,
+     "    head = (git if project_git is None else project_git).head()\n", "    head = git.head()\n",
+     EX_HEAD | EX_HARVEST_CYCLE | {EX_MOVED_HARVEST, EX_GONE_HARVEST}, TEX),
+    ("EX5 the recent sessions oldest first", EX_ARCVIEWS,
+     "entries.sort(key=lambda entry: entry.written, reverse=True)",
+     "entries.sort(key=lambda entry: entry.written, reverse=False)", EX_SUMMARY, TEX),
+    # the resend also files ZA-1 and ZA-2, which the files hold: refused all the same, in other words, `-failed`
+    ("EX6 a stale base is never refused (G1's drift)", ORCHESTRATOR,
+     "    if now != base:\n", "    if False:\n", EX_RESENT, TEX),
+    ("EX7 the clone's runs folder loses its session-tracking folder", RUNLOG,
+     'CLONE_RUNS = Path("session-tracking") / "handoff-runs"', 'CLONE_RUNS = Path("handoff-runs")',
+     EX_RUNS | {EX_COPY_PROMOTE}, TEX),
+    ("EX8 close moves no open task", LIFECYCLE,
+     "    if not moved:\n        return _ClosePlan({}, (), None)\n    role = _destination(",
+     "    if True:\n        return _ClosePlan({}, (), None)\n    role = _destination(", EX_CLOSE, TEX),
+    # the folder moved
+    ("EX9 the stale pointer's sentence loses the mend", STORE_USABLE,
+     'f"If the folder moved, `st-tracking init --external <new path>` adopts it at its new place; "',
+     'f"If the folder moved, adopt it at its new place; "', _ids(EX_MOVED_REFUSED, *EX_EIGHT), TEX),
+    ("EX10 harvest's failed load is refused in its own words (HS3's drift)", HARVEST_PY,
+     "    except RegistryError:\n        _refuse_with(finding)\n", "    except RegistryError:\n",
+     _ids(EX_MOVED_REFUSED, "harvest"), TEX),
+    ("EX11 a re-pointed clone's pointer is not rewritten", STORE_INIT,
+     "    if planned.pointer != POINTER_UNCHANGED:\n", "    if planned.pointer == POINTER_SET:\n",
+     _ids(EX_SAME_SUMMARY, "adopted") | _ids(EX_STAGED_PROMOTED, "adopted") | _ids(EX_NEW_HANDOFF, "adopted")
+     | {EX_MOVED_HARVEST}, TEX),
+    ("EX12 a re-pointed clone is not told (XS24's drift)", STORE_INIT,
+     "        return POINTER_REPOINTED, raw, [f\"", "        return POINTER_REPOINTED, raw, [] if True else [f\"",
+     {EX_ADOPTED}, TEX),
+    # the git data deleted
+    ("EX13 a lost history is replaced without the flag (XS10's drift)", STORE_INIT,
+     "        if not fresh:\n            raise HistoryMissing(", "        if False:\n            raise HistoryMissing(",
+     {EX_INIT_REFUSED, EX_PUT_BACK}, TEX),
+    ("EX14 a fresh history commits only the .gitignore (XS13's drift)", STORE_INIT,
+     "    if planned.action == FRESH_HISTORY:\n        copies, warnings = _copies_to_leave_out(planned.folder)\n"
+     "        return _commit_everything_but(copies, planned.folder), warnings\n", "",
+     {EX_FRESH} | _ids(EX_STAGED_PROMOTED, "fresh-history") | _ids(EX_NEW_HANDOFF, "fresh-history"), TEX),
+    ("EX15 the lost history's sentence is reworded", STORE_LAYOUT,
+     'return (f"tracking history missing at {git_data}', 'return (f"tracking history lost at {git_data}',
+     EX_WRITERS | EX_READERS | {EX_REGION}, TEX),
+    ("EX16 the summary's warning line loses its lead-in (XU2's drift)", RESUME_CLI,
+     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
+     "    return [] if finding is None else [on_one_line(finding.reason)]\n", EX_READERS | {EX_GONE_HARVEST}, TEX),
+    ("EX17 the region's lead-in is reworded", RESUME_CLI,
+     'REGION_LEAD_IN = "the region is not printed: " + A_HANDOFF_WOULD_BE_REFUSED',
+     'REGION_LEAD_IN = "no region is printed: " + A_HANDOFF_WOULD_BE_REFUSED',
+     {EX_REGION} | _ids(EX_MOVED_REFUSED, "region"), TEX),
+    ("EX18 harvest's warning line goes to stdout (HS6's drift)", HARVEST_PY,
+     "        print(line, file=err)\n", "        print(line, file=out)\n", {EX_GONE_HARVEST}, TEX),
+    ("EX19 st-handoff never asks whether a register it read sits in a usable store (XH12's drift)", HANDOFF_CLI,
+     "        check_v1_register_fits(roots, register)\n        # Schema 2 at any root; schema 1 only at the in-repo "
+     "default by now, where it asks nothing.\n        check_usable_store(roots)\n",
+     "        check_v1_register_fits(roots, register)\n",
+     _ids(EX_WRITER, "stage", "promote") | {EX_GONE_UNCHANGED}, TEX),
+    # a planted copy
+    ("EX20 a copy is named in other words", CONFLICTS,
+     "{_shown(copy.path)} is a copy of {_shown(copy.original)}", "{_shown(copy.path)} duplicates {_shown(copy.original)}",
+     {EX_COPY_STAGE, EX_COPY_SUMMARY, EX_COPY_PROMOTE}, TEX),
+    ("EX21 a promote refused for a copy fails the run", HANDOFF_CLI,
+     "        # The run stays -pending: its payload is not wrong",
+     "        mark_run_failed(run_dir)\n        # The run stays -pending: its payload is not wrong",
+     {EX_COPY_PROMOTE, EX_COPY_SAME_RUN, EX_NOTES_HANDOFF}, TEX),   # the control then commits as ZA#2
+    ("EX22 the clean-tree precondition asks the whole store, untracked files too", GITIO,
+     '        result = self._run(self._pathspec_call(["status", "--porcelain"], paths))\n',
+     '        result = self._run(["status", "--porcelain"])\n', {EX_NOTES_HANDOFF}, TEX),
+    ("EX23 the handoff adds every file of the store", GITIO,
+     '        self._run(self._pathspec_call(["add"], paths))\n', '        self._run(["add", "-A"])\n',
+     {EX_NOTES_FILE}, TEX),
+    # the families: every handoff after a remedy, and every promote the file reads
+    ("EX24 a handoff's subject loses its dash", SCHEMA2,
+     'return f"{SUBJECT_PREFIX}{entry} — {title}', 'return f"{SUBJECT_PREFIX}{entry}: {title}',
+     EX_STORE_HISTORY | _ids(EX_NEW_HANDOFF, "adopted", "put-back", "fresh-history"), TEX),
+    ("EX25 a promote's answer names its entry under another key", HANDOFF_CLI,
+     '        "entry": entry,\n', '        "entry_handle": entry,\n',
+     _ids(EX_STAGED_PROMOTED, "adopted", "put-back", "fresh-history")
+     | _ids(EX_NEW_HANDOFF, "adopted", "put-back", "fresh-history") | {EX_COPY_SAME_RUN, EX_NOTES_HANDOFF}, TEX),
+    ("EX26 the store chain makes the tracking root it is asked about", STORE_USABLE,
+     "    if not roots.is_external:\n        return None\n",
+     "    roots.tracking.mkdir(parents=True, exist_ok=True)\n    if not roots.is_external:\n        return None\n",
+     _ids(EX_MOVED_REFUSED, *EX_EIGHT) | _ids(EX_OLD_PATH, *EX_EIGHT) | {EX_ADOPTED, EX_MOVED_HARVEST}
+     | _ids(EX_SAME_SUMMARY, "adopted") | _ids(EX_STAGED_PROMOTED, "adopted") | _ids(EX_NEW_HANDOFF, "adopted"), TEX),
+    # a fresh history over the clone's own pointer is refused as "another existing folder": the data stays gone
+    ("EX27 the pointer never names this folder already (XS23's drift)", STORE_INIT,
+     "    if same_folder(current, external):\n", "    if False:\n",
+     {EX_FRESH} | _ids(EX_SAME_SUMMARY, "fresh-history") | _ids(EX_STAGED_PROMOTED, "fresh-history")
+     | _ids(EX_NEW_HANDOFF, "fresh-history"), TEX),
+    # re-anchored after its first run (2026-12-15): it mutated the LEGACY listing (`boundary.sha`), which `--arc`
+    # does not take, and reddened nothing; the arc's record path lists through `_subjects_since` — the set unchanged
+    ("EX28 harvest lists the boundary commit too", HARVEST_PY,
+     '"--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD")', '"--name-only", "--format=%x1e%s%x1f", f"{sha}~1..HEAD")',
+     EX_HARVEST_CYCLE | {EX_MOVED_HARVEST, EX_GONE_HARVEST}, TEX),
+    ("EX29 the summary's copy line loses its lead-in", RESUME_CLI,
+     "    said = [WARNING_LEAD_IN + refusal_sentence(refusing)] if refusing else []\n",
+     "    said = [refusal_sentence(refusing)] if refusing else []\n", {EX_COPY_SUMMARY}, TEX),
+    # CF32's drift: the stage beside the copy goes through (a run staged); the promote beside the copy commits; the
+    # summary asks its own check. RE-DERIVED after its first run (2026-12-15): copy-same-run added — the run is no
+    # longer -pending when it is promoted again, so that promote finds no run to promote.
+    ("EX30 the handoff looks for no copy (CF32's drift)", SCHEMA2,
+     "    return target, _conflict_warnings(target, payload)\n", "    return target, ()\n",
+     {EX_COPY_STAGE, EX_COPY_NOTHING, EX_COPY_PROMOTE, EX_COPY_SAME_RUN}, TEX),
+    # step 2, after the file's review (2026-12-15), sets written before their first run: the close claim asks the
+    # store clean after it (close is the cycle's last step, so no later clean check trips over what it left), and the
+    # fresh-history claim asks the COMMIT, not the index
+    ("EX31 close commits the arc's record alone, the task files it moved left uncommitted", LIFECYCLE,
+     "    written = [*plan.texts, arc_file]\n", "    written = [arc_file]\n", EX_CLOSE, TEX),
+    ("EX32 a fresh history commits the .gitignore alone, every other file left staged", STORE_INIT,
+     '    _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count))\n',
+     '    _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count), "--", IGNORE_FILE)\n',
+     {EX_FRESH} | _ids(EX_STAGED_PROMOTED, "fresh-history") | _ids(EX_NEW_HANDOFF, "fresh-history"), TEX),
 ]
 
 

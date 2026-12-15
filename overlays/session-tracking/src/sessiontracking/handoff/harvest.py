@@ -48,6 +48,14 @@ commit a rebase left behind, it credits the whole branch again — and otherwise
 falls back to the legacy boundary above. This path reads the register: the arc's folder is where
 its ``layout:`` puts it.
 
+**Whether the store can be used** (Phase 3 Exit, step 0b; the user's ruling of 2026-12-14, as ``st-resume`` does it —
+AB-D27). With ``--arc`` the store is asked ONCE per command, after the roots are resolved and before the register
+loads (``store.usable.store_finding``, the chain the writers refuse with; a chain that RAISES is no finding). With no
+finding nothing changes. With one: a register that fails to LOAD is refused in the finding's sentence; a schema-1
+register keeps its own refusal; a root inside ANOTHER work tree (T-185) is refused; any other finding is ONE line, the
+first on stderr — ``WARNING_LEAD_IN`` plus the sentence folded onto it — and harvest goes on as before: the list, or its
+own refusal, or its own note and the legacy listing. Without ``--arc`` nothing is asked, whatever the store is.
+
 Windows-safe by construction (ARC-D17): git runs as an argument list (no shell), its output is
 decoded as UTF-8 explicitly, and the command WRITES UTF-8 (``sessiontracking.console``) — a piped
 stdout on native Windows would otherwise use the ANSI code page, which has no ``→``.
@@ -64,7 +72,7 @@ from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
 from sessiontracking.arc import ArcError, load_arc
 from sessiontracking.arcs.keys import arc_name_as_its_folder_spells
-from sessiontracking.console import use_utf8_output
+from sessiontracking.console import on_one_line, use_utf8_output
 from sessiontracking.gitenv import git_environment
 from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.register import (
@@ -73,6 +81,7 @@ from sessiontracking.register import (
 from sessiontracking.roots import (
     NotInAWorkTree, RootError, Roots, check_v1_register_fits, git_work_tree_top, resolve_roots, work_tree_top,
 )
+from sessiontracking.store.usable import StoreFinding, StoreUnusable, store_finding
 
 HANDOFF_PREFIX = "chore(session-handoff): session "
 #: The title both engines give an amend's commit: ``orchestrator._commit_message`` (schema 1) and
@@ -88,6 +97,10 @@ LIST_FLAGS = ("--first-parent", "--no-merges")
 #: binding an arc is not session work, so a legacy listing leaves it out (step 1.8). Kept apart on
 #: purpose, as ``AMEND_TITLE`` is: ``test_arc_engine.py`` makes the writer's drift fail here.
 ARC_COMMAND_PREFIX = "chore(session-arc): "
+#: How harvest's first line on stderr says a handoff from here would be refused, before the store's sentence — word for
+#: word the first line `st-resume` prints over the same store (``resume/cli.WARNING_LEAD_IN``). Written here again on
+#: purpose: ``handoff`` never imports ``resume``, and a test asks both commands in one world.
+WARNING_LEAD_IN = "! a handoff would be refused here — "
 
 
 class GitError(Exception):
@@ -239,25 +252,92 @@ def list_since(repo_root: Path, sha: str, dropped: Callable[[str], bool]) -> Lis
     return subjects
 
 
-def _the_arc_and_its_boundary(project: Path, arc: str) -> Tuple[Roots, Register, str, Optional[str]]:
-    """``project``'s roots and register, the arc ``arc`` as its folder spells it (``keys.
-    arc_name_as_its_folder_spells``; T-194, AB-D31 (4) — every note harvest prints then names the folder, in
-    whatever letter case it was typed) and its recorded boundary (``recorded_boundary``). Raises ``RegistryError``
-    / ``RootError`` / ``ArcError`` when the arc cannot be found."""
+# ---- whether the store can be used (Phase 3 Exit, step 0b): ONE finding per `--arc` command ---------------------
+# Harvest's own copy of how a command that only READS takes the store's finding — the first is `st-resume`'s
+# (`resume/cli.py`); `handoff` never imports `resume`. Two working copies, so the extraction is a task of its own.
+
+def _store_finding_for_a_reader(roots: Roots) -> Optional[StoreFinding]:
+    """The store's finding (``store_finding``) as a command that only READS takes it: ``None`` when the chain itself
+    cannot be asked — it raises ``OSError`` (a root that can be searched but not listed), ``RuntimeError`` (a symlink
+    loop, from ``Path.resolve``) or ``UnicodeDecodeError`` (a branch name that is not UTF-8). Harvest then goes on as
+    before it asked: the register's load says what is wrong, or the arc is listed. Nothing else is caught."""
+    try:
+        return store_finding(roots)
+    except (OSError, RuntimeError, UnicodeDecodeError):
+        return None
+
+
+def _refuse_with(finding: Optional[StoreFinding]) -> None:
+    """Refuse — ``StoreUnusable``, in the finding's sentence — when there is a finding."""
+    if finding is not None:
+        raise StoreUnusable(finding.reason)
+
+
+def _load_register(registry_path: Path, *, finding: Optional[StoreFinding]) -> Register:
+    """The register. When it cannot be LOADED and the store has a finding, THAT is the refusal — a stale pointer says
+    so, never "File not found: …/handoff/registry.yaml"; any failed load, as ``st-resume`` and the writers do."""
+    try:
+        return load_register(registry_path, schemas=(1, 2))
+    except RegistryError:
+        _refuse_with(finding)
+        raise
+
+
+def _refuse_another_work_trees_root(finding: Optional[StoreFinding]) -> None:
+    """T-185: a root inside ANOTHER work tree is that checkout's in-repo root — the arc's files there are that
+    checkout's, and harvest does not read them."""
+    if finding is not None and finding.in_another_work_tree:
+        raise StoreUnusable(finding.reason)
+
+
+def _warning_lines(finding: Optional[StoreFinding]) -> List[str]:
+    """The ``!`` line harvest prints first on stderr over a store a handoff would refuse — ONE line, the reason folded
+    onto it (``console.on_one_line``); none without a finding."""
+    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]
+
+
+def _the_register_as_the_store_allows(project: Path) -> Tuple[Roots, Register, Optional[StoreFinding]]:
+    """``project``'s roots, the store's finding — asked ONCE per command, here, before the register loads — and the
+    register fitted to the root. Under a finding a register that fails to load is refused in the finding's sentence; a
+    schema-1 register keeps its own refusal of a root that is not the default; a root inside ANOTHER work tree is
+    refused. Raises ``RootError`` (``StoreUnusable`` among them) / ``RegistryError``."""
     roots = resolve_roots(project)
-    register = load_register(roots.registry, schemas=(1, 2))
+    finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 0b)
+    register = _load_register(roots.registry, finding=finding)
     check_v1_register_fits(roots, register)
+    _refuse_another_work_trees_root(finding)
+    return roots, register, finding
+
+
+def _the_arc_and_its_boundary(roots: Roots, register: Register, arc: str) -> Tuple[str, Optional[str]]:
+    """The arc ``arc`` as its folder spells it (``keys.arc_name_as_its_folder_spells``; T-194, AB-D31 (4) — every note
+    harvest prints then names the folder, in whatever letter case it was typed) and its recorded boundary
+    (``recorded_boundary``). Raises ``RegistryError`` / ``RootError`` / ``ArcError`` when the arc cannot be found."""
     arc = arc_name_as_its_folder_spells(roots, register, arc)
-    return roots, register, arc, recorded_boundary(roots, register, arc)
+    return arc, recorded_boundary(roots, register, arc)
 
 
 def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
-    """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
-    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be.
-    ``project`` is the PROJECT root: the register and the tracking root are looked up from it."""
-    repo_root = project
+    """The arc's harvest (``_harvest_from_the_record``) once the store is asked and the register loads; 2 — refused —
+    when either cannot be used. ``project`` is the PROJECT root: the register and the tracking root are looked up from
+    it. Over a store a handoff would refuse, the ``!`` line is the FIRST line on ``err``: before harvest's own notes and
+    refusals, which keep their words."""
     try:
-        roots, register, arc, sha = _the_arc_and_its_boundary(project, arc)
+        roots, register, finding = _the_register_as_the_store_allows(project)
+    except (RegistryError, RootError) as exc:
+        print(f"st-harvest: {exc}", file=err)
+        return 2
+    for line in _warning_lines(finding):
+        print(line, file=err)
+    return _harvest_from_the_record(roots, register, arc, out, err)
+
+
+def _harvest_from_the_record(roots: Roots, register: Register, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
+    """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
+    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be."""
+    repo_root = roots.project
+    try:
+        arc, sha = _the_arc_and_its_boundary(roots, register, arc)
     except (RegistryError, RootError, ArcError) as exc:
         print(f"st-harvest: {exc}", file=err)
         return 2
