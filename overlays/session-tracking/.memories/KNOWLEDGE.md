@@ -196,7 +196,9 @@ Around it:
   log). Not propagated to the repos until 5.4 (AB-D13).
 - `roots.py` — the ONE tracking-root resolver (step 0.4): `Roots(project, tracking)` owns every
   tracking path; lookup `$SESSION_TRACKING_ROOT` → `git config --local sessiontracking.root` →
-  `<project>/.claude`. A register-v1 repo refuses any non-default root (AB-D10):
+  `in_repo_roots`: `<project>/.tracking` when it holds a register, else `<project>/.claude` (AB-D26).
+  `Roots.source is None` means no setting named it — either folder; `is_default` still means `.claude`.
+  A register-v1 repo refuses any non-default root (AB-D10):
   `check_v1_register_fits(roots, register)` — schema 2 fits any root (step 1.4); `st-rotate`
   loads no register and refuses via `check_default_root` until 1.6. `register_root(roots,
   register)` is the ONE rule for which root a `file:` joins: schema 1 → project, 2 → tracking.
@@ -553,8 +555,8 @@ The overlay still installs at two levels:
 `run-handoff.sh` is a thin shim and the stable per-repo seam — migrating the engine changes
 only this file.
 
-**Every repo invokes it identically**: no `--registry`, because the engine resolves
-`<repo-root>/.claude/handoff/registry.yaml` itself. The home repo holds a register copy like
+**Every repo invokes it identically**: no `--registry`, because the engine resolves the register
+itself (`roots.resolve_roots`: the settings, then `.tracking/`, then `.claude/`). The home repo holds a register copy like
 any consumer; the overlay source is the authoring/distribution copy, and `manual_if_exists` +
 T-54's `SAME`/`TODO` signal keep the two honest. `--registry` survives for the genuine case of
 a register living elsewhere, and still bypasses the shim's registry-file guard.
@@ -998,6 +1000,19 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A driver that captures output with `contextlib.redirect_stdout` in threads loses results:** the
   redirect is process-wide, so of four drifts run side by side one block was printed, with no name on it.
   One process per drift; and count the answers before reading them.
+- **"Is it a file?" has three answers** (T-171): `Path.is_file()` RAISES for a folder it may not search on Python
+  3.10 — a traceback in every command — and is not promised to on a later one. Ask with `os.stat`: yes, not there
+  (ENOENT, ENOTDIR, ELOOP), or cannot be told; and decide what the third means before writing the first two.
+- **Once a folder is FOUND, a world that names it by a setting stops testing the setting** (T-171): with git config
+  unread, 209 older tests flipped red to green. A world whose claim is the setting holds BOTH folders. And a guard
+  that asks for a FILE needs a world where only its FOLDER is there: `.tracking/` beside a `.claude/` of settings —
+  every repository after its migration — was in no test of a command that warns.
+- **A rule about WHICH checkout a command speaks of needs a world where the two differ** (T-171, `start --from`).
+- **A test that expects an exception can pass for another cause** (T-171, row B8): `pytest.raises(AttributeError)`
+  for a missing `.version` went on passing when the next line read another attribute the object lacks. Match the
+  name. Only the whole table found it: the row's set had shrunk and its anchor was not stale.
+- **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
+  every set derived again — and a late change of `src/` means the whole table once more.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).

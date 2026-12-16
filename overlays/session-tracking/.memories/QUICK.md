@@ -37,19 +37,19 @@ state here since November. A compaction is owed; until then the newest bullets a
   `locate()` the handoff writes with. A step earns a fixed kind when the overlay owns the
   invariant it depends on; `run:` is the escape hatch. `resume.sh` is a thin shim.
 - **Every repo invokes the handoff identically** — no `--registry`. The engine resolves
-  `<repo-root>/.claude/handoff/registry.yaml`. The home repo is not special; it holds a
-  register copy like any consumer. `--registry` survives for a register living elsewhere.
+  `$SESSION_TRACKING_ROOT` → `git config sessiontracking.root` → `<checkout>/.tracking/` when
+  `handoff/registry.yaml` is a file there → `<checkout>/.claude/` (AB-D26; the T-171 bullet below). The
+  home repo is not special; it holds a register copy like any consumer. `--registry` survives for a register living elsewhere.
 - **Schema guard:** `load_register` refuses an unrecognised `registry.yaml: version:`
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2768 passed, 23 skipped on a COPY of the package (2026-12-15, the Phase 3 Exit as it landed) — a
+- **Tests:** 2908 passed, 23 skipped on a COPY of the package (2026-12-16, T-171 as it landed) — a
   copy outside the checkout runs two fewer and skips two more than the checkout, so compare a copy with a
   copy; on a machine with no case-insensitive scratch folder about 22 more skip. Plus 9 ref-indexing and 73
-  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1097 rows, 1097
-  caught exactly (2026-12-15):** the 1046 older ones in one whole run, six groups side by side in 93 minutes,
-  in the background on a frozen copy (each row works in a copy of its own); the 51 HS and EX rows on the
-  final files. Run it WHOLE after the last change to `src/`: only that finds a row whose red set changed
+  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1152 rows, 1152
+  caught exactly (2026-12-16, T-171):** one whole run after the last change of `src/`, eight groups side by side,
+  in the background on a frozen copy (each row works in a copy of its own). Run it WHOLE after the last change to `src/`: only that finds a row whose red set changed
   without its anchor going stale (TI14 and CF56, 2026-12-14). On 2026-12-12 it gave 927/928: XR25 had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
   reddened 11 tests too many) and is mended — the mutation imports what it calls; re-run alone, 22 red as predicted.
@@ -251,6 +251,23 @@ state here since November. A compaction is owed; until then the newest bullets a
   register yet"), T-217 (`--payload` of a file that is gone). The kept probe:
   `.claude/local/session-arcs-phase3/tools/exit-probe.sh --arm D --near <a new empty folder> --engine <src>
   --clauses 1,2`, then `3,4` (about 110 s each); its table: `reports/3-exit-0-measure-report.md`.
+- **A checkout finds its own `.tracking/` (T-171; AB-D26, AB-D33) — LANDED 2026-12-16.** With no setting the root is
+  `.tracking/` when `.tracking/handoff/registry.yaml` is a file, else `.claude/` (`roots.in_repo_roots`, THE answer;
+  no git process). `Roots.source` is `None` for either, so `start --worktree` works and each work tree finds its
+  own; `Roots.is_default` still means `.claude/` alone — AB-D10 rests on it. **A folder that cannot be opened is
+  refused by every command that resolves a root**, and no folder is chosen (`_holds_a_register`: yes, no, or a
+  `RootError`). **Two registers in one checkout** are said in one line, first, where the conflicted copies' warnings
+  are (`roots.unread_register_warnings`): the summary, a handoff's stage and promote, `start` / `adopt` / `bind` /
+  `close` — NOT by `list`, `--region`, harvest or `--abort` (ruled), not where a setting names the root, not for one
+  register under two names (a symlink), and not when another register was named (`--registry`, resume.yaml's
+  `registry:`): a loaded `Register` knows its file (`.loaded_from`). AB-D10's refusal has three wordings — a
+  setting's, the found root's, a named register's. `init --external` refuses a clone that tracks in either folder;
+  resume's two config messages name the files loaded (`steps.LoadedFiles`; T-161). **An UNCOMMITTED register makes
+  `.tracking/` the root only in the checkout that holds it:** other work trees read `.claude/` with no warning, so a
+  migration commits the register with the files (plan row 5.2). Left: T-221 (what lies under the other folder on a
+  ref, or in a staged run), T-222. `tests/test_tracking_folder_found.py` (140 tests, about 17 s), rows LF1–LF55. The
+  kept probe: `.claude/local/session-arcs-phase3/tools/layout-probe.sh --part A|B|C|D --base <src> --crude <src>
+  [--rows …]` — the same sequence under both folders, and which folder wins.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),
