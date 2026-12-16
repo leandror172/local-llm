@@ -409,6 +409,20 @@ tests were still changing, and stayed valid because `src/` did not move. **User,
 not Fable; scoped, told what to read; their `.memories` suggestions judged by the main session. Next: Phase 4 (install and
 harnesses) on the user's go-ahead, T-171 first; row 4.7 awaits a ruling. *(T-132 compaction still owed.)*
 
+Session 162 (2026-12-15 → 2026-12-16): **Session-arcs — T-171 LANDED (`f573b5d`; AB-D26, AB-D33), the first slice of Phase 4: with no
+setting a checkout finds its own `.tracking/`** when it holds a register, else `.claude/`, on `feat/session-arcs`. The five
+repositories hold none and did not move. Measured by two Opus agents apart (one ran every command in 24 worlds, one read the
+code: they named the same hole), ruled by the user from the tables (six rulings), built by one agent, reviewed by seven. **The
+mends' builder was stopped by a safety classifier (the eighth stop, right after a "no verdict" on an Edit of its own scratch
+file)**; the user chose that the main session makes them, the handoff payload written first and not run; a read-only checker
+then found one real defect in the mends. Package suite **2908** (a copy; 23 skipped); mutation table **1152 of 1152**, whole,
+after the last change of `src/`. **Carried:** run the suite and the whole table on a CRUDE version before the contract is
+written — it names the fixtures that move, at no token cost; whoever makes the mends does not clear them; a test that expects
+an exception can go on passing for another cause of the same type, and only the whole table saw it; an UNCOMMITTED register
+makes `.tracking/` the root only in the checkout that holds it, with no warning elsewhere — step 5.2 commits it with the files.
+T-161 closed; row 4.7 ruled (`init` seeds a store it creates); T-221 and T-222 filed. Next: step 4.1 on the user's go-ahead.
+*(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
