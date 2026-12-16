@@ -423,6 +423,17 @@ makes `.tracking/` the root only in the checkout that holds it, with no warning 
 T-161 closed; row 4.7 ruled (`init` seeds a store it creates); T-221 and T-222 filed. Next: step 4.1 on the user's go-ahead.
 *(T-132 compaction still owed.)*
 
+Session 163 (2026-12-16): **Session-arcs — row 4.7 LANDED (`ced3eb5`): a tracking store `init` creates starts with its register,
+`resume.yaml`, `context.md` and `tasks.md`;** with it T-216 and T-183. Suite **2952** (a copy; 23 skipped); mutation table **1180 of
+1180**. **Step 4.1 measured and ruled (AB-D34, five rulings):** `st-tracking install` will do the installing for both profiles and the
+overlay installer will call it — the user's question, better than Claude's proposal; the rules files say which harnesses. Run today in a
+repository on `.tracking/`, the overlay installer writes five v11 files into `.claude/` and its own check then turns green: do not. The
+first slice is BUILT in a scratch copy, not reviewed, not landed (patch under `.claude/local/session-arcs-phase3/candidates/`). **Raised by
+the user:** the other repositories hold lines of work already open, some stopped with no handoff — to be ruled before step 5.2 (plan, Phase
+5). **Carried:** a mend is judged by the NEXT command (`git add --force` made one pass and the next fail); an enumerated review (38
+decisions, one drift each) found what a sampled one would not; the rules every agent works under live in one file, `briefs/4-rules.md`.
+Next: the review of that slice. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
