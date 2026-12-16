@@ -44,11 +44,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2908 passed, 23 skipped on a COPY of the package (2026-12-16, T-171 as it landed) — a
+- **Tests:** 2952 passed, 23 skipped on a COPY of the package (2026-12-16, row 4.7 as it landed) — a
   copy outside the checkout runs two fewer and skips two more than the checkout, so compare a copy with a
   copy; on a machine with no case-insensitive scratch folder about 22 more skip. Plus 9 ref-indexing and 73
-  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1152 rows, 1152
-  caught exactly (2026-12-16, T-171):** one whole run after the last change of `src/`, eight groups side by side,
+  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1180 rows, 1180
+  caught exactly (2026-12-16, row 4.7):** one whole run after the last change of `src/`, eight groups side by side,
   in the background on a frozen copy (each row works in a copy of its own). Run it WHOLE after the last change to `src/`: only that finds a row whose red set changed
   without its anchor going stale (TI14 and CF56, 2026-12-14). On 2026-12-12 it gave 927/928: XR25 had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
@@ -92,8 +92,8 @@ state here since November. A compaction is owed; until then the newest bullets a
   P3 25 rows, session-arcs 18, any other arc 16, no arc 16; 53–60 KB against 96,808 bytes.
 - **`st-tracking init --external F` exists since step 3.1** (`src/sessiontracking/store/`: `layout`
   pure, `init`, `cli`; `tests/test_store_layout.py`, `tests/test_tracking_init.py`; rows XS1–XS43).
-  Absent or empty F → a store (`git init -b main --separate-git-dir=<data>`, `.gitignore` =
-  `local/` + `*.st-tmp`, one commit); a store with its data → adopted (never `git init`; an omitted
+  Absent or empty F → a store (`git init -b main --separate-git-dir=<data>`, a `.gitignore`
+  and the starter's files, one commit); a store with its data → adopted (never `git init`; an omitted
   `--git-data` means the store's own); data gone → `history_missing` in step 3.2's sentence
   (`layout.history_missing_message`), and `--fresh-history` replaces the dead pointer and commits
   every file. Every refusal runs before the first change; nothing is undone; the clone's pointer
@@ -101,8 +101,17 @@ state here since November. A compaction is owed; until then the newest bullets a
   a store's own** — a linked work tree (git dir ≠ common dir) or git data with `core.worktree` set
   is refused: before that check `--fresh-history` on an unborn linked work tree committed its
   files into the other repository.
-  It seeds no register, so right after `init` every other `st-*` command of the clone answers
-  "File not found". **Since step 3.4 slices A and B the schema-2 HANDOFF and `st-arc` run against an external root** —
+  **Since row 4.7 (2026-12-16) a store init CREATES works at once:** its first commit holds the starter —
+  `handoff/registry.yaml` (schema 2), `resume.yaml`, `context.md`, `tasks.md`, from `assets/starter/` through
+  `store/starter.starter_files()`, THE list and the bytes — never a store it adopts, never a fresh history. An
+  unborn store holding only `.gitignore` and files with the starter's own bytes is a creation to finish, by the
+  same command; anything else there is refused (every starter path is compared on disk: `git status` lists neither
+  an ignored file nor an empty folder). JSON `seeded`; `next` is chosen by what the store holds (T-216). A NEW
+  `.gitignore` says `!*.md`, `!*.yaml` first — a repository's own rules outrank a global ignore, which otherwise
+  stops `init`, `st-arc start` and the handoff — then `local/`, `*.st-tmp`; one that is there gets the last two
+  alone. A handoff refuses an uncommitted hand edit only in a file it WRITES. `tests/test_store_starter.py`, rows
+  SD1–SD28. `git_log` / `git_status` run without a shell (`Context.run_git`, T-183); `ref_lookup` still does not.
+  **Since step 3.4 slices A and B the schema-2 HANDOFF and `st-arc` run against an external root** —
   `st-resume` runs there since slice C (its own bullet, below). The handoff asks TWO git adapters
   (`handoff/cli.Repositories`): the project's for the branch guards and an arc's
   `last_handoff_head`, the store's for the clean check, commit, rollback and the run's trailer;

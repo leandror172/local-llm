@@ -144,7 +144,9 @@ Source / more detail: `overlays/install-overlay.py`, `overlays/lib/actions.py`.
 
 `--install-level` (renamed from `--skill-level`) controls where per-repo seams land:
 `user` (default) → `~/.claude/`; `project` → `.claude/` per-repo. Files declared under
-`always_user_files:` go to `~/.claude/` **regardless of this flag**.
+`always_user_files:` go to `~/.claude/` **regardless of this flag**. `user_files` are NOT skip-if-present: a differing copy is
+overwritten and a `.bak` left beside it (measured 2026-12-16; the ollama-scaffolding manifest's comment says otherwise); they are
+keyed by SOURCE, so one source cannot have two destinations — YAML drops a duplicate key without a word.
 
 The canonical application is the handoff pipeline: its `.py` modules are
 `always_user_files:` (one shared engine, no drift), while the shim + SKILL.md follow the
@@ -213,9 +215,14 @@ in `lib/actions.py`.
 - **EOL-normalized SAME:** `_norm(p) = p.read_bytes().replace(b'\r\n', b'\n').rstrip(b'\n')`
   — CRLF↔LF and sole-trailing-newline differences are `SAME`. Intentionally decoupled from
   the installer's byte-exact `sha256` SKIP (T-29 remains open).
-- **Everything gates exit:** `templates` and `manual_if_exists` `DIFF`/`MISSING` both
-  increment the failing tally, same as overlay-owned categories. The `USER-MANAGED` label
-  is for report readability only — **not** a signal that failures are ignored.
+- **What gates exit (since T-82):** overlay-owned `DIFF`/`MISSING`, a merge section's version mismatch or absent marker, and a
+  `BROKEN` write role. A user-managed file that only differs records non-gating `EXPECTED` (a MISSING one gates); an
+  unresolved read role `ABSENT`; a register package that cannot be imported `SKIP` — the contract then goes unchecked, exit 0.
+  `append_lines` has no verify branch. It checks the level it is TOLD: installed at project level and verified at user level,
+  a stale skill answers SAME (all measured 2026-12-16, session-arcs 4.1).
+- **An install exits 0 even when it records `ERROR` or `TODO`;** a second UPDATE overwrites the first `.bak`; verify's SAME
+  ignores line ends, install's skip does not. In a `.tracking/` repository it writes five v11 files into `.claude/` — do not
+  run it there before step 4.1 lands.
 - **merge_sections uses the version-marker mechanism:** the `open_pattern` regex checks the
   installed version number (`SAME` = match; `DIFF` = mismatch; `MISSING` = no marker or dest
   absent). It does NOT compare section content byte-by-byte.

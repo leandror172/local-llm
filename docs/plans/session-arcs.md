@@ -545,9 +545,9 @@ substitution, and the body cites `.claude/tools/` paths.
    | Slot | claude-code | codex | Evidence |
    |---|---|---|---|
    | rules file, project | `CLAUDE.md` | `AGENTS.md` | existing declaration · Codex source (`agents_md.rs:43`) + live probe |
-   | rules file, user | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | Claude: the user's global file · Codex: source only (`service.rs:769`) — **not live-tested** |
+   | rules file, user | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` | Claude: the user's global file · Codex: source (`service.rs:769`) + live probe 2026-12-16: with `CODEX_HOME` set ONLY `$CODEX_HOME/AGENTS.md` is read |
    | skills folder, project | `.claude/skills` | `.agents/skills` | live-tested in both (2.1.308 · 0.162.1) |
-   | skills folder, user | `~/.claude/skills` | `~/.agents/skills` | Claude: where `session-handoff` lives today · Codex: source only (`host_roots.rs:93-106`) — **not live-tested** |
+   | skills folder, user | `~/.claude/skills` | `~/.agents/skills` | Claude: where `session-handoff` lives today · Codex: source (`host_roots.rs:93-106`) + live probe 2026-12-16, whatever `CODEX_HOME` says; a skill at user AND project level is listed twice |
    | hooks file (for a later hook) | `~/.claude/settings.json` | `~/.codex/hooks.json` | Claude: where the user's hooks live · Codex: source (`discovery.rs:343`) + live probe |
    | tools folder | `.claude/tools` | — | existing declaration; after migration only ref-indexing still uses it (ARC-D17) |
 

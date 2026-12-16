@@ -1011,6 +1011,14 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A test that expects an exception can pass for another cause** (T-171, row B8): `pytest.raises(AttributeError)`
   for a missing `.version` went on passing when the next line read another attribute the object lacks. Match the
   name. Only the whole table found it: the row's set had shrunk and its anchor was not stale.
+- **In a `.gitignore` the LAST matching line wins** (row 4.7): a line that takes files back (`!*.md`), added to a file
+  the user wrote, un-hides theirs — and a fresh history, which stages everything, commits them. Put before their
+  lines it still does, when the file opens with a BOM or the hiding rule is a global one. Such lines go into a file
+  the tool CREATES, and nowhere else. And a mend is judged by the NEXT command: `git add --force` made `init` pass
+  and `st-arc start` fail.
+- **A call moved to another helper takes its rows' catcher along** (row 4.7, F9): `test_console.py` reached
+  `run_shell`'s decoding only through `git_log`. Run every row over the OLD helper.
+- **A path built into a shell string breaks on a space and RUNS a `$(…)`** (T-183): an argument list, no shell.
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
 
