@@ -360,11 +360,11 @@ def _next_section(body: str) -> List[str]:
 
 def _produce_git_log(step: Step, ctx: "Context") -> str:
     # Plain `git`, deliberately: `rtk git log` silently drops merge commits.
-    return ctx.run_shell(f"git -C {ctx.repo_root} log --oneline -{step.count or 5}")
+    return ctx.run_git("log", "--oneline", f"-{step.count or 5}")
 
 
 def _produce_git_status(step: Step, ctx: "Context") -> str:
-    return ctx.run_shell(f"git -C {ctx.repo_root} status -s")
+    return ctx.run_git("status", "-s")
 
 
 def _produce_arcs(step: Step, ctx: "Context") -> str:
@@ -489,7 +489,7 @@ PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
 
 
 class Context:
-    """Everything a producer needs: repo root, the register, the date, a shell.
+    """Everything a producer needs: repo root, the register, the date, a shell (``run:``), and git with none.
 
     Under register schema 2 (step 2.1) also: ``files_root`` — the TRACKING root, which a role's
     ``file:`` hangs off (schema 1: the project root, the default); ``arc`` — the arc the summary is
@@ -533,6 +533,16 @@ class Context:
             # and resume only DISPLAYS it — one odd byte must not take the summary down.
             capture_output=True, encoding="utf-8", errors="replace", env=git_environment(),
         )
+        return proc.stdout if proc.returncode == 0 else ""
+
+    def run_git(self, *args: str) -> str:
+        """``git <args>`` in the project, as an argument list with no shell — a path holding a space stays one
+        argument (T-183). Its stdout; "" when git fails or cannot be started, so the step's fallback speaks."""
+        try:
+            proc = subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, encoding="utf-8",
+                                  errors="replace", env=git_environment())
+        except OSError:
+            return ""
         return proc.stdout if proc.returncode == 0 else ""
 
     def ref_lookup(self, key: str) -> str:

@@ -5,8 +5,8 @@ ARC-D9, ARC-D16, AB-D11, AB-D25).
 
 - an absent or empty F becomes a store: its own git repository whose git DATA lives at G (default
   `~/.local/share/session-tracking/<repo>.git`, `<repo>` the MAIN work tree's name), one commit
-  holding only `.gitignore`, then the clone's pointer (`git config --local sessiontracking.root`) —
-  set LAST;
+  holding `.gitignore` and the starter's four files (row 4.7; `tests/test_store_starter.py` has the
+  rest of that story), then the clone's pointer (`git config --local sessiontracking.root`) — set LAST;
 - a store whose git data is there is ADOPTED: no `git init`, the pointer only (and the first commit,
   when an earlier run stopped before it);
 - a store whose git data is gone is refused in 3.2's sentence; `--fresh-history` starts a new
@@ -33,8 +33,14 @@ import pytest
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 
 PROJECT = "proj"
-IGNORE = "local/\n*.st-tmp\n"
+IGNORE = "!*.md\n!*.yaml\nlocal/\n*.st-tmp\n"
 NEW_STORE = "chore(session-tracking): a new tracking store"
+#: The starter files init seeds into a store it creates (row 4.7), in the order it names them.
+STARTER = ["handoff/registry.yaml", "resume.yaml", "context.md", "tasks.md"]
+#: What a new store's first commit holds.
+SEEDED_TREE = sorted([".gitignore", *STARTER])
+STARTS_WITH = "The store starts with handoff/registry.yaml, resume.yaml, context.md and tasks.md."
+HOLDS_A_REGISTER = "The store holds a register, `{registry}`; init did not change it."
 KEY = "sessiontracking.root"
 UNSET_LINE = "git config --local --unset sessiontracking.root"
 
@@ -52,7 +58,7 @@ DATA_REJECTED = "which git does not take as git data"
 HISTORY_MISSING = "tracking history missing at"
 FILES_INTACT = "The files in"
 NOTHING_TO_REPLACE = "there is no lost history to replace"
-UNBORN_WITH_FILES = "has no commit yet and holds files besides its .gitignore"
+UNBORN_WITH_FILES = "has no commit yet and holds files besides its .gitignore and init's own starter files"
 POINTER_ELSEWHERE = "already names another folder, which exists"
 POINTER_UNREADABLE = "this clone's pointer cannot be used"
 IN_REPO = "this clone tracks in-repo"
@@ -213,7 +219,7 @@ def test_an_absent_folder_becomes_a_store_whose_git_data_lives_outside_it(world)
     assert (world.folder / ".git").is_file()
     assert (world.folder / ".git").read_text(encoding="utf-8").strip() == f"gitdir: {world.default_data()}"
     assert (world.default_data() / "HEAD").is_file()
-    assert world.committed() == [".gitignore"]
+    assert world.committed() == SEEDED_TREE
     assert (world.folder / ".gitignore").read_text(encoding="utf-8") == IGNORE
     assert world.store("log", "--format=%s") == NEW_STORE
     assert world.store("symbolic-ref", "--short", "HEAD") == "main"
@@ -223,12 +229,19 @@ def test_an_absent_folder_becomes_a_store_whose_git_data_lives_outside_it(world)
     assert world.git(world.project, "status", "--porcelain", "--untracked-files=all") == ""
 
 
-def test_init_seeds_nothing_but_the_gitignore_and_says_what_the_store_still_needs(world):
+def test_init_seeds_the_starter_files_as_the_package_holds_them_and_says_so(world):
+    import sessiontracking
+    shipped = Path(sessiontracking.__file__).parent / "assets" / "starter"
+
     rc, result = world.init()
 
     assert rc == 0, result
-    assert world.disk(world.folder) == [".git", ".gitignore"]
-    assert str(world.folder / "handoff" / "registry.yaml") in result["next"]
+    assert world.disk(world.folder) == [".git", ".gitignore", "context.md", "handoff", "handoff/registry.yaml",
+                                        "resume.yaml", "tasks.md"]
+    assert {name: (world.folder / name).read_bytes() for name in STARTER} == \
+        {name: (shipped / name).read_bytes() for name in STARTER}
+    assert result["seeded"] == STARTER
+    assert result["next"].startswith(STARTS_WITH), result["next"]
 
 
 def test_an_empty_folder_becomes_a_store_the_same_way(world):
@@ -237,7 +250,7 @@ def test_an_empty_folder_becomes_a_store_the_same_way(world):
     rc, result = world.init()
 
     assert (rc, result["status"], result["commits"]) == (0, "created", 1), result
-    assert world.committed() == [".gitignore"]
+    assert world.committed() == SEEDED_TREE
     assert world.pointer() == str(world.folder)
 
 
@@ -345,7 +358,7 @@ def test_two_projects_named_alike_never_share_one_git_data(world):
 
     assert (rc, result["status"], result["git_data"]) == (0, "created", str(own)), result
     assert world.store_snapshot(first_folder) == before
-    assert world.committed(second_folder) == [".gitignore"]
+    assert world.committed(second_folder) == SEEDED_TREE
 
 
 # ---- the git data gone, and a fresh history -------------------------------------------------------------
@@ -384,15 +397,37 @@ def test_a_fresh_history_commits_every_file_of_the_folder_but_the_ignored_ones(w
 
     rc, result = world.init(None, "--fresh-history")
 
-    expected = [".gitignore", "arcs/x/arc.yaml", "context.md", "handoff/registry.yaml"]
     assert (rc, result["status"]) == (0, "fresh_history"), result
-    assert (result["files"], result["replaced_pointer"], result["commits"]) == (4, old_line, 1)
-    assert (result["git_data"], result["pointer"]) == (str(world.default_data()), "unchanged")
-    assert world.committed() == expected
-    assert world.store("log", "--format=%s") == _fresh(4)
+    assert (result["files"], result["replaced_pointer"], result["commits"]) == (6, old_line, 1)
+    assert (result["git_data"], result["pointer"], result["seeded"]) == (str(world.default_data()), "unchanged", [])
+    assert result["next"] == HOLDS_A_REGISTER.format(registry=world.folder / "handoff" / "registry.yaml")
+    assert world.committed() == sorted([*SEEDED_TREE, "arcs/x/arc.yaml"])
+    assert world.store("log", "--format=%s") == _fresh(6)
     assert (world.folder / ".gitignore").read_text(encoding="utf-8") == "private/\nlocal/\n*.st-tmp\n"
     assert world.store("status", "--porcelain", "--untracked-files=all") == ""
     assert (world.folder / "local" / "handoff-runs" / "r" / "input.md").is_file()
+
+
+@pytest.mark.parametrize("gitignore, globally", [
+    pytest.param("secret.md\nlocal/\n*.st-tmp\n", "", id="by-the-stores-gitignore"),
+    pytest.param("\ufeffsecret.md", "", id="by-one-with-a-bom-and-no-last-newline"),
+    pytest.param("local/\n*.st-tmp\n", "secret.md\n", id="by-a-global-ignore"),
+])
+def test_a_fresh_history_leaves_out_a_file_the_user_hides(world, gitignore, globally):
+    """A .gitignore that is there is completed at its end and takes nothing back: what hid `secret.md` still does."""
+    _a_store(world)
+    _lose_the_git_data(world, world.default_data())
+    _write(world.base / "global-ignore", globally)
+    world.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.excludesFile",
+                     GIT_CONFIG_VALUE_0=str(world.base / "global-ignore"))
+    _write(world.folder / ".gitignore", gitignore)
+    _write(world.folder / "secret.md", "mine\n")
+
+    rc, result = world.init(None, "--fresh-history")
+
+    assert (rc, result["status"]) == (0, "fresh_history"), result
+    assert world.committed() == SEEDED_TREE
+    assert world.store("status", "--porcelain", "--untracked-files=all") == ""
 
 
 def test_a_fresh_history_where_the_history_is_there_is_refused(world):
@@ -685,7 +720,7 @@ def test_a_commit_that_fails_leaves_the_pointer_unset_and_the_same_command_compl
     rc, result = world.init()                                                     # the cause removed
 
     assert (rc, result["status"], result["pointer"], result["commits"]) == (0, "adopted", "set", 1), result
-    assert world.committed() == [".gitignore"]
+    assert (result["seeded"], world.committed()) == (STARTER, SEEDED_TREE)
     assert world.store("log", "--format=%s") == NEW_STORE
     assert world.store("status", "--porcelain", "--untracked-files=all") == ""
     assert world.pointer() == str(world.folder)
@@ -711,9 +746,9 @@ def test_a_fresh_history_that_fails_at_its_commit_is_completed_by_the_same_comma
 
     rc, result = world.init(None, "--fresh-history", cwd=copy)          # the same command
 
-    assert (rc, result["status"], result["files"], result["commits"]) == (0, "fresh_history", 2, 1), result
-    assert world.committed() == [".gitignore", "context.md"]
-    assert world.store("log", "--format=%s") == _fresh(2)
+    assert (rc, result["status"], result["files"], result["commits"]) == (0, "fresh_history", 5, 1), result
+    assert world.committed() == SEEDED_TREE
+    assert world.store("log", "--format=%s") == _fresh(5)
     assert world.store("status", "--porcelain", "--untracked-files=all") == ""
     assert world.pointer(copy) == str(world.folder)
 
@@ -737,8 +772,8 @@ def test_a_fresh_history_whose_git_init_fails_is_completed_by_the_same_command(w
 
     rc, result = world.init(None, "--fresh-history")
 
-    assert (rc, result["status"], result["files"]) == (0, "fresh_history", 1), result
-    assert world.committed() == [".gitignore"]
+    assert (rc, result["status"], result["files"]) == (0, "fresh_history", 5), result
+    assert world.committed() == SEEDED_TREE
 
 
 def test_a_failure_that_leaves_no_pointer_file_says_how_to_put_the_old_one_back(tmp_path):

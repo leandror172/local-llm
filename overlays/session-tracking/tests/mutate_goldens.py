@@ -618,6 +618,8 @@ XS_INSIDE = "test_a_folder_inside_the_project_is_refused_and_not_made"
 XS_OTHER_WORKTREE = "test_a_folder_inside_another_worktree_of_the_clone_is_refused"
 XS_GONE = "test_git_data_gone_is_refused_in_the_sentence_of_3_2_and_nothing_changes"
 XS_FRESH = "test_a_fresh_history_commits_every_file_of_the_folder_but_the_ignored_ones"
+XS_HIDDEN = "test_a_fresh_history_leaves_out_a_file_the_user_hides"
+XS_HIDDEN_ALL = _ids(XS_HIDDEN, "by-the-stores-gitignore", "by-one-with-a-bom-and-no-last-newline", "by-a-global-ignore")
 XS_FRESH_PRESENT = "test_a_fresh_history_where_the_history_is_there_is_refused"
 XS_POINTER_ELSEWHERE = "test_a_pointer_naming_another_existing_folder_is_refused_before_anything_is_made"
 XS_ENV = "test_session_tracking_root_in_the_environment_is_warned_about"
@@ -1280,6 +1282,34 @@ def _lf_config(messages: tuple, states: tuple) -> set:
 
 LF_NO_SUCH_ROLE, LF_NO_ARC_ROLE = ("a-role-no-register-defines",), ("no-arc-scoped-role",)
 LF_BOTH_MESSAGES = LF_NO_SUCH_ROLE + LF_NO_ARC_ROLE
+# ---- row 4.7: init seeds the starter into a store it creates; T-183 (test_store_starter.py) ----
+STORE_STARTER = "src/sessiontracking/store/starter.py"
+TSS = "test_store_starter.py"
+SD_SUMMARY = "test_a_new_store_prints_its_summary_and_an_empty_region_at_once"
+SD_ARC = "test_an_arc_starts_and_its_first_handoff_writes_both_kinds_of_region_and_a_task_in_each_file"
+SD_OUTSIDE = "test_a_handoff_outside_any_arc_files_a_task_and_the_next_one_ticks_it"
+SD_NOTHING = "test_init_seeds_nothing_into_a_store_it_adopts_or_gives_a_fresh_history"
+SD_ADOPTED = _ids(SD_NOTHING, "adopted-with-a-register", "adopted-without-one")
+SD_FRESH = _ids(SD_NOTHING, "fresh-history-with-a-register", "fresh-history-without-one")
+SD_FINISHED = "test_an_interrupted_creation_is_finished_by_the_same_command"
+SD_WRITTEN = "test_a_starter_file_an_interrupted_creation_lacks_is_written"
+SD_REFUSED = "test_an_unborn_store_holding_more_than_inits_own_files_is_refused_and_left_as_it_was"
+SD_STRAY = "test_a_stray_file_in_the_starter_folder_is_not_seeded"
+SD_LACKS = "test_a_starter_file_the_package_lacks_stops_init_before_anything_changes"
+SD_EXTERNAL = "test_under_an_external_store_a_project_path_with_a_space_shows_its_commits_and_its_dirty_file"
+SD_SCHEMA_1 = "test_under_schema_1_in_repo_the_git_steps_run_with_no_shell"
+SD_NO_COMMIT = "test_a_project_with_no_commit_still_prints_the_fallback"
+SD_NOT_UTF8 = "test_a_subject_that_is_not_utf8_is_shown_with_a_replacement_character"
+#: The re-run that finishes an interrupted creation (status `adopted`, the starter seeded).
+SD_COMPLETED = {SD_FINISHED, SD_WRITTEN}
+# row 4.7's mends (after review)
+SD_IGNORED = "test_under_a_global_ignore_of_md_and_yaml_files_init_an_arc_and_a_handoff_all_commit"
+SD_UNREADABLE = "test_a_starter_path_that_cannot_be_read_is_refused_and_left_as_it_was"
+SD_NOT_LISTED = "test_a_starter_path_git_does_not_list_is_refused_all_the_same"
+SD_HIDDEN = _ids(SD_NOT_LISTED, "an-edited-file-its-gitignore-hides", "an-empty-folder")
+SD_NO_SHELL = "test_the_git_steps_hand_git_an_argument_list_and_no_shell"
+SD_NO_GIT = "test_a_git_that_cannot_be_started_gives_the_steps_fallback"
+SD_PACKAGE_DATA = "test_the_package_data_rule_covers_every_starter_file"
 
 
 MUTATIONS = [
@@ -1435,8 +1465,10 @@ MUTATIONS = [
     ("F8 resume reads the log around fileio", STEPS,
      "    return _extract_next_section(fileio.read_text(log))\n", "    return _extract_next_section(log.read_text())\n",
      {"test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default"}, "test_console.py"),
+    # F9 re-anchored by row 4.7 (T-183): its test reaches git_log, which now runs through `run_git`, not `run_shell`
     ("F9 resume decodes command output in the platform encoding", STEPS,
-     'capture_output=True, encoding="utf-8", errors="replace",', "capture_output=True, text=True,",
+     'capture_output=True, encoding="utf-8",\n                                  errors="replace", env=git_environment())',
+     "capture_output=True, text=True,\n                                  env=git_environment())",
      {"test_st_resume_reads_utf8_tracking_files_under_a_non_utf8_default"}, "test_console.py"),
     ("F10 the git adapter decodes in the platform encoding", GITIO,
      '            encoding="utf-8",  # git', '            text=True,  # git',
@@ -3429,10 +3461,10 @@ MUTATIONS = [
     ("XS3 git init runs on the adopt path too", STORE_INIT,
      "    if planned.runs_git_init:\n        planned.folder.mkdir", "    if True:\n        planned.folder.mkdir",
      {XS_SECOND_RUN}, TXI),
-    ("XS4 the pointer is set before the store is made", STORE_INIT,
-     '        files, left_out = _make_the_store(planned)\n        commits = int(_git(planned.folder, "rev-list", "--count", '
+    ("XS4 the pointer is set before the store is made", STORE_INIT,   # re-anchored by row 4.7 (`made`)
+     '        made = _make_the_store(planned)\n        commits = int(_git(planned.folder, "rev-list", "--count", '
      '"HEAD").strip())\n        _set_the_pointer(clone, planned)\n',
-     '        _set_the_pointer(clone, planned)\n        files, left_out = _make_the_store(planned)\n        commits = '
+     '        _set_the_pointer(clone, planned)\n        made = _make_the_store(planned)\n        commits = '
      'int(_git(planned.folder, "rev-list", "--count", "HEAD").strip())\n',
      {XS_COMMIT_FAILS, XS_FRESH_COMMIT_FAILS}, TXI),
     ("XS5 --git-data is ignored", STORE_CLI,
@@ -3442,15 +3474,16 @@ MUTATIONS = [
       "test_a_relative_path_is_a_usage_error[git-data]"}, TXI),
     ("XS6 <repo> is the work tree's own folder name", STORE_INIT,
      "        return repo_name(self.common_dir)\n", "        return self.top.name\n", {XS_LINKED}, TXI),
-    ("XS7 a clone that tracks in-repo is pointed away", STORE_INIT,
-     "    if registry.is_file():\n", "    if False:\n", {XS_IN_REPO, XS_IN_REPO_SUBFOLDER}, TXI),
+    ("XS7 a clone that tracks in-repo is pointed away", STORE_INIT,   # re-anchored by row 4.7: a 2nd `if registry`
+     "    registry = _register_in_repo(clone, environ)\n    if registry.is_file():\n",
+     "    registry = _register_in_repo(clone, environ)\n    if False:\n", {XS_IN_REPO, XS_IN_REPO_SUBFOLDER}, TXI),
     ("XS8 a folder inside the repository is taken", STORE_INIT,
      "    tree = clone.work_tree_holding(external)\n    if tree is not None:\n",
      "    tree = clone.work_tree_holding(external)\n    if False:\n",
      _ids(XS_INSIDE, "inside", "itself") | {XS_OTHER_WORKTREE}, TXI),
     ("XS9 git data that is gone passes for present", STORE_LAYOUT,
-     "    if pointer is None or _exists(pointer.target):\n", "    if True:\n",
-     {XS_GONE, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS, XS_NEVER_TAKES}, TXI),
+     "    if pointer is None or _exists(pointer.target):\n", "    if True:\n",   # + KEEPS_HIDDEN: row 4.7's mends
+     {XS_GONE, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS, XS_NEVER_TAKES} | XS_HIDDEN_ALL, TXI),
     ("XS10 a lost history is replaced without the flag", STORE_INIT,
      "        if not fresh:\n            raise HistoryMissing(", "        if False:\n            raise HistoryMissing(",
      {XS_GONE}, TXI),
@@ -3458,11 +3491,11 @@ MUTATIONS = [
      "        if fresh:\n            raise FolderRefusal(_nothing_to_replace(folder))\n        return Decision.adopt(data)\n",
      "        return Decision.adopt(data)\n", {XS_FRESH_PRESENT}, TXI),
     ("XS12 an unborn store's files are left untracked without a word", STORE_INIT,
-     "    if not fresh:\n        _refuse_an_unborn_store_holding_files(folder.path)\n", "", {XS_FRESH_COMMIT_FAILS}, TXI),
-    ("XS13 a fresh history commits only the .gitignore", STORE_INIT,
+     "    _refuse_an_unborn_store_holding_files(folder, starter)\n", "", {XS_FRESH_COMMIT_FAILS}, TXI),   # row 4.7
+    ("XS13 a fresh history commits only the .gitignore", STORE_INIT,   # re-anchored by row 4.7 (`Made`)
      "    if planned.action == FRESH_HISTORY:\n        copies, warnings = _copies_to_leave_out(planned.folder)\n"
-     "        return _commit_everything_but(copies, planned.folder), warnings\n", "",
-     {XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
+     "        return Made(files=_commit_everything_but(copies, planned.folder), warnings=warnings)\n", "",
+     {XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS} | XS_HIDDEN_ALL, TXI),
     ("XS14 an existing .gitignore is not completed", STORE_INIT,
      "    if missing:\n", "    if False:\n", {XS_FRESH}, TXI),
     ("XS15 a pointer naming another existing folder is re-pointed", STORE_INIT,
@@ -3490,7 +3523,7 @@ MUTATIONS = [
      "        return Decision.create(", {"test_a_fresh_history_with_no_store_is_refused"}, TXI),
     ("XS23 the pointer never names this folder already", STORE_INIT,   # re-anchored by T-190 (`same_folder`)
      "    if same_folder(current, external):\n", "    if False:\n",
-     {XS_SECOND_RUN, XS_FRESH, XS_FRESH_INIT_FAILS, XS_OWN_DATA}, TXI),
+     {XS_SECOND_RUN, XS_FRESH, XS_FRESH_INIT_FAILS, XS_OWN_DATA} | XS_HIDDEN_ALL, TXI),
     ("XS24 a re-pointed clone is not told", STORE_INIT,
      "        return POINTER_REPOINTED, raw, [f\"", "        return POINTER_REPOINTED, raw, [] if True else [f\"",
      {XS_REPOINTED, XS_MOVED}, TXI),
@@ -3531,12 +3564,13 @@ MUTATIONS = [
     ("XS36 outside a work tree is not noticed", STORE_INIT,
      "    if top is None or top.returncode != 0 or not top.stdout.strip():\n", "    if top is None:\n",
      {"test_outside_any_work_tree_is_a_usage_error"}, TXI),
+    # XS37 re-anchored by row 4.7: the seeded sentence names no register; XS_FRESH's `next` names it
     ("XS37 the next step names the in-repo register", STORE_INIT,
-     "{Roots(clone.top, folder).registry}", "{Roots.in_repo_default(clone.top).registry}",
-     {"test_init_seeds_nothing_but_the_gitignore_and_says_what_the_store_still_needs"}, TXI),
+     "    registry = Roots(clone.top, folder).registry\n", "    registry = Roots.in_repo_default(clone.top).registry\n",
+     {XS_FRESH}, TXI),
     ("XS38 the folder must not exist yet", STORE_INIT,
      "        planned.folder.mkdir(parents=True, exist_ok=True)\n", "        planned.folder.mkdir(parents=True)\n",
-     {XS_EMPTY, XS_FRESH, XS_FRESH_INIT_FAILS, XS_FRESH_COMMIT_FAILS}, TXI),
+     {XS_EMPTY, XS_FRESH, XS_FRESH_INIT_FAILS, XS_FRESH_COMMIT_FAILS} | XS_HIDDEN_ALL, TXI),
     ("XS39 adopt plans a git init", STORE_INIT,
      "        return cls(ADOPTED, git_data, runs_git_init=False, first_commit=False)\n",
      "        return cls(ADOPTED, git_data, runs_git_init=True, first_commit=False)\n",
@@ -3547,7 +3581,7 @@ MUTATIONS = [
      {"test_a_failure_that_leaves_no_pointer_file_says_how_to_put_the_old_one_back"}, TXI),
     ("XS41 the dead pointer file is never removed", STORE_INIT,
      "    dot_git.unlink()\n", "    pass\n",
-     {XS_DEAD_POINTER_REMOVED, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS}, TXI),
+     {XS_DEAD_POINTER_REMOVED, XS_FRESH, XS_FRESH_COMMIT_FAILS, XS_FRESH_INIT_FAILS} | XS_HIDDEN_ALL, TXI),
     # step 3.1, review round — a folder whose git data is not a store's own; predicted before their first run
     # XS42 re-anchored in step 3.4 round 2: the detection moved to store/ownership.py, the refusal stayed here
     ("XS42 another repository's linked work tree is adopted", STORE_INIT,
@@ -4688,7 +4722,7 @@ MUTATIONS = [
      '    _git(folder, "add", "--all", "--", ".", *left_out)\n', '    _git(folder, "add", "--all")\n',
      FH_LEFT_OUT | {FH_STILL_SAID, FH_AGAIN, FH_LETTER_CASE}, TFH),
     ("FH2 the copies are left out without a word", STORE_INIT,
-     "                   planned.warnings + left_out, ", "                   planned.warnings, ",
+     "planned.warnings + made.warnings, ", "planned.warnings, ",   # re-anchored by row 4.7 (`made`)
      FH_LEFT_OUT | {FH_AGAIN, FH_UNREADABLE, FH_LETTER_CASE}, TFH),
     ("FH3 a name's characters are a pattern", STORE_INIT,
      ":(top,exclude,icase,literal)", ":(top,exclude,icase)", _ids(FH_COPY, "a-name-that-reads-as-a-pattern"), TFH),
@@ -5272,9 +5306,9 @@ MUTATIONS = [
     ("EX13 a lost history is replaced without the flag (XS10's drift)", STORE_INIT,
      "        if not fresh:\n            raise HistoryMissing(", "        if False:\n            raise HistoryMissing(",
      {EX_INIT_REFUSED, EX_PUT_BACK}, TEX),
-    ("EX14 a fresh history commits only the .gitignore (XS13's drift)", STORE_INIT,
+    ("EX14 a fresh history commits only the .gitignore (XS13's drift)", STORE_INIT,   # re-anchored by row 4.7
      "    if planned.action == FRESH_HISTORY:\n        copies, warnings = _copies_to_leave_out(planned.folder)\n"
-     "        return _commit_everything_but(copies, planned.folder), warnings\n", "",
+     "        return Made(files=_commit_everything_but(copies, planned.folder), warnings=warnings)\n", "",
      {EX_FRESH} | _ids(EX_STAGED_PROMOTED, "fresh-history") | _ids(EX_NEW_HANDOFF, "fresh-history"), TEX),
     ("EX15 the lost history's sentence is reworded", STORE_LAYOUT,
      'return (f"tracking history missing at {git_data}', 'return (f"tracking history lost at {git_data}',
@@ -5594,6 +5628,105 @@ MUTATIONS = [
      {LF_DISK_FAILS}, TLF),
     ("LF55 init asks a folder nobody can open though a setting names the root", STORE_INIT,
      "        resolve_roots(clone.top, environ=environ)\n", "        raise\n", {LF_INIT_ADOPTS}, TLF),
+    # ---- row 4.7 (AB-D33 (4)) and T-183 — every set predicted before its first run ----
+    ("SD1 a store init creates is seeded nothing", STORE_INIT,
+     "explicit or default_git_data(clone.name), starter_files())", "explicit or default_git_data(clone.name), {})",
+     {SD_SUMMARY, SD_ARC, SD_OUTSIDE, SD_STRAY, SD_LACKS, SD_EXTERNAL, SD_WRITTEN, SD_IGNORED, SD_UNREADABLE}
+     | SD_HIDDEN, TSS),
+    ("SD2 the starter is written but not committed", STORE_INIT,
+     "    names = (IGNORE_FILE, *starter)\n", "    names = (IGNORE_FILE,)\n",
+     {SD_SUMMARY, SD_ARC, SD_OUTSIDE, SD_STRAY, SD_IGNORED} | SD_COMPLETED | SD_HIDDEN, TSS),   # HIDDEN missed: nothing staged
+    ("SD3 a store init adopts is seeded", STORE_INIT,
+     "    if not planned.first_commit:\n        return Made()\n",
+     "    if not planned.first_commit:\n        return Made(seeded=_commit_the_new_store(planned.folder, starter_files()))\n",
+     SD_ADOPTED, TSS),
+    ("SD4 a fresh history is seeded", STORE_INIT,
+     "    if planned.action == FRESH_HISTORY:\n        copies, warnings = ",
+     "    if planned.action == FRESH_HISTORY:\n        _write_the_starter_files_the_folder_lacks(planned.folder, starter_files())\n"
+     "        copies, warnings = ", SD_FRESH, TSS),
+    ("SD5 the starter folder is walked instead of the list", STORE_STARTER,
+     "    return {name: _shipped_bytes(name) for name in STARTER_FILES}\n",
+     "    folder = resources.files(\"sessiontracking\").joinpath(*STARTER_FOLDER)\n"
+     "    return {name: _shipped_bytes(name) for name in sorted(\n"
+     "        path.relative_to(folder).as_posix() for path in folder.rglob(\"*\") if path.is_file())}\n",
+     {SD_STRAY, SD_LACKS, SD_IGNORED} | SD_COMPLETED, TSS),
+    ("SD6 a starter file the package lacks is noticed only once the store exists", STORE_STARTER,
+     "    except OSError as exc:\n        raise StarterMissing(", "    except OSError as exc:\n        return None\n        raise StarterMissing(",
+     {SD_LACKS}, TSS),
+    ("SD7 an unborn store holding the starter is refused as before the row", STORE_INIT,   # re-anchored: F6's rename
+     "              if path != IGNORE_FILE and not _holds_the_starters_bytes_or_nothing(folder / path, starter.get(path))]\n",
+     "              if path != IGNORE_FILE]\n", SD_COMPLETED, TSS),
+    ("SD8 a starter file is the starter's by its name alone", STORE_INIT,
+     "    return not os.path.lexists(path) or _bytes_of(path) == shipped\n", "    return True\n",
+     _ids(SD_REFUSED, "an-edited-starter-file") | {SD_UNREADABLE} | SD_HIDDEN, TSS),
+    ("SD9 a starter file is written only into a store holding none of them", STORE_INIT,
+     "    for name, data in starter.items():\n",
+     "    for name, data in (() if any(os.path.lexists(folder / other) for other in starter) else starter.items()):\n",
+     {SD_WRITTEN}, TSS),
+    ("SD10 the seeded sentence is chosen by the status", STORE_INIT,
+     "_what_init_says_next(clone, planned.folder, made.seeded)",
+     "_what_init_says_next(clone, planned.folder, made.seeded if planned.action == CREATED else ())",
+     SD_COMPLETED, TSS),
+    ("SD11 the register sentence is chosen by the status", STORE_INIT,
+     "_what_init_says_next(clone, planned.folder, made.seeded)",
+     "_what_init_says_next(clone, planned.folder if planned.action != FRESH_HISTORY else planned.folder / \"x\", "
+     "made.seeded)", SD_FRESH, TSS),   # the first run's set lacked fresh-history-without-one: the path moves too
+    ("SD12 a store with nothing seeded is always said to hold a register", STORE_INIT,
+     "    if registry.is_file():\n        return f\"The store holds a register",
+     "    if True:\n        return f\"The store holds a register",
+     _ids(SD_NOTHING, "adopted-without-one", "fresh-history-without-one"), TSS),
+    ("SD13 the answer has no `seeded`", STORE_CLI,
+     "    result[\"warnings\"] = list(outcome.warnings)\n",
+     "    result[\"warnings\"] = list(outcome.warnings)\n    del result[\"seeded\"]\n",
+     SD_ADOPTED | SD_FRESH | SD_COMPLETED | {SD_STRAY, SD_IGNORED}, TSS),
+    ("SD14 git_log is back on the shell", STEPS,
+     "    return ctx.run_git(\"log\", \"--oneline\", f\"-{step.count or 5}\")\n",
+     "    return ctx.run_shell(f\"git -C {ctx.repo_root} log --oneline -{step.count or 5}\")\n",
+     {SD_SUMMARY, SD_EXTERNAL, SD_SCHEMA_1, SD_NOT_UTF8, SD_NO_SHELL}, TSS),
+    ("SD15 git_status is back on the shell", STEPS,
+     "    return ctx.run_git(\"status\", \"-s\")\n", "    return ctx.run_shell(f\"git -C {ctx.repo_root} status -s\")\n",
+     {SD_EXTERNAL, SD_SCHEMA_1, SD_NO_SHELL}, TSS),
+    ("SD16 a git step that fails ends the summary", STEPS,
+     "            return \"\"\n        return proc.stdout if proc.returncode == 0 else \"\"\n",
+     "            return \"\"\n        proc.check_returncode()\n        return proc.stdout\n", {SD_NO_COMMIT}, TSS),
+    ("SD17 git's output is decoded strictly", STEPS,
+     "errors=\"replace\", env=git_environment())\n        except OSError:",
+     "errors=\"strict\", env=git_environment())\n        except OSError:", {SD_NOT_UTF8}, TSS),
+    # row 4.7's mends, after review — every set predicted before its first run
+    ("SD18 a store's .gitignore takes nothing back from a global ignore", STORE_INIT,
+     "TAKEN_BACK = (\"!*.md\", \"!*.yaml\")\n", "TAKEN_BACK = ()\n", {SD_IGNORED}, TSS),
+    ("SD19 a store's .gitignore takes back `*.md` alone", STORE_INIT,
+     "TAKEN_BACK = (\"!*.md\", \"!*.yaml\")\n", "TAKEN_BACK = (\"!*.md\",)\n", {SD_IGNORED}, TSS),
+    ("SD20 an existing .gitignore is given the taken-back lines too", STORE_INIT,
+     "missing = [line for line in IGNORED if line not in present]",
+     "missing = [line for line in IGNORE_LINES if line not in present]",
+     {XS_FRESH} | XS_HIDDEN_ALL,
+     TXI),
+    ("SD21 the unborn check asks git's list alone", STORE_INIT,
+     "for path in dict.fromkeys([*_changed_paths(folder), *starter])", "for path in _changed_paths(folder)",
+     SD_HIDDEN, TSS),
+    ("SD22 run_git goes through a shell, the path quoted", STEPS,
+     "proc = subprocess.run([\"git\", *args], cwd=self.repo_root, ",
+     "proc = subprocess.run(__import__(\"shlex\").join([\"git\", *args]), shell=True, cwd=self.repo_root, ",
+     {SD_NO_SHELL}, TSS),
+    ("SD23 a git that cannot be started ends the summary", STEPS,
+     "        except OSError:\n            return \"\"\n        return proc.stdout if proc.returncode",
+     "        except ValueError:\n            return \"\"\n        return proc.stdout if proc.returncode", {SD_NO_GIT}, TSS),
+    ("SD24 a starter path that cannot be read ends init in its errno", STORE_INIT,
+     "    try:\n        return path.read_bytes()\n    except OSError:\n        return None\n",
+     "    return path.read_bytes()\n", {SD_UNREADABLE} | _ids(SD_NOT_LISTED, "an-empty-folder"), TSS),
+    ("SD25 the package's bytes are written over an adopted store's own files", STORE_INIT,
+     "    if not planned.first_commit:\n        return Made()\n",
+     "    if not planned.first_commit:\n        [fileio.write_bytes(planned.folder / n, d) for n, d in "
+     "starter_files().items() if (planned.folder / n).exists()]\n        return Made()\n", SD_ADOPTED, TSS),
+    ("SD26 the package-data rule is gone", "pyproject.toml",
+     "[tool.setuptools.package-data]\nsessiontracking = [\"assets/**/*\"]\n", "", {SD_PACKAGE_DATA}, TSS),
+    ("SD27 the refusal does not say the starter files must hold the package's bytes", STORE_INIT,
+     "init's own starter files as the package ships them (", "init's own starter files (",
+     _ids(SD_REFUSED, "an-edited-starter-file", "a-foreign-file") | {SD_UNREADABLE} | SD_HIDDEN, TSS),
+    ("SD28 the lines appended to a .gitignore are joined to its last one", STORE_INIT,
+     "separator = b\"\" if not data or data.endswith(b\"\\n\") else b\"\\n\"", "separator = b\"\"",
+     _ids(XS_HIDDEN, "by-one-with-a-bom-and-no-last-newline"), TXI),
 ]
 
 

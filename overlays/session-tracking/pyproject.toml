@@ -3,7 +3,9 @@
 # The overlay installer (install-overlay.py) still places per-repo CONFIG and DOCS:
 # registry.yaml, resume.yaml, the starter templates, the CLAUDE.md section, SKILL.md,
 # and the run-handoff.sh shim. It no longer copies Python modules — that is this
-# package's job. See docs/plans/resume-config-steps.md § R-D9.
+# package's job. See docs/plans/resume-config-steps.md § R-D9. The package also ships
+# data files under src/sessiontracking/assets/ (AB-D7; see package-data below): the
+# schema-2 starter `st-tracking init --external` seeds into a store it creates (row 4.7).
 #
 # Install (editable, machine-local):
 #     uv tool install --editable overlays/session-tracking
@@ -42,6 +44,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# Everything under assets/ ships with the package (AB-D7): read at run time through
+# importlib.resources (store/starter.py), never by a path into this checkout.
+[tool.setuptools.package-data]
+sessiontracking = ["assets/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -104,6 +104,10 @@ def given_a_store_whose_history_is_gone(tmp_path: Path, engine: Path, *files: st
     assert made.returncode == 0, made.stdout + made.stderr
     data = Path(json.loads(made.stdout)["git_data"])
     data.rename(data.with_name("lost.git"))
+    aside = tmp_path / "seeded-aside"
+    aside.mkdir()
+    for seeded in set(world.store.iterdir()) - {world.store / ".git", world.store / ".gitignore"}:
+        seeded.rename(aside / seeded.name)   # init's starter files leave the store, moved: the world holds its own
     for name, text in {"context.md": CONTEXT, REGISTRY: register, **{name: "x\n" for name in files}}.items():
         if text is not None:
             _write(world.store / name, text)

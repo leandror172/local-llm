@@ -4,9 +4,14 @@ ARC-D9, ARC-D16, AB-D11, AB-D25).
 What a folder is decides what init does (``layout.classify_folder``):
 
 - absent or empty → **created**: the folder (and the git data's parent), ``git init -b main
-  --separate-git-dir=<data>``, a ``.gitignore`` holding ``local/`` and ``*.st-tmp``, one commit of it;
+  --separate-git-dir=<data>``, a ``.gitignore`` holding ``!*.md``, ``!*.yaml``, ``local/`` and ``*.st-tmp``
+  and the starter's files (``starter.starter_files``: a schema-2 register, ``resume.yaml``, ``context.md``,
+  ``tasks.md``; row 4.7, AB-D33 (4)), one commit of them. The first two lines take the store's files back
+  from a global ignore of the user's; a ``.gitignore`` that is there already gets the other two alone;
 - a store whose git data is there → **adopted**: never ``git init`` — the pointer only, plus the
-  first commit when an earlier run stopped before it;
+  first commit when an earlier run stopped before it. A store with no commit yet is a creation to
+  finish: it may hold its ``.gitignore`` and starter files with the package's bytes, nothing else; the
+  starter files it lacks are written and that first commit holds them all;
 - a store whose git data is gone → refused in 3.2's sentence; with ``--fresh-history`` its dead
   one-line pointer file is replaced and a new history starts over EVERY file the folder holds (the one
   place init stages everything: an untracked tracking file would fail the handoff's clean-tree check) —
@@ -21,7 +26,11 @@ What a folder is decides what init does (``layout.classify_folder``):
 **nothing is undone**: a step that fails reports what exists and the same command completes it — the
 steps converge, because a run stopped part-way leaves a state the next run reads as "a store with no
 commit yet" and finishes. **The clone's pointer is set LAST**, so a failed run never leaves a clone
-pointing at a half-made store. init seeds no register, resume.yaml, context or task file (AB-D25).
+pointing at a half-made store. **The starter is seeded only by a first commit that is no fresh
+history:** never into a store init adopts with a commit, and never under ``--fresh-history`` — what
+those hold is the user's. The package's starter is read while planning, so a file it lacks stops init
+before anything changes. What init says ``next`` is chosen by what is true of the store: the files
+seeded, else whether a register is there.
 
 The git data defaults to ``layout.default_git_data(<repo>)``; init never takes git data that exists
 (``git init --separate-git-dir`` silently JOINS two folders given one path — measured, AB-D25) and
@@ -33,9 +42,9 @@ from __future__ import annotations
 
 import os
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Mapping, Optional, Sequence, Tuple
+from typing import Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from sessiontracking import fileio
 from sessiontracking.conflicts import ConflictedCopy, CopiesUnknown, conflicted_copies, warnings_of
@@ -50,9 +59,13 @@ from sessiontracking.store.layout import (
     DOT_GIT, Folder, FolderKind, GitdirFile, classify_folder, default_git_data, history_missing_message,
     read_gitdir_file, repo_name,
 )
+from sessiontracking.store.starter import starter_files
 
 IGNORE_FILE = ".gitignore"
-IGNORE_LINES = ("local/", "*.st-tmp")
+#: Taken back first: a repository's own .gitignore outranks a global ignore that may hide the store's files.
+TAKEN_BACK = ("!*.md", "!*.yaml")
+IGNORED = ("local/", "*.st-tmp")
+IGNORE_LINES = (*TAKEN_BACK, *IGNORED)
 NEW_STORE_SUBJECT = "chore(session-tracking): a new tracking store"
 FRESH_SUBJECT = "chore(session-tracking): a fresh history over {count} existing files"
 UNSET_LINE = f"git config --local --unset {GIT_CONFIG_KEY}"
@@ -148,6 +161,7 @@ class Plan:
     pointer: str                      # POINTER_SET / POINTER_UNCHANGED / POINTER_REPOINTED
     old_pointer: Optional[str]
     warnings: Tuple[str, ...]
+    starter: Mapping[str, bytes] = field(default_factory=dict)   # what the first commit seeds; empty: nothing
 
 
 def plan(clone: Clone, external: Path, *, git_data: Optional[Path], fresh_history: bool,
@@ -163,7 +177,8 @@ def plan(clone: Clone, external: Path, *, git_data: Optional[Path], fresh_histor
     _refuse_a_clone_that_tracks_in_repo(clone, external, environ)
     pointer, old, warnings = _plan_pointer(clone, external)
     return Plan(decision.action, external, decision.git_data, decision.runs_git_init, decision.first_commit,
-                decision.replaces, pointer, old, tuple(warnings + _environment_warnings(environ, external)))
+                decision.replaces, pointer, old, tuple(warnings + _environment_warnings(environ, external)),
+                decision.starter)
 
 
 @dataclass(frozen=True)
@@ -174,10 +189,11 @@ class Decision:
     runs_git_init: bool
     first_commit: bool
     replaces: Optional[GitdirFile] = None
+    starter: Mapping[str, bytes] = field(default_factory=dict)
 
     @classmethod
-    def create(cls, git_data: Path) -> "Decision":
-        return cls(CREATED, git_data, runs_git_init=True, first_commit=True)
+    def create(cls, git_data: Path, starter: Mapping[str, bytes]) -> "Decision":
+        return cls(CREATED, git_data, runs_git_init=True, first_commit=True, starter=starter)
 
     @classmethod
     def replace_the_lost_history(cls, git_data: Path, dead_pointer: GitdirFile) -> "Decision":
@@ -188,15 +204,19 @@ class Decision:
         return cls(ADOPTED, git_data, runs_git_init=False, first_commit=False)
 
     @classmethod
-    def finish_the_first_commit(cls, git_data: Path, *, everything: bool) -> "Decision":
-        return cls(FRESH_HISTORY if everything else ADOPTED, git_data, runs_git_init=False, first_commit=True)
+    def finish_the_fresh_history(cls, git_data: Path) -> "Decision":
+        return cls(FRESH_HISTORY, git_data, runs_git_init=False, first_commit=True)
+
+    @classmethod
+    def finish_the_creation(cls, git_data: Path, starter: Mapping[str, bytes]) -> "Decision":
+        return cls(ADOPTED, git_data, runs_git_init=False, first_commit=True, starter=starter)
 
 
 def _decide(clone: Clone, folder: Folder, explicit: Optional[Path], fresh: bool) -> Decision:
     if folder.kind in (FolderKind.ABSENT, FolderKind.EMPTY):
         if fresh:
             raise FolderRefusal(_nothing_to_replace(folder))
-        return Decision.create(explicit or default_git_data(clone.name))
+        return Decision.create(explicit or default_git_data(clone.name), starter_files())
     if folder.kind is FolderKind.STORE_DATA_GONE:
         if not fresh:
             raise HistoryMissing(history_missing_message(folder.path, folder.pointer.target))
@@ -217,9 +237,18 @@ def _decide_for_a_store(folder: Folder, explicit: Optional[Path], fresh: bool) -
         if fresh:
             raise FolderRefusal(_nothing_to_replace(folder))
         return Decision.adopt(data)
-    if not fresh:
-        _refuse_an_unborn_store_holding_files(folder.path)
-    return Decision.finish_the_first_commit(data, everything=fresh)
+    return _finish_an_unborn_store(folder.path, data, fresh)
+
+
+def _finish_an_unborn_store(folder: Path, data: Path, fresh: bool) -> Decision:
+    """A store with no commit yet: an earlier run stopped before its first commit. Under ``--fresh-history``
+    every file is the new history's; else it is a creation to finish, which holds nothing but its
+    ``.gitignore`` and the starter's files as the package ships them (row 4.7)."""
+    if fresh:
+        return Decision.finish_the_fresh_history(data)
+    starter = starter_files()
+    _refuse_an_unborn_store_holding_files(folder, starter)
+    return Decision.finish_the_creation(data, starter)
 
 
 _DATA_ELSEWHERE = "init never moves a store's git data"
@@ -304,13 +333,31 @@ def _refuse_git_data_with_a_work_tree_of_its_own(folder: Path) -> None:
             f"Name another folder.")
 
 
-def _refuse_an_unborn_store_holding_files(folder: Path) -> None:
-    others = [path for path in _changed_paths(folder) if path != IGNORE_FILE]
+def _refuse_an_unborn_store_holding_files(folder: Path, starter: Mapping[str, bytes]) -> None:
+    others = [path for path in dict.fromkeys([*_changed_paths(folder), *starter])
+              if path != IGNORE_FILE and not _holds_the_starters_bytes_or_nothing(folder / path, starter.get(path))]
     if others:
         raise FolderRefusal(
-            f"{folder} is a tracking store that has no commit yet and holds files besides its .gitignore "
-            f"({_some(others)}) — an earlier init stopped before its first commit. Run with --fresh-history to "
-            f"start the history over them, or move them out and run again.")
+            f"{folder} is a tracking store that has no commit yet and holds files besides its .gitignore and "
+            f"init's own starter files as the package ships them ({_some(others)}) — an earlier init stopped "
+            f"before its first commit. Run with --fresh-history to start the history over them, or move them out "
+            f"and run again.")
+
+
+def _holds_the_starters_bytes_or_nothing(path: Path, shipped: Optional[bytes]) -> bool:
+    """Whether ``path`` holds the package's bytes for it, or nothing yet. ``shipped`` is ``None`` for a path
+    that is no starter file."""
+    if shipped is None:
+        return False
+    return not os.path.lexists(path) or _bytes_of(path) == shipped
+
+
+def _bytes_of(path: Path) -> Optional[bytes]:
+    """The file's bytes; ``None`` when it cannot be read."""
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
 
 
 def _refuse_a_clone_that_tracks_in_repo(clone: Clone, external: Path, environ: Mapping[str, str]) -> None:
@@ -372,23 +419,33 @@ class Outcome:
     git_data: Path
     pointer: str
     commits: int
+    seeded: Tuple[str, ...]
     warnings: Tuple[str, ...]
     next: str
     files: Optional[int] = None
     replaced_pointer: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class Made:
+    """What the store's steps did: the starter files the first commit seeded, the number of files a fresh
+    history committed (``None`` for any other run) and what is said of the files it left out."""
+    seeded: Tuple[str, ...] = ()
+    files: Optional[int] = None
+    warnings: Tuple[str, ...] = ()
+
+
 def carry_out(clone: Clone, planned: Plan) -> Outcome:
     """Make the store as planned, then set the pointer — LAST. A failing step raises ``InitFailed``."""
     try:
-        files, left_out = _make_the_store(planned)
+        made = _make_the_store(planned)
         commits = int(_git(planned.folder, "rev-list", "--count", "HEAD").strip())
         _set_the_pointer(clone, planned)
     except (GitStepFailed, OSError) as exc:
         raise InitFailed(_what_exists_now(planned, exc)) from exc
-    return Outcome(planned.action, planned.folder, planned.git_data, planned.pointer, commits,
-                   planned.warnings + left_out, _what_the_store_still_needs(clone, planned.folder), files,
-                   planned.replaces.line if planned.replaces else None)
+    return Outcome(planned.action, planned.folder, planned.git_data, planned.pointer, commits, made.seeded,
+                   planned.warnings + made.warnings, _what_init_says_next(clone, planned.folder, made.seeded),
+                   made.files, planned.replaces.line if planned.replaces else None)
 
 
 def init_external(start: Path, external: Path, *, git_data: Optional[Path] = None, fresh_history: bool = False,
@@ -398,8 +455,8 @@ def init_external(start: Path, external: Path, *, git_data: Optional[Path] = Non
     return carry_out(clone, plan(clone, external, git_data=git_data, fresh_history=fresh_history, environ=environ))
 
 
-def _make_the_store(planned: Plan) -> Tuple[Optional[int], Tuple[str, ...]]:
-    """The store's steps; the number of files a fresh history committed, else ``None`` — and its warnings."""
+def _make_the_store(planned: Plan) -> Made:
+    """The store's steps, and what they did."""
     if planned.runs_git_init:
         planned.folder.mkdir(parents=True, exist_ok=True)
         planned.git_data.parent.mkdir(parents=True, exist_ok=True)   # git init refuses a missing parent
@@ -407,13 +464,12 @@ def _make_the_store(planned: Plan) -> Tuple[Optional[int], Tuple[str, ...]]:
             _remove_the_dead_pointer(planned.folder, planned.replaces)
         _git(planned.folder, "init", "-q", "-b", "main", f"--separate-git-dir={planned.git_data}", str(planned.folder))
     if not planned.first_commit:
-        return None, ()
+        return Made()
     _ensure_ignored(planned.folder)
     if planned.action == FRESH_HISTORY:
         copies, warnings = _copies_to_leave_out(planned.folder)
-        return _commit_everything_but(copies, planned.folder), warnings
-    _commit_the_gitignore(planned.folder)
-    return None, ()
+        return Made(files=_commit_everything_but(copies, planned.folder), warnings=warnings)
+    return Made(seeded=_commit_the_new_store(planned.folder, planned.starter))
 
 
 def _remove_the_dead_pointer(folder: Path, expected: GitdirFile) -> None:
@@ -427,23 +483,42 @@ def _remove_the_dead_pointer(folder: Path, expected: GitdirFile) -> None:
 
 
 def _ensure_ignored(folder: Path) -> None:
-    """``.gitignore`` holds ``IGNORE_LINES``: written when absent, else the missing lines appended — what
-    is there is kept byte for byte."""
+    """``.gitignore`` is there and ignores ``IGNORED``: written with ``IGNORE_LINES`` when absent, else the ``IGNORED``
+    lines it lacks are appended — what is there is kept byte for byte. ``TAKEN_BACK`` goes into a new file alone: in
+    one the user wrote it would take back files they hide, and a fresh history would commit them."""
     path = folder / IGNORE_FILE
     if not os.path.lexists(path):
-        fileio.write_text(path, "".join(f"{line}\n" for line in IGNORE_LINES))
+        fileio.write_text(path, _as_lines(IGNORE_LINES))
         return
     data = path.read_bytes()
     present = {line.strip() for line in data.decode("utf-8", errors="replace").splitlines()}
-    missing = [line for line in IGNORE_LINES if line not in present]
+    missing = [line for line in IGNORED if line not in present]
     if missing:
         separator = b"" if not data or data.endswith(b"\n") else b"\n"
-        fileio.write_bytes(path, data + separator + "".join(f"{line}\n" for line in missing).encode("utf-8"))
+        fileio.write_bytes(path, data + separator + _as_lines(missing).encode("utf-8"))
 
 
-def _commit_the_gitignore(folder: Path) -> None:
-    _git(folder, "add", "--", IGNORE_FILE)
-    _git(folder, "commit", "-q", "-m", NEW_STORE_SUBJECT, "--", IGNORE_FILE)
+def _as_lines(lines: Iterable[str]) -> str:
+    return "".join(f"{line}\n" for line in lines)
+
+
+def _commit_the_new_store(folder: Path, starter: Mapping[str, bytes]) -> Tuple[str, ...]:
+    """The new store's first commit: its ``.gitignore`` and the starter's files, each one the folder lacks
+    written first (``plan`` proved any already there the starter's own). The starter paths it committed."""
+    _write_the_starter_files_the_folder_lacks(folder, starter)
+    names = (IGNORE_FILE, *starter)
+    _git(folder, "add", "--", *names)
+    _git(folder, "commit", "-q", "-m", NEW_STORE_SUBJECT, "--", *names)
+    return tuple(starter)
+
+
+def _write_the_starter_files_the_folder_lacks(folder: Path, starter: Mapping[str, bytes]) -> None:
+    """Each starter file not in ``folder`` yet, created with the package's bytes — never over a file."""
+    for name, data in starter.items():
+        path = folder / name
+        if not os.path.lexists(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fileio.create_text(path, data.decode(fileio.ENCODING))
 
 
 def _copies_to_leave_out(folder: Path) -> Tuple[Sequence[ConflictedCopy], Tuple[str, ...]]:
@@ -474,9 +549,24 @@ def _set_the_pointer(clone: Clone, planned: Plan) -> None:
         _git(clone.top, "config", "--local", GIT_CONFIG_KEY, str(planned.folder))
 
 
-def _what_the_store_still_needs(clone: Clone, folder: Path) -> str:
-    return (f"The store holds no register yet: it needs a schema-2 register at {Roots(clone.top, folder).registry} "
-            f"(the install's job, a later phase). Until then this clone's st-* commands find no register there.")
+def _what_init_says_next(clone: Clone, folder: Path, seeded: Sequence[str]) -> str:
+    """Chosen by what is true of the store (T-216): the starter files it was given, else whether it holds
+    a register — never by the status."""
+    registry = Roots(clone.top, folder).registry
+    if seeded:
+        return (f"The store starts with {_in_words(seeded)}. `st-resume` prints where things stand; `st-arc start "
+                f"<name> --key <KEY>` opens a line of work. The files are yours to change; commit what you change "
+                f"by hand, since a handoff refuses to write into a file that has uncommitted changes.")
+    if registry.is_file():
+        return f"The store holds a register, `{registry}`; init did not change it."
+    return (f"The store holds no register: this clone's st-* commands find none at `{registry}`. init puts the "
+            f"starter files only into a store it creates; this one needs a schema-2 register and a resume.yaml of "
+            f"its own.")
+
+
+def _in_words(names: Sequence[str]) -> str:
+    """``a``, ``a and b``, ``a, b and c``."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _what_exists_now(planned: Plan, exc: BaseException) -> str:

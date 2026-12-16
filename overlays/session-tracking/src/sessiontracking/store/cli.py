@@ -4,18 +4,22 @@
 adopts the store at ``--external`` and points this clone at it (``store/init.py`` says how). A later
 step adds ``install``. ``--repo-root`` names the project; without it, the work tree the command runs
 in — its top, never the folder it happens to run from. ``--external`` and ``--git-data`` are read as
-a configured root is (AB-D11): absolute, a leading ``~`` expanded, a relative path refused.
+a configured root is (AB-D11): absolute, a leading ``~`` expanded, a relative path refused. A new
+store's ``.gitignore`` holds ``!*.md`` and ``!*.yaml`` first — a global ignore of the user's cannot
+hide the store's files — then ``local/`` and ``*.st-tmp``.
 
 Output: ONE JSON object on stdout, as ``st-arc``'s writing subcommands print. A success carries
 ``status``, ``root``, ``git_data``, ``pointer`` (``set`` / ``unchanged`` / ``repointed``),
-``commits``, ``warnings``, ``next``; ``fresh_history`` adds ``files`` (how many the new history's
-commit holds) and ``replaced_pointer`` (the dead pointer file's line, ``null`` when an earlier run had
-already replaced it). Every refusal is ``status`` + ``reason``. Exit codes and statuses:
+``commits``, ``seeded`` (the starter files the store's first commit was given — empty when none: an
+adopted store with a commit, or a fresh history), ``warnings``, ``next`` (chosen by what the store
+holds); ``fresh_history`` adds ``files`` (how many the new history's commit holds) and
+``replaced_pointer`` (the dead pointer file's line, ``null`` when an earlier run had already replaced
+it). Every refusal is ``status`` + ``reason``. Exit codes and statuses:
 
 ====  ==========================  =================================================================
 exit  status                      meaning
 ====  ==========================  =================================================================
-0     ``created``                 a new store: git data, ``.gitignore``, one commit; the pointer set
+0     ``created``                 a new store: git data, ``.gitignore`` and the starter, one commit
 0     ``adopted``                 an existing store: the pointer (and a missing first commit)
 0     ``fresh_history``           a store whose git data was gone, given a new history
 1     ``folder_error``            the folder is no store init may make or adopt
@@ -23,7 +27,7 @@ exit  status                      meaning
 1     ``history_missing``         the store's git data is gone (see ``--fresh-history``)
 1     ``pointer_error``           this clone's pointer, or its in-repo tracking, is in the way
 1     ``failed``                  a step failed after init began; nothing undone — run it again
-1     ``internal_tool_bug``       a defect in this package: report it
+1     ``internal_tool_bug``       a defect in this package (a starter file it lacks): report it
 2     ``error``                   usage, a relative path, not inside a git work tree
 ====  ==========================  =================================================================
 """
