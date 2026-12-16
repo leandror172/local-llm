@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from sessiontracking import fileio
 from sessiontracking.entry import EntryError, number_of, parse_entry
 from sessiontracking.gitenv import git_environment
+from sessiontracking.roots import relative_parts
 from sessiontracking.register import LocatorError, locate
 from sessiontracking.register.locator import REF_PREFIX
 
@@ -114,17 +115,48 @@ def _require_role(ctx: "Context", name: str) -> Dict[str, Any]:
     with the fix. (An absent *block* inside a present file is not; see _region_interior.)"""
     role = ctx.register.get(name)
     if role is None:
+        register, resume_config = config_files_named(ctx)
         raise StepError(
             f"resume step names register role {name!r}, which this repo's register does "
-            f"not define. Either add it to .claude/handoff/registry.yaml:\n"
+            f"not define. Either add it to {register}:\n"
             f"  {name}:\n"
             f"    file: <path-to-the-file-holding-the-block>\n"
             f"    locator: {{type: ref_block, key: {name}}}\n"
             f"    write_mode: nomodel\n"
             f"    used_by: [read]\n"
-            f"...or drop the step from .claude/resume.yaml if this repo has no such block."
+            f"...or drop the step from {resume_config} if this repo has no such block."
         )
     return role
+
+
+#: What the config messages name when the ``Context`` was built without the files it loaded (three older test
+#: helpers build one so): the default root's, as every message did before T-171.
+UNNAMED_REGISTER, UNNAMED_RESUME_CONFIG = ".claude/handoff/registry.yaml", ".claude/resume.yaml"
+
+
+@dataclass(frozen=True)
+class LoadedFiles:
+    """The register a summary LOADED and the resume.yaml it READ — as ``cli`` resolved them, ``--registry``,
+    ``--config`` and resume.yaml's ``registry:`` included — which the config messages name (T-161)."""
+    registry: Path
+    resume_config: Path
+
+
+def config_files_named(ctx: "Context") -> Tuple[str, str]:
+    """``(the register, the resume.yaml)`` as a config message names them: the files ``ctx.loaded_from`` holds, each
+    relative to the project when it lies inside it (``as_the_project_names``), else absolute — or, for a context
+    built without them, the default root's (``UNNAMED_REGISTER``, ``UNNAMED_RESUME_CONFIG``)."""
+    if ctx.loaded_from is None:
+        return UNNAMED_REGISTER, UNNAMED_RESUME_CONFIG
+    loaded, project = ctx.loaded_from, ctx.repo_root
+    return as_the_project_names(loaded.registry, project), as_the_project_names(loaded.resume_config, project)
+
+
+def as_the_project_names(path: Path, project: Path) -> str:
+    """``path`` relative to ``project``, its parts joined by ``/`` on every system, when it lies inside it by
+    identity (``roots.relative_parts``); else ``path`` made absolute."""
+    parts = relative_parts(path, project)
+    return str(Path(path).absolute()) if parts is None else "/".join(parts)
 
 
 def _region_interior(role: Dict[str, Any], target: Path) -> str:
@@ -285,7 +317,7 @@ def _require_an_arc_next_role(ctx: "Context", name: str) -> Dict[str, Any]:
             else f"which is `scope: {role.get('scope')}`, not an arc's")
     raise StepError(
         f"resume step log_next names register role {name!r}, {what}. {_AN_ARCS_NEXT_IS} name the "
-        f"`scope: arc` role that holds an arc's Next — {_arc_scoped_roles(ctx.register)}."
+        f"`scope: arc` role that holds an arc's Next — {_arc_scoped_roles(ctx)}."
     )
 
 
@@ -293,14 +325,15 @@ def _next_not_shown(ctx: "Context") -> str:
     """The line a `log_next` step with no ``role:`` prints for an arc, in its Next's place."""
     return (f"(arc {ctx.arc!r} keeps its Next in its context file, and this log_next step names no role to "
             f"read it from: add `role:` naming the arc-scoped role that holds it — "
-            f"{_arc_scoped_roles(ctx.register)})")
+            f"{_arc_scoped_roles(ctx)})")
 
 
-def _arc_scoped_roles(register: Dict[str, Any]) -> str:
-    """The register's ``scope: arc`` roles, said for someone choosing one."""
-    names = sorted(name for name, role in register.items() if role.get("scope") == "arc")
+def _arc_scoped_roles(ctx: "Context") -> str:
+    """The register's ``scope: arc`` roles, said for someone choosing one — or, with none, where to add one: the
+    register that was loaded (``config_files_named``)."""
+    names = sorted(name for name, role in ctx.register.items() if role.get("scope") == "arc")
     if not names:
-        return "this register has no arc-scoped role: add one to .claude/handoff/registry.yaml"
+        return f"this register has no arc-scoped role: add one to {config_files_named(ctx)[0]}"
     return f"this register's arc-scoped roles: {', '.join(names)}"
 
 
@@ -469,11 +502,14 @@ class Context:
     (``cli._build_context``) and carried here for the two generated views. False under an external
     tracking root. The default is the in-repo answer, as ``files_root``'s is the in-repo root: a context
     built with neither is in-repo.
+    ``loaded_from`` (T-171; ``LoadedFiles``): the register and the resume.yaml ``cli`` loaded, which the config
+    messages name (``config_files_named``); ``None`` — a context built without them — names the default root's.
     """
 
     def __init__(self, repo_root: Path, register: Dict[str, Any], date: str, *,
                  files_root: Optional[Path] = None, arc: Optional[str] = None, sessions: Optional[Path] = None,
-                 arc_on_ref=None, refs_hold_arcs: bool = True):
+                 arc_on_ref=None, refs_hold_arcs: bool = True, loaded_from: Optional[LoadedFiles] = None):
+        self.loaded_from = loaded_from
         self.repo_root = repo_root
         self.register = register
         self.date = date

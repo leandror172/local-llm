@@ -40,7 +40,7 @@ the bash variant is a strict xfail.
 ``<sha>..HEAD`` therefore holds that handoff's commit, which is dropped for touching ONLY files a
 handoff writes — never for its subject, so commit wording is free to change. Those files are the
 register's: a shared role's file, and anything under the layout's ``arcs/`` or ``sessions/`` folders
-(AB-D20 (6)). Not the whole tracking root, as first built: at the default root that is ``.claude/``,
+(AB-D20 (6)). Not the whole tracking root, as first built: in-repo that root may be ``.claude/``,
 which also holds hooks, tools, skills and the index, and a commit that changes only those is work. It also fixes what
 AB-D1 left alone: a newer FOREIGN handoff arriving through a merge is no longer the boundary. The
 record is used only when it is an ancestor of HEAD — ``git log <sha>..HEAD`` does not fail on a

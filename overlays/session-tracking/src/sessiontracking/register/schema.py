@@ -55,7 +55,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 #: Every schema this package can PARSE. What a caller can RUN is its own ``schemas=``.
@@ -105,13 +105,17 @@ class Register(dict):
 
     **``.version`` does not survive a plain copy:** ``dict(r)``, ``r.copy()`` and a comprehension
     return a ``dict``. Pass the ``Register`` itself; never recover the version with a ``getattr``
-    default. Equality ignores it too — a ``Register`` equals a ``dict`` with the same roles.
+    default. ``.loaded_from`` (T-171), the file it was loaded from, is shed the same way. Equality
+    ignores both — a ``Register`` equals a ``dict`` with the same roles.
     """
 
     def __init__(self, roles: Mapping[str, Any], *, version: int, layout: Optional[Layout] = None,
-                 task_key: Optional[str] = None) -> None:
+                 task_key: Optional[str] = None, loaded_from: Optional[Path] = None) -> None:
         super().__init__(roles)
         self.version = version
+        #: The file ``load_register`` read — by name, or the tracking root's own (AB-D33 (6)); ``None`` for a
+        #: ``Register`` built by hand.
+        self.loaded_from = loaded_from
         #: Schema 2's folder names (the defaults unless given); ``None`` under schema 1, which has
         #: neither arcs nor entry folders. Shed by a plain copy, exactly as ``.version`` is.
         self.layout = (layout or Layout()) if version == 2 else None
@@ -246,7 +250,8 @@ def instantiate(register: Register, arc: str) -> Register:
             # (separators, '.', '..', empty, braces), so a re-check could never fire.
             role["file"] = _filled(role["file"], arc)
         roles[name] = role
-    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)
+    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key,
+                    loaded_from=register.loaded_from)
 
 
 # ---- task files (AB-D21 (3)): found by write_mode checkoff, never by a role name -----------------

@@ -33,6 +33,11 @@ opens with one ``!`` line for the copies a handoff from here would refuse — ``
 handoff's own sentence — and one for the others. Where git cannot say what it tracks (no repository) it prints
 without those lines. ``--region`` refuses a copy of the fetched role's own file
 (``region.fetch_region``).
+
+**Two registers (T-171; AB-D33 (1)).** Where the lookup took ``.tracking/`` and ``.claude/`` holds a register too,
+the summary's FIRST line says so (``_unread_register_lines``), before the store's and the copies' lines; ``--region``
+does not (the user's ruling). The config messages name the register loaded and the resume.yaml read
+(``steps.LoadedFiles``, carried on the ``Context`` from ``_render``; T-161).
 """
 
 import argparse
@@ -51,7 +56,7 @@ from sessiontracking.conflicts import (
     warnings_of,
 )
 from sessiontracking.roots import (
-    Roots, RootError, check_v1_register_fits, register_root, resolve_roots, work_tree_top,
+    Roots, RootError, check_v1_register_fits, register_root, resolve_roots, unread_register_warnings, work_tree_top,
 )
 from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
@@ -62,7 +67,7 @@ from .arcref import ArcRefRefusal, arc_on_a_ref
 from .arcwhere import where_lines
 from .config import ResumeConfigError, load_resume_config
 from .region import FETCH_SCHEMAS, RegionFetchError, fetch_region
-from .steps import Context, StepError, render
+from .steps import Context, LoadedFiles, StepError, render
 
 
 #: The register schemas the summary runs.
@@ -125,24 +130,27 @@ def _arc_named(args):
     return args.arc_name if args.arc_name is not None else args.arc
 
 
-def _build_context(args, roots: Roots, registry_path: Path, arc, *, finding: Optional[StoreFinding]) -> Context:
+def _build_context(args, roots: Roots, loaded: LoadedFiles, arc, *, finding: Optional[StoreFinding]) -> Context:
+    """The summary's context; ``loaded`` — the register to load and the resume.yaml read — is carried on it for the
+    config messages to name (T-161)."""
     date = args.date or datetime.date.today().isoformat()
-    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)
+    register = _fitting_register(roots, loaded.registry, schemas=SUMMARY_SCHEMAS, finding=finding)
     _refuse_another_work_trees_root(finding)
     if register.version == 1:
         if arc is not None:
             instantiate(register, arc)  # refuses: arcs need register schema 2
-        return Context(roots.project, register, date)
+        return Context(roots.project, register, date, loaded_from=loaded)
     root = register_root(roots, register)
     arcs_on_refs = refs_hold_arcs(roots)  # THE one answer, asked ONCE, here where the roots are known
     if arc is None:
         return Context(roots.project, register, date, files_root=root, refs_hold_arcs=arcs_on_refs,
-                       sessions=root / shared_sessions_folder(register))
+                       sessions=root / shared_sessions_folder(register), loaded_from=loaded)
     return _arc_context(roots, register, arc_name_as_its_folder_spells(roots, register, arc), date, root=root,
-                        arcs_on_refs=arcs_on_refs)
+                        arcs_on_refs=arcs_on_refs, loaded=loaded)
 
 
-def _arc_context(roots: Roots, register, arc: str, date: str, *, root: Path, arcs_on_refs: bool) -> Context:
+def _arc_context(roots: Roots, register, arc: str, date: str, *, root: Path, arcs_on_refs: bool,
+                 loaded: LoadedFiles) -> Context:
     """The summary's context for ``arc`` — named as its folder spells it (``keys.arc_name_as_its_folder_spells``;
     T-194, AB-D31 (4)), so its header and every line say the folder's name, in whatever letter case it was typed.
     ``root`` is the tracking root the register's files hang off; ``arcs_on_refs`` the summary's one answer."""
@@ -150,7 +158,7 @@ def _arc_context(roots: Roots, register, arc: str, date: str, *, root: Path, arc
     arc_file = root / arc_metadata_file(register, arc)
     meta, on_ref = _arc_record(roots.project, arc_file, arc, refs_hold_arcs=arcs_on_refs)
     ctx = Context(roots.project, own, date, files_root=root, arc=arc, refs_hold_arcs=arcs_on_refs,
-                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)
+                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref, loaded_from=loaded)
     ctx.header = where_lines(roots.project, arc, meta)
     ctx.loaded_register = register
     return ctx
@@ -178,8 +186,8 @@ def _record(read, arc_file: Path, shown: str, arc: str):
 
 
 def _render_all(config, ctx: Context, *, warning: list) -> str:
-    """The summary's lines — ``warning`` (``_warning_lines``, ``_copy_lines``) FIRST, before the arc's header and
-    every step."""
+    """The summary's lines — ``warning`` (``_unread_register_lines``, ``_warning_lines``, ``_copy_lines``) FIRST, before
+    the arc's header and every step."""
     lines = list(ctx.header)
     if ctx.arc_on_ref is not None:
         lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
@@ -307,9 +315,17 @@ def _render(args) -> str:
     finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 3.2)
     config = _load_resume_config(config_path, finding=finding)
     registry_path = _resolve_registry(args, roots, config)
-    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)
-    warning = [*_warning_lines(finding), *_copy_lines(ctx, finding)]
+    loaded = LoadedFiles(registry_path, config_path)
+    ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)
+    unread = _unread_register_lines(roots, ctx.loaded_register)
+    warning = [*unread, *_warning_lines(finding), *_copy_lines(ctx, finding)]
     return _render_all(config, ctx, warning=warning) + "\n"
+
+
+def _unread_register_lines(roots: Roots, register) -> list:
+    """The ``!`` line of a register this checkout holds and does not read (``roots.unread_register_warnings``;
+    AB-D33 (1)) — the summary's first; none when there is no such register."""
+    return [f"! {warning}" for warning in unread_register_warnings(roots, register)]
 
 
 def main(argv=None) -> int:

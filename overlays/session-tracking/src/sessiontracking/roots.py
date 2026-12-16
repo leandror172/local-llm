@@ -8,15 +8,25 @@ Two roots, kept apart everywhere:
 - the **tracking** root — where the tracking files live: session log, archive, register, resume
   config, per-run handoff logs.
 
-**Lookup order (ARC-D9):** ``$SESSION_TRACKING_ROOT`` → ``git config --local sessiontracking.root`` →
-the in-repo default ``<project>/.claude``, which stays the default so v11 repos change nothing
-(ARC-D3). ``--local`` on purpose: the pointer belongs to ONE clone (ARC-D9); a value in the user's
-global config would silently point every repository at one folder.
+**Lookup order (ARC-D9, AB-D26):** ``$SESSION_TRACKING_ROOT`` → ``git config --local sessiontracking.root`` →
+the in-repo folder the checkout itself holds a register in (``in_repo_roots``): ``<project>/.tracking`` when
+``.tracking/handoff/registry.yaml`` is a file, else ``<project>/.claude``. Nothing to configure, and the answer
+travels with the branch; a v11 repository holds no ``.tracking/``, so it changes nothing (ARC-D3). Where it cannot
+be told whether that file is there, no folder is chosen: ``RootError`` (AB-D33 (5)). An empty setting falls
+through. ``--local`` on purpose: the pointer belongs to ONE clone (ARC-D9); a value in the user's global config
+would silently point every repository at one folder.
+
+**"The default root" is ``.claude`` alone** (``Roots.in_repo_default``, ``Roots.is_default``): the folder schema
+1's paths spell. A root the lookup FOUND — either folder — has no ``source``; a found ``.tracking`` is in-repo and
+not the default. When it is used while ``.claude`` holds a register too, every command that warns says so in one
+line (``unread_register_warnings``; AB-D33 (1)) — unless the command was given another register by name, which is
+then the one read (``Register.loaded_from``; AB-D33 (6)).
 
 **Register v1 is coherent only with the default root.** Its ``file:`` paths spell ``.claude/`` and are
 joined to the PROJECT root, while code-owned paths (rotation, run logs) follow the TRACKING root — so
 any other root would send one handoff's writes to two places. ``check_v1_register_fits`` refuses that
-(AB-D10). Register schema 2 joins its ``file:`` paths to the tracking root instead, so it fits any
+(AB-D10), naming the setting to unset — or, for a root found by looking, the register that made it found.
+Register schema 2 joins its ``file:`` paths to the tracking root instead, so it fits any
 root: ``register_root`` is the one place that says which root a register's paths hang off.
 
 **The project is the TOP of the work tree a command names, and two paths are compared by IDENTITY (T-190, ruled
@@ -40,7 +50,9 @@ the engine starts runs without the environment variables that name another one (
 
 from __future__ import annotations
 
+import errno
 import os
+import stat
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +63,11 @@ from sessiontracking.gitenv import git_environment
 ENV_VAR = "SESSION_TRACKING_ROOT"
 GIT_CONFIG_KEY = "sessiontracking.root"
 DEFAULT_DIRNAME = ".claude"
+#: The in-repo folder a checkout tracks in when it holds a register there (AB-D26) — looked for before
+#: ``DEFAULT_DIRNAME``.
+TRACKING_DIRNAME = ".tracking"
+#: Where a register lies below its tracking root, as a sentence spells it (``Roots.registry`` is the path).
+REGISTER = "handoff/registry.yaml"
 #: The two settings a tracking root can come from, as every message names them.
 FROM_ENV, FROM_GIT_CONFIG = f"${ENV_VAR}", f"git config {GIT_CONFIG_KEY}"
 
@@ -64,13 +81,14 @@ class Roots:
     project: Path
     tracking: Path
     #: Which setting named ``tracking`` — ``$SESSION_TRACKING_ROOT`` or ``git config
-    #: sessiontracking.root`` — or ``None`` for the in-repo default (session-arcs step 3.4: a stale
-    #: pointer is reported by its source). Not part of a root's identity.
+    #: sessiontracking.root`` — or ``None`` when no setting did: the lookup found the folder, ``.tracking``
+    #: or ``.claude`` (AB-D26; step 3.4: a stale pointer is reported by its source). Not part of a root's identity.
     source: Optional[str] = field(default=None, compare=False)
 
     @classmethod
     def in_repo_default(cls, project: Path) -> "Roots":
-        """The default layout, consulting neither the environment nor git config."""
+        """The default layout — ``.claude``, the folder schema 1 spells — consulting neither the settings nor the
+        disk. Which in-repo folder a checkout USES is ``in_repo_roots``."""
         return cls(Path(project), Path(project) / DEFAULT_DIRNAME)
 
     @property
@@ -273,8 +291,8 @@ def resolve_roots(
     environ: Mapping[str, str] = os.environ,
     git_config: Callable[[Path], Optional[str]] = read_git_config_root,
 ) -> Roots:
-    """The project's roots, by the ARC-D9 lookup order. The git config is read only when the
-    environment does not decide."""
+    """The project's roots, by the lookup order of the module doc (ARC-D9, AB-D26). The git config is read only
+    when the environment does not decide; the disk only when neither setting does."""
     project = Path(project)
     from_env = environ.get(ENV_VAR)
     if from_env is not None:
@@ -286,7 +304,80 @@ def resolve_roots(
         tracking = interpret_root_value(from_config, project, source=FROM_GIT_CONFIG)
         if tracking is not None:
             return Roots(project, tracking, FROM_GIT_CONFIG)
-    return Roots.in_repo_default(project)
+    return in_repo_roots(project)
+
+
+def in_repo_roots(project: Path) -> Roots:
+    """The roots of a checkout no setting names a root for (AB-D26): ``<project>/.tracking`` when its
+    ``handoff/registry.yaml`` is a file — whether it parses, or git tracks it, is the commands' to say — else
+    ``<project>/.claude``. THE answer to "which in-repo folder does this checkout use"; no git process. Raises
+    ``RootError`` when that cannot be told (``_holds_a_register``)."""
+    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)
+    return found if _holds_a_register(found) else Roots.in_repo_default(project)
+
+
+def _holds_a_register(found: Roots) -> bool:
+    """Whether ``found``'s register is a file. A folder that cannot be opened is no answer: ``RootError`` names it
+    (AB-D33 (5)), so that neither folder is taken without a word."""
+    try:
+        return _is_a_file(found.registry)
+    except OSError as error:
+        raise RootError(
+            f"whether {found.tracking} holds a register cannot be told ({error.strerror or error}): make the folder "
+            f"readable, or name the tracking root with a setting") from error
+
+
+#: How ``os.stat`` says that a path is not there: no such name, a part that is no folder, a symlink loop.
+_NOT_THERE = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})
+
+
+def _is_a_file(path: Path) -> bool:
+    """Whether ``path`` is a regular file, symbolic links followed. Any ``OSError`` but the three of ``_NOT_THERE`` is
+    raised: ``Path.is_file`` raises or answers ``False`` for a folder it may not search, as the Python version goes."""
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except OSError as error:
+        if error.errno in _NOT_THERE:
+            return False
+        raise
+
+
+def unread_register(roots: Roots, register) -> Optional[Path]:
+    """The register this checkout holds and does not read (AB-D33 (1)): ``<project>/.claude/handoff/registry.yaml``
+    when no setting named the root, the root is the ``.tracking`` folder the lookup builds (``in_repo_roots``, from
+    the project as given — so it is compared as spelled), ``register`` — the loaded ``Register`` — is that root's
+    own, and the file is there too, another file than the root's; else ``None``."""
+    if roots.source is not None or roots.tracking != Path(roots.project) / TRACKING_DIRNAME:
+        return None
+    if _register_named_instead(roots, register) is not None:
+        return None
+    unread = Roots.in_repo_default(roots.project).registry
+    return unread if _is_another_file(unread, roots.registry) else None
+
+
+def _is_another_file(path: Path, than: Path) -> bool:
+    """Whether ``path`` is a file and not the file ``than`` under a second name (a symbolic link). One that cannot be
+    told counts as not there: the question is a warning's, and a warning stops no command."""
+    try:
+        return _is_a_file(path) and not same_folder(path, than)
+    except OSError:
+        return False
+
+
+def _register_named_instead(roots: Roots, register) -> Optional[Path]:
+    """The file ``register`` was loaded from when that is not ``roots``' own register — the one ``--registry`` or
+    resume.yaml's ``registry:`` named (AB-D33 (6)) — else ``None``; also for a ``Register`` no file was loaded for."""
+    loaded = register.loaded_from
+    return None if loaded is None or same_folder(loaded, roots.registry) else loaded
+
+
+def unread_register_warnings(roots: Roots, register) -> Tuple[str, ...]:
+    """What a command says of a register it does not read (``unread_register``): ONE sentence, or none — the two
+    registers named as they lie in the checkout, so it reads the same wherever the checkout is."""
+    if unread_register(roots, register) is None:
+        return ()
+    return (f"this checkout holds two registers: {TRACKING_DIRNAME}/{REGISTER} is used; {DEFAULT_DIRNAME}/{REGISTER} "
+            f"and the tracking files beside it are not read",)
 
 
 def register_root(roots: Roots, register) -> Path:
@@ -296,11 +387,11 @@ def register_root(roots: Roots, register) -> Path:
 
 
 def check_v1_register_fits(roots: Roots, register) -> None:
-    """Refuse a non-default tracking root while ``register`` is schema 1 (AB-D10) — see the module
+    """Refuse any root but ``.claude`` while ``register`` is schema 1 (AB-D10) — see the module
     doc. A schema-2 register fits any root. ``register`` must be the loaded ``Register``: a plain
     copy of its roles has no ``.version``, and that fails here instead of being guessed."""
     if register.version == 1:
-        _refuse_unless_default(roots, "this repository's register is schema 1")
+        _refuse_unless_default(roots, "this repository's register is schema 1", register)
 
 
 def check_default_root(roots: Roots, command: str = "this command") -> None:
@@ -310,11 +401,40 @@ def check_default_root(roots: Roots, command: str = "this command") -> None:
     _refuse_unless_default(roots, f"{command} runs register schema 1 only")
 
 
-def _refuse_unless_default(roots: Roots, why: str) -> None:
+def _refuse_unless_default(roots: Roots, why: str, register=None) -> None:
+    """AB-D10's refusal (``_the_refusal``); ``register`` is the loaded one, where the command loaded one."""
     if not roots.is_default:
-        raise RootError(
-            f"the tracking root resolves to {roots.tracking}, but {why}, whose file: paths are "
+        raise RootError(_the_refusal(roots, why, register))
+
+
+def _the_refusal(roots: Roots, why: str, register) -> str:
+    """AB-D10's refusal in the words of what brought the command here: a setting that named the root, a register named
+    instead of the found root's own, or the found root's register."""
+    if roots.source is not None:
+        return _a_settings_refusal(roots, why)
+    named = None if register is None else _register_named_instead(roots, register)
+    return _a_found_roots_refusal(roots, why) if named is None else _a_named_registers_refusal(roots, named)
+
+
+def _a_settings_refusal(roots: Roots, why: str) -> str:
+    """For a root a setting names: unset it, or move the register to schema 2."""
+    return (f"the tracking root resolves to {roots.tracking}, but {why}, whose file: paths are "
             f"fixed at {roots.project / DEFAULT_DIRNAME} — the handoff would write to both places. "
             f"Unset ${ENV_VAR} and `git config --local --unset {GIT_CONFIG_KEY}`, or move this "
-            f"repository's register to schema 2, whose paths hang off the tracking root."
-        )
+            f"repository's register to schema 2, whose paths hang off the tracking root.")
+
+
+def _a_found_roots_refusal(roots: Roots, why: str) -> str:
+    """For a root the lookup found: no setting to unset — the register that made it found is what moves."""
+    return (f"the tracking root is {roots.tracking}, found because it holds a register ({roots.registry}), but {why}, "
+            f"whose file: paths are fixed at {roots.project / DEFAULT_DIRNAME} — the handoff would write to both "
+            f"places. Move that register to schema 2, whose paths hang off the tracking root, or move it out of "
+            f"{TRACKING_DIRNAME}/ if it is not this repository's.")
+
+
+def _a_named_registers_refusal(roots: Roots, named: Path) -> str:
+    """For a found root and a schema-1 register given by name (AB-D33 (6)): the file that was named is at fault."""
+    return (f"the tracking root is {roots.tracking}, found because it holds a register ({roots.registry}), but the "
+            f"register named, {named.absolute()}, is schema 1, whose file: paths are fixed at "
+            f"{roots.project / DEFAULT_DIRNAME} — the handoff would write to both places. Name a schema-2 register, or "
+            f"none: the checkout's own is then used.")

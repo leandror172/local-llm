@@ -42,8 +42,8 @@ from sessiontracking.conflicts import ConflictedCopy, CopiesUnknown, conflicted_
 from sessiontracking.gitenv import git_environment
 from sessiontracking.register import RegistryError, load_register
 from sessiontracking.roots import (
-    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, interpret_root_value, path_git_printed, read_git_config_root,
-    relative_parts, same_folder,
+    ENV_VAR, GIT_CONFIG_KEY, RootError, Roots, in_repo_roots, interpret_root_value, path_git_printed,
+    read_git_config_root, relative_parts, resolve_roots, same_folder,
 )
 from sessiontracking.store.ownership import linked_work_tree, work_tree_of_its_own
 from sessiontracking.store.layout import (
@@ -160,7 +160,7 @@ def plan(clone: Clone, external: Path, *, git_data: Optional[Path], fresh_histor
     _refuse_misplaced_git_data(clone, external, decision.git_data)
     if decision.runs_git_init:
         _refuse_git_data_that_exists(external, decision.git_data)
-    _refuse_a_clone_that_tracks_in_repo(clone, external)
+    _refuse_a_clone_that_tracks_in_repo(clone, external, environ)
     pointer, old, warnings = _plan_pointer(clone, external)
     return Plan(decision.action, external, decision.git_data, decision.runs_git_init, decision.first_commit,
                 decision.replaces, pointer, old, tuple(warnings + _environment_warnings(environ, external)))
@@ -313,13 +313,25 @@ def _refuse_an_unborn_store_holding_files(folder: Path) -> None:
             f"start the history over them, or move them out and run again.")
 
 
-def _refuse_a_clone_that_tracks_in_repo(clone: Clone, external: Path) -> None:
-    """Claude's choice, not yet ruled by the user (AB-D25): one function, so it is easy to revisit."""
-    registry = Roots.in_repo_default(clone.top).registry
+def _refuse_a_clone_that_tracks_in_repo(clone: Clone, external: Path, environ: Mapping[str, str]) -> None:
+    """Claude's choice, not yet ruled by the user (AB-D25): one function, so it is easy to revisit. In-repo is
+    either folder the lookup takes (``roots.in_repo_roots``; AB-D33): the register named is the one in use."""
+    registry = _register_in_repo(clone, environ)
     if registry.is_file():
         raise PointerRefusal(
             f"this clone tracks in-repo: {registry} exists. A pointer to {external} would send every st-* "
             f"command of this clone to a folder with no register; init does not move a repository's tracking.")
+
+
+def _register_in_repo(clone: Clone, environ: Mapping[str, str]) -> Path:
+    """The register of the in-repo folder the lookup takes. A `.tracking/` that cannot be opened is refused — in
+    ``resolve_roots``' own words, and only where it would be asked: where a setting names the root nothing rests on
+    that folder (AB-D33 (5)), and `.claude/` is asked alone, as before there was another."""
+    try:
+        return in_repo_roots(clone.top).registry
+    except RootError:
+        resolve_roots(clone.top, environ=environ)
+        return Roots.in_repo_default(clone.top).registry
 
 
 def _plan_pointer(clone: Clone, external: Path) -> Tuple[str, Optional[str], List[str]]:

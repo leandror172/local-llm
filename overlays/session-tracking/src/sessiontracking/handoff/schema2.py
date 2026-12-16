@@ -87,7 +87,7 @@ from sessiontracking.register import (
     is_task_append, locate, shared_sessions_folder,
 )
 from sessiontracking.register.schema import ARC_FILE
-from sessiontracking.roots import Roots
+from sessiontracking.roots import Roots, unread_register_warnings
 
 #: The commit trailer that carries the run's handle.
 TRAILER = "Handoff-Run"
@@ -186,9 +186,10 @@ def admit(payload: HandoffPayload, roots: Roots, register: Register, arc: Option
           git) -> Tuple[Target, Tuple[str, ...]]:
     """``(the target, the warnings)`` of a handoff of ``payload`` that may run here: ``resolve``, then the
     conflicted copies. Raises what ``resolve`` raises, and ``ConflictRefusal``. Called at stage AND at promote —
-    an amend's included."""
+    an amend's included. A register the checkout holds and does not read is said first
+    (``roots.unread_register_warnings``; AB-D33 (1))."""
     target = resolve(roots, register, arc, branch, git=git)
-    return target, _conflict_warnings(target, payload)
+    return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)
 
 
 def _conflict_warnings(target: Target, payload: HandoffPayload) -> Tuple[str, ...]:

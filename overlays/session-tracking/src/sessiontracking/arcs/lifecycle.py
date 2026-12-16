@@ -15,7 +15,8 @@ harvest boundary.
   to tracked files are refused (the checkout switches); steps: create the branch, switch to it.
   With ``--worktree``: a configured tracking root INSIDE the project is refused (``SESSION_TRACKING_ROOT``
   and ``sessiontracking.root`` hold one absolute path EVERY worktree shares — the new worktree's arc
-  would land in this checkout; an EXTERNAL store is shared by design, AB-D25), and so is a folder that
+  would land in this checkout; a root no setting names is found by each worktree in its own checkout,
+  AB-D26; an EXTERNAL store is shared by design, AB-D25), and so is a folder that
   exists or has no parent; steps: create the branch, add the worktree. Then, IN THE NEW CHECKOUT: its
   register is read (in-repo the branch point's; under an external root the STORE's, the one this
   checkout read — schema 1 is refused, and undone), ``check_new_arc`` runs again there (the branch
@@ -59,7 +60,9 @@ refuses it — ``bind``: the arc's ``arc.yaml``; ``close``: any file of the arc,
 task file. ``start`` and ``adopt`` write only new files, so this check never refuses them. Every copy that does not
 refuse is a warning. They are looked for once per command, before anything changes. Where git cannot say whether a
 look-alike is tracked, ``bind`` and ``close`` are refused (``_copies_here``); ``start`` and ``adopt`` say so in a
-warning and go on (``_copy_warnings``).
+warning and go on (``_copy_warnings``). Before all of them, each says — once — that the checkout holds a register it
+does not read (``_warnings_here``; AB-D33 (1)): ``start`` of the checkout it was run in, ``adopt`` before its
+default-branch warning, ``bind`` in both its answers, ``close`` in its JSON and on stderr.
 
 Undo order matters and is the stack's: unstage, remove the files, remove the folders this made, then
 switch back (in place) or remove the worktree, then delete the branch — only while it still points at
@@ -92,7 +95,10 @@ from sessiontracking.register import (
 )
 from sessiontracking.register.locator import task_ids_on, task_lines
 from sessiontracking.register.schema import ARC_FILE
-from sessiontracking.roots import RootError, Roots, check_v1_register_fits, resolve_roots
+from sessiontracking.roots import (
+    DEFAULT_DIRNAME, TRACKING_DIRNAME, RootError, Roots, check_v1_register_fits, resolve_roots,
+    unread_register_warnings,
+)
 from sessiontracking.store.usable import check_usable_store
 
 #: Every commit an arc command makes starts with this — never with the handoff's subject prefix.
@@ -242,7 +248,7 @@ def start(project: Path, name: str, key: str, *, from_ref: Optional[str] = None,
     point = branch_point(here.project, from_ref)
     branch = branch or name
     _refuse_a_branch_name(here.project, branch)
-    plan = _StartPlan(name, key, branch, point, title, today, _copy_warnings(here))
+    plan = _StartPlan(name, key, branch, point, title, today, _warnings_here(here, _copy_warnings(here)))
     if worktree is None:
         _refuse_an_unborn_branch(here.project, "start")
         _refuse_tracked_changes(here.project)
@@ -396,13 +402,15 @@ def _refuse_a_worktree_folder(path: Path) -> None:
 def _refuse_a_shared_root(roots: Roots) -> None:
     """A tracking root INSIDE the project set by the environment or git config is ONE absolute path for
     every worktree of the clone (ARC-D9): the new worktree's arc would be written to this checkout's
-    folder. An EXTERNAL store is shared by every worktree on purpose (AB-D25): allowed."""
+    folder. A root no setting names is found by each worktree in its own checkout (AB-D26), and an EXTERNAL
+    store is shared by every worktree on purpose (AB-D25): both allowed."""
     if roots.source is not None and not roots.is_external:
         raise RootError(
             f"the tracking root is set by {roots.source} — one absolute path, and every worktree of this "
             f"clone shares it, so the new worktree's arc would be written into this checkout's folder. "
-            f"--worktree needs the in-repo default root (<worktree>/.claude), or an external tracking "
-            f"store (`st-tracking init --external <path>`), which every worktree shares by design.")
+            f"--worktree needs an in-repo root that no setting names, so that each worktree finds its own "
+            f"{TRACKING_DIRNAME}/ or {DEFAULT_DIRNAME}/, or an external tracking store "
+            f"(`st-tracking init --external <path>`), which every worktree shares by design.")
 
 
 # ---- adopt --------------------------------------------------------------------------------------
@@ -414,7 +422,7 @@ def adopt(project: Path, name: str, key: str, *, title: Optional[str] = None,
     branch = _current_branch_with_a_commit(here.project, "adopt")
     _check_new(here, key, name)
     _refuse_an_open_arc_bound_here(here, branch)
-    warnings = _default_branch_warnings(here.project, branch, name)
+    warnings = _warnings_here(here, _default_branch_warnings(here.project, branch, name))
     warnings += _copy_warnings(here)
     files = scaffold_arc(here.register, name, ArcMeta(key=key, status="open", branch=branch,
                                                        created=today(), title=title))
@@ -440,7 +448,7 @@ def bind(project: Path, name: str) -> Outcome:
     arc_file = _arc_file_of(here, name)
     branch = _current_branch_with_a_commit(here.project, "bind")
     _require_committed_here(here, name, arc_file, branch)
-    warnings = warnings_of(_copies_allowing(here, files=[arc_file]))
+    warnings = _warnings_here(here, warnings_of(_copies_allowing(here, files=[arc_file])))
     _require_unchanged(here.store, arc_file)
     meta = _open_record(name, arc_file)
     if meta.branch == branch:
@@ -562,7 +570,7 @@ class Closed:
     moved_ids: Tuple[str, ...]
     destination: Optional[Tuple[str, str]]    # (file, role) the tasks moved to; None when none moved
     regions: Tuple[closing.ShownRegion, ...]
-    warnings: Tuple[str, ...]                 # of the conflicted copies that did not stop it (step 3.3)
+    warnings: Tuple[str, ...]                 # `_warnings_here`: an unread register, the copies it did not stop for
     headline: str                             # the terminal's first line: what closed, and where the commit is
 
 
@@ -592,8 +600,8 @@ def close(project: Path, name: str) -> Closed:
     message = f"{SUBJECT_PREFIX}close {name} ({meta.key})"
     commit = _transaction(lambda undo: _commit_close(here, plan, arc_file, replace(meta, status="closed"),
                                                      message, undo))
-    return Closed(name, meta.key, branch, commit, plan.moved, tuple(closing.task_ids(plan.moved)),
-                  plan.destination, tuple(regions), warnings_of(copies), say_closed(name, meta.key, branch, commit))
+    return Closed(name, meta.key, branch, commit, plan.moved, tuple(closing.task_ids(plan.moved)), plan.destination,
+                  tuple(regions), _warnings_here(here, warnings_of(copies)), say_closed(name, meta.key, branch, commit))
 
 
 def _what_close_prints(here: Checkout, own: Register,
@@ -809,6 +817,12 @@ def _commit_close(here: Checkout, plan: _ClosePlan, arc_file: Path, meta: ArcMet
 def _check_new(checkout: Checkout, key: str, name: str) -> None:
     check_new_arc(key, name, register=checkout.register, roots=checkout.roots,
                   project=checkout.project, store=checkout.store)
+
+
+def _warnings_here(here: Checkout, said: Tuple[str, ...]) -> Tuple[str, ...]:
+    """What a command says of the checkout ``here``: a register it holds and does not read FIRST
+    (``roots.unread_register_warnings``; AB-D33 (1)), then ``said`` — its other warnings, in their order."""
+    return unread_register_warnings(here.roots, here.register) + said
 
 
 def _copy_warnings(here: Checkout) -> Tuple[str, ...]:

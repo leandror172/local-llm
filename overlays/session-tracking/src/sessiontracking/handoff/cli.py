@@ -259,9 +259,10 @@ def _check_v2_can_run(args, roots: Roots) -> None:
 
 def _result_v2(handle: str, status: str, run_dir: Path, roots: Roots, *, report=None, reason: str = "",
                entry: Optional[str] = None, warnings: Sequence[str] = ()) -> dict:
-    """What a staged or promoted run prints. ``warnings`` (step 3.3): the conflicted copies it did not stop
-    for. Empty on a run found already committed, which looks for none, and on one refused BEFORE its transaction (a
-    branch, an arc or a copy), whatever copies there are: its reason names what to deal with first."""
+    """What a staged or promoted run prints. ``warnings``: a register the checkout holds and does not read (AB-D33),
+    then the conflicted copies it did not stop for (step 3.3). Empty on a run found already committed, which looks
+    for neither, and on one refused BEFORE its transaction (a branch, an arc or a copy), whatever there is to say:
+    its reason names what to deal with first."""
     return {
         "handle": handle,
         "status": status,

@@ -98,8 +98,8 @@ class Step:
 @dataclass(frozen=True)
 class ResumeConfig:
     steps: List[Step] = field(default_factory=list)
-    #: Optional repo-relative path to the register. Lets a repo whose register is not at
-    #: the default `.claude/handoff/registry.yaml` say so in its own CONFIG, instead of
+    #: Optional repo-relative path to the register. Lets a repo whose register is not its tracking root's
+    #: `handoff/registry.yaml` (`.tracking/` or `.claude/` in-repo, AB-D26) say so in its own CONFIG, instead of
     #: the overlay-owned shim carrying repo-specific paths. `--registry` still wins.
     registry: Optional[str] = None
 

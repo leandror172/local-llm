@@ -77,7 +77,7 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
             yet taught schema 2 refuses it instead of joining its paths to the wrong root.
 
     Returns:
-        The roles mapping, as a `Register` that also carries `.version`.
+        The roles mapping, as a `Register` that also carries `.version` and `.loaded_from` (`path`).
 
     Raises:
         RegistryError: If the file does not exist, is invalid, declares a schema that is unknown or
@@ -112,5 +112,5 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
         # Absent: the default. Stated with no value (None): refused, not defaulted.
         task_key = parse_task_key(data.get("task_key", DEFAULT_TASK_KEY), source=str(path))
         validate_v2(data["roles"], source=str(path), layout=layout)
-        return Register(data["roles"], version=version, layout=layout, task_key=task_key)
-    return Register(data["roles"], version=version)  # schema 1: `layout:` and `task_key:` are not read
+        return Register(data["roles"], version=version, layout=layout, task_key=task_key, loaded_from=path)
+    return Register(data["roles"], version=version, loaded_from=path)  # schema 1: no `layout:`, no `task_key:` is read

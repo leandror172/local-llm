@@ -320,8 +320,8 @@ def refs_hold_arcs(roots: Roots) -> bool:
     handoff decides the same from ``Roots.is_external`` itself, in ``schema2.resolve``; ``resume/`` asks
     this function once per schema-2 summary, in ``resume.cli``, and carries the answer to its readers.)
 
-    In-repo the tracking files are committed with the project: every branch and remote-tracking ref
-    carries its own record of each arc. Under an EXTERNAL root (``Roots.is_external``; AB-D25) they
+    In-repo the tracking files are committed with the project: every ref carries its own record of each arc, read
+    in the folder THIS checkout uses (a ref keeping them in the other is not read; AB-D33). Externally (AB-D25) they
     live in the store's ONE folder: no ref of the project holds a tracking file, and the store's own
     refs are not places an arc lives (one folder, one record of each arc) — so the working tree is the
     only place read. Decided here from the roots, never learnt by catching the ``StoreError`` a store

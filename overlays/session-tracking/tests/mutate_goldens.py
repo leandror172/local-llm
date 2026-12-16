@@ -1206,6 +1206,82 @@ GP_GIVEN_IS_NOT_THE_INDEX = _ids(GP_CELL, *(f"{index}-{disk}-{given}" for index 
                                            for given in (".claude", ".Claude", ".CLAUDE") if given != index))
 
 
+# ---- T-171 (AB-D26, AB-D33): a checkout finds its own `.tracking/` — tests/test_tracking_folder_found.py ----
+TLF = "test_tracking_folder_found.py"
+LF_LOOKUP = "test_the_lookup_takes_the_folder_that_holds_a_register"
+LF_READ = "test_a_checkout_holding_only_tracking_is_read_there_by_every_reader"
+LF_HANDOFF = "test_a_handoff_from_a_checkout_holding_only_tracking_writes_there_alone"
+LF_WORKTREE = "test_a_worktree_started_from_a_tracking_checkout_hands_off_in_its_own_tracking"
+LF_BRANCH_POINT = "test_start_from_a_branch_point_that_keeps_tracking_puts_the_arc_in_its_tracking"
+LF_SCHEMA_1_POINT = "test_start_from_a_tracking_checkout_at_a_schema_1_branch_point_is_refused_and_undone"
+LF_PLACES = "test_the_line_is_said_once_and_first_at_each_place_a_command_warns"
+LF_EVERY_PLACE = ("a-handoff-outside-any-arc", "an-arcs-handoff", "an-arcs-amend", "start", "start-in-a-worktree",
+                  "adopt", "bind", "bind-unchanged", "close")
+LF_SUMMARY = "test_the_summary_opens_with_the_line_before_every_other"
+LF_SUMMARIES = ("no-arc", "an-arc", "an-arc-beside-a-copy")
+LF_ORDER = "test_the_line_comes_before_the_copies_and_the_default_branch_warnings"
+LF_UNREAD_FOLDER = "test_a_promoted_handoff_leaves_the_unread_folder_as_it_was"
+LF_NOT_SAID = "test_the_line_is_not_said_where_one_register_is_read"
+LF_SILENT = "test_the_commands_that_stay_silent_print_what_they_print_without_the_unread_register"
+LF_INIT = "test_init_refuses_a_checkout_that_tracks_in_either_folder"
+LF_REFUSED = "test_a_schema_1_register_in_tracking_is_refused_in_the_words_of_how_it_was_taken"
+LF_REFUSING = ("st-resume", "st-rotate", "st-handoff")
+LF_WORKTREE_SENTENCE = "test_with_worktree_a_root_a_setting_names_in_the_project_is_refused_in_its_new_last_sentence"
+LF_CONFIG = "test_resumes_config_messages_name_the_register_and_resume_yaml_it_read"
+LF_COST = "test_a_tracking_checkout_starts_the_git_processes_of_its_claude_twin"
+LF_CONTEXT_DEFAULT = "test_a_context_built_without_the_files_it_loaded_names_the_default_roots"
+#: The lookup's cases whose root is the `.tracking/` it FOUND (no setting).
+LF_FOUND = ("B3-tracking", "B4-tracking-and-claude-schema-1", "B5-both", "B6-tracking-schema-1", "B7-both-schema-1",
+            "B10-one-that-does-not-parse", "an-empty-environment-falls-through", "an-empty-git-config-falls-through",
+            "a-claude-without-a-register-beside-it", "a-folder-where-claudes-register-goes",
+            "a-symlink-loop-where-claudes-register-goes", "trackings-register-a-link-to-claudes")
+#: Those of them where `.claude/` holds a register too.
+LF_FOUND_BESIDE_CLAUDE = ("B4-tracking-and-claude-schema-1", "B5-both", "B7-both-schema-1",
+                          "B10-one-that-does-not-parse", "an-empty-environment-falls-through",
+                          "an-empty-git-config-falls-through")
+#: And those where `.claude/` is there without one.
+LF_FOUND_BESIDE_NO_REGISTER = ("a-claude-without-a-register-beside-it", "a-folder-where-claudes-register-goes",
+                               "a-symlink-loop-where-claudes-register-goes")
+LF_AS_BEFORE = "test_where_no_tracking_folder_is_found_each_command_answers_as_before"
+LF_NAMED = "test_a_register_named_explicitly_silences_the_line"
+LF_OWN_NAMED = "test_the_roots_own_register_named_in_another_spelling_keeps_the_line"
+LF_START_OF = "test_start_speaks_of_the_checkout_it_was_run_in"
+LF_LINKED_PROJECT = "test_the_line_is_said_in_a_checkout_reached_through_a_symlink"
+LF_SHUT = "test_a_tracking_folder_that_cannot_be_opened_is_refused_by_every_command"
+LF_SHUT_UNASKED = "test_where_a_setting_names_the_root_a_tracking_that_cannot_be_opened_is_not_asked"
+LF_SHUT_CLAUDE = "test_a_claude_that_cannot_be_opened_is_passed_over_without_a_line"
+LF_INIT_TAKES = "test_init_makes_a_store_for_a_clone_whose_claude_holds_no_register"
+LF_NAMED_REFUSED = "test_a_schema_1_register_named_explicitly_is_refused_by_the_file_that_was_named"
+LF_SUBFOLDER = "test_a_register_named_from_a_subfolder_is_named_as_the_file_it_is"
+LF_KNOWS_ITS_FILE = "test_a_loaded_register_knows_its_file_and_so_does_an_arcs_own"
+LF_LINKS = ("tracking_a_link_to_claude", "claudes_register_a_link_to_trackings")
+LF_ONE_FILE = "trackings-register-a-link-to-claudes"
+LF_DISK_FAILS = "test_whatever_keeps_the_register_from_being_told_is_refused_in_the_systems_words"
+LF_INIT_ADOPTS = "test_init_adopts_beside_a_tracking_that_cannot_be_opened_where_a_setting_names_the_root"
+LF_OWN_REFUSED = "test_the_roots_own_schema_1_register_named_explicitly_is_refused_as_the_roots_own"
+LF_EVERY_SHUT = {f"{LF_SHUT}[{command}-{folder}]" for folder in ("the-folder", "its-handoff-folder")
+                 for command in ("summary", "region", "list", "handoff", "rotate", "harvest-for-an-arc", "init")}
+
+
+def _lf_refused(*hows: str) -> set:
+    """The refusal family's cases for each command and each of ``hows`` (`git-config`, `environment`, `found`)."""
+    return {f"{LF_REFUSED}[{command}-{how}]" for command in LF_REFUSING for how in hows}
+
+
+def _lf_named_refused(*hows: str) -> set:
+    """The refusal of a register NAMED, for each command that takes one and each of ``hows`` (`git-config`, `found`)."""
+    return {f"{LF_NAMED_REFUSED}[{command}-{how}]" for command in ("st-resume", "st-resume-region", "st-handoff")
+            for how in hows}
+
+
+def _lf_config(messages: tuple, states: tuple) -> set:
+    return {f"{LF_CONFIG}[{message}-{state}]" for message in messages for state in states}
+
+
+LF_NO_SUCH_ROLE, LF_NO_ARC_ROLE = ("a-role-no-register-defines",), ("no-arc-scoped-role",)
+LF_BOTH_MESSAGES = LF_NO_SUCH_ROLE + LF_NO_ARC_ROLE
+
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -1829,8 +1905,8 @@ MUTATIONS = [
      "        if not _is_one_folder_name(value):\n", "        if False:\n",
      LAYOUT_VALUES, "test_register_layout.py"),
     ("L10 one arc's register sheds the layout", SCHEMA,
-     "    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)\n",
-     "    return Register(roles, version=register.version, task_key=register.task_key)\n",
+     "version=register.version, layout=register.layout, task_key=register.task_key,\n",
+     "version=register.version, task_key=register.task_key,\n",
      {"test_one_arcs_register_keeps_the_layout"}, "test_register_layout.py"),
     # L11 is the silence the rule exists for: a declared role nothing consumes.
     ("L11 a role schema 2 no longer consumes is ignored", SCHEMA,
@@ -1838,8 +1914,8 @@ MUTATIONS = [
      _ids("test_a_role_schema_2_no_longer_consumes_is_refused_not_ignored",
           "log-entry", "header-current-session", "header-current-layer"), "test_register_layout.py"),
     ("L12 the loader drops the block it parsed", REGISTRY_IO,
-     '        return Register(data["roles"], version=version, layout=layout, task_key=task_key)\n',
-     '        return Register(data["roles"], version=version, task_key=task_key)\n',
+     'version=version, layout=layout, task_key=task_key, loaded_from=path)\n',
+     'version=version, task_key=task_key, loaded_from=path)\n',
      {"test_the_block_renames_both_folders", "test_a_key_left_out_keeps_its_default",
       "test_one_arcs_register_keeps_the_layout", "test_the_code_derives_its_paths_from_the_block",
       "test_a_role_and_the_code_agree_on_where_an_arc_is"}, "test_register_layout.py"),
@@ -1872,13 +1948,13 @@ MUTATIONS = [
      'data.get("task_key", DEFAULT_TASK_KEY)', 'data.get("task_key") or DEFAULT_TASK_KEY',
      TASK_KEY_NULL | _ids(TASK_KEY_REFUSED, "empty", "no-is-bool"), "test_register_tasks.py"),
     ("J6 the loader drops the key it parsed", REGISTRY_IO,
-     '        return Register(data["roles"], version=version, layout=layout, task_key=task_key)\n',
-     '        return Register(data["roles"], version=version, layout=layout)\n',
+     'version=version, layout=layout, task_key=task_key, loaded_from=path)\n',
+     'version=version, layout=layout, loaded_from=path)\n',
      _ids(TASK_KEY_STATED, "one-letter", "letters", "a-digit", "six", "quoted")
      | {"test_one_arcs_register_keeps_the_key"}, "test_register_tasks.py"),
     ("J7 one arc's register sheds the key", SCHEMA,
-     "    return Register(roles, version=register.version, layout=register.layout, task_key=register.task_key)\n",
-     "    return Register(roles, version=register.version, layout=register.layout)\n",
+     "version=register.version, layout=register.layout, task_key=register.task_key,\n",
+     "version=register.version, layout=register.layout,\n",
      {"test_one_arcs_register_keeps_the_key"}, "test_register_tasks.py"),
     ("J8 a schema-1 register has a task key", SCHEMA,
      "        self.task_key = (DEFAULT_TASK_KEY if task_key is None else task_key) if version == 2 else None\n",
@@ -3012,8 +3088,8 @@ MUTATIONS = [
     ("RA3 an arc role's step is not skipped when no arc is named", STEPS,
      '    return (ctx.register.get(step.role) or {}).get("scope") == "arc"\n', "    return False\n", RA_NO_ARC, TR),
     ("RA4 an arc's Next is read from the sessions outside any arc", RESUME_CLI,
-     "                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref)\n",
-     "                  sessions=root / shared_sessions_folder(register), arc_on_ref=on_ref)\n",
+     "                  sessions=root / arc_sessions_folder(register, arc), arc_on_ref=on_ref, loaded_from=loaded)\n",
+     "                  sessions=root / shared_sessions_folder(register), arc_on_ref=on_ref, loaded_from=loaded)\n",
      {RA_SUMMARY, RA_FLAG, RA_NO_ENTRY, RA_BROKEN}, TR),
     ("RA5 an entry that cannot be read takes the summary down", STEPS,
      "    except (EntryError, UnicodeDecodeError) as exc:\n", "    except UnicodeDecodeError as exc:\n", {RA_BROKEN}, TR),
@@ -3300,11 +3376,11 @@ MUTATIONS = [
      '    if trimmed_lines:\n        output_lines.append("### Next")\n', '    if True:\n        output_lines.append("### Next")\n',
      {N_EMPTY, N_BLANK, N_FALLBACK} | _ids(N_SECTION, "empty-region", "blank-region", "neither", "neither-blank"), TAN),
     ("NX13 the refusal does not say which roles to name", STEPS,
-     "role that holds an arc's Next — {_arc_scoped_roles(ctx.register)}.\"", "role that holds an arc's Next.\"",
+     "role that holds an arc's Next — {_arc_scoped_roles(ctx)}.\"", "role that holds an arc's Next.\"",
      N_REFUSED, TAN),
     ("NX14 every role is offered as an arc's", STEPS,
-     '    names = sorted(name for name, role in register.items() if role.get("scope") == "arc")\n',
-     "    names = sorted(register)\n", N_REFUSED | {N_NO_ROLE, N_NO_ROLE_NO_ENTRY}, TAN),
+     '    names = sorted(name for name, role in ctx.register.items() if role.get("scope") == "arc")\n',
+     "    names = sorted(ctx.register)\n", N_REFUSED | {N_NO_ROLE, N_NO_ROLE_NO_ENTRY}, TAN),
     # T-154 (c) — the reader itself (test_arc_elsewhere.py); predicted before their first run
     # T-154 (b), AB-D24 — predicted before their first run
     ("EL10 a leftover is never recognised", ELSEWHERE,
@@ -3752,8 +3828,8 @@ MUTATIONS = [
      "    came_from = _where(here.store)\n    _create_branch(here.project, plan, undo)\n",
      _ids("test_a_commit_the_store_rejects_undoes_the_in_place_start_in_both_repositories", "detached"), TXA),
     ("XA45 adopt's default-branch warning asks the store", LIFECYCLE,
-     "    warnings = _default_branch_warnings(here.project, branch, name)\n",
-     "    warnings = _default_branch_warnings(here.store, branch, name)\n", {XA_ADOPT_MAIN}, TXA),
+     "    warnings = _warnings_here(here, _default_branch_warnings(here.project, branch, name))\n",
+     "    warnings = _warnings_here(here, _default_branch_warnings(here.store, branch, name))\n", {XA_ADOPT_MAIN}, TXA),
     # ---- step 3.4 slice B, round 2 (the review's fixes) — predicted before their first run ----
     # an arc the store has not committed (bind, close): the store's sentence externally, the refs' in-repo
     ("XB1 bind tells an external store's uncommitted arc to merge a branch", LIFECYCLE,
@@ -3983,7 +4059,7 @@ MUTATIONS = [
      {XR_MIRROR_RECENT}, TXR),
     # C1: the default of `steps.Context(refs_hold_arcs=…)` — only a context built without the keyword reads it
     ("XR21 a context built without the answer takes no ref to hold an arc", STEPS,
-     "arc_on_ref=None, refs_hold_arcs: bool = True):", "arc_on_ref=None, refs_hold_arcs: bool = False):",
+     "arc_on_ref=None, refs_hold_arcs: bool = True,", "arc_on_ref=None, refs_hold_arcs: bool = False,",
      {XR_DEFAULT}, TXR),
     # C6: the two "no repository" answers of `arcviews`, made to re-raise (a traceback, exit 1)
     ("XR22 the open-arc list does not answer for a project that is no repository", ARCVIEWS,
@@ -4043,17 +4119,17 @@ MUTATIONS = [
      "    except RegistryError:\n        _refuse_with(finding)\n", "    except RegistryError:\n",
      {XU_BY_FLAG} | _xu(XU_NOTHING, XU_KINDS_EMPTY, "region") | _ids(XU_NO_PROJECT, "region"), TXU),
     ("XU6 every refusal of the summary is replaced by the store's sentence, not only the loads", RESUME_CLI,
-     "    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n",
-     "    try:\n        ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n"
+     "    ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)\n",
+     "    try:\n        ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)\n"
      "    except (ArcSummaryRefusal, ArcRefRefusal):\n        _refuse_with(finding)\n        raise\n",
      _ids(XU_OTHER, "an-arc-the-store-does-not-hold", "two-arcs-named") | _ids(XU_T185_TWO_ARCS, "summary"), TXU),
     ("XU7 a root in another work tree is printed under a warning line, not refused (T-185)", RESUME_CLI,
      "    _refuse_another_work_trees_root(finding)\n", "", _ids(XU_T185, *XU_SUMMARIES), TXU),
     ("XU8 T-185 is refused before the schema-1 check", RESUME_CLI,
-     "    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)\n"
+     "    register = _fitting_register(roots, loaded.registry, schemas=SUMMARY_SCHEMAS, finding=finding)\n"
      "    _refuse_another_work_trees_root(finding)\n",
      "    _refuse_another_work_trees_root(finding)\n"
-     "    register = _fitting_register(roots, registry_path, schemas=SUMMARY_SCHEMAS, finding=finding)\n",
+     "    register = _fitting_register(roots, loaded.registry, schemas=SUMMARY_SCHEMAS, finding=finding)\n",
      _ids(XU_V1_T185, "summary"), TXU),
     # the two members added in the fix round (K3) are refused there too: the summary refuses before instantiate
     # and before the render
@@ -4065,8 +4141,8 @@ MUTATIONS = [
     # the fix round (B1, K2/K3): a `try` one statement too wide replaces a refusal that is not a load
     ("XU16 an arc name that is no folder is refused in the store's sentence (RegistryError caught around the context)",
      RESUME_CLI,
-     "    ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n",
-     "    try:\n        ctx = _build_context(args, roots, registry_path, _arc_named(args), finding=finding)\n"
+     "    ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)\n",
+     "    try:\n        ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)\n"
      "    except RegistryError:\n        _refuse_with(finding)\n        raise\n",
      _ids(XU_OTHER, "an-arc-name-that-is-no-folder"), TXU),
     ("XU17 a step that cannot run is refused in the store's sentence (StepError caught around the render)",
@@ -4337,7 +4413,8 @@ MUTATIONS = [
      "errors=\"surrogateescape\",  # a name", " # a name", {CF_NOT_UTF8}, TCF),
     # the handoff
     ("CF32 the handoff looks for no copy", SCHEMA2,
-     "    return target, _conflict_warnings(target, payload)\n", "    return target, ()\n",
+     "    return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)\n",
+     "    return target, unread_register_warnings(roots, register) + ()\n",
      CF_REFUSED | CF_WARNED | CF_WAITS | CF_AMEND | CF_TWO_ARCS | _ids(CF_CANNOT_SAY, "handoff")
      | _ids(CF_COST, "handoff-external", "handoff-in-repo") | CF_ADVICE | CF_FIRST | CF_FAILS | CF_TICK | CF_TICK_WARNED
      | _ids(CF_AHEAD, "that-copy") | _ids(CF_OTHER_BRANCH, "handoff") | CF_LETTER_CASE | _ids(CF_OUTSIDE, "handoff")
@@ -4401,7 +4478,7 @@ MUTATIONS = [
      "        raise CheckoutRefusal(str(exc)) from exc\n", "        raise\n", _ids(CF_CANNOT_SAY, "close", "bind"), TCC),
     # st-resume
     ("CF51 the summary looks for no copy", RESUME_CLI,
-     "[*_warning_lines(finding), *_copy_lines(ctx, finding)]", "_warning_lines(finding)",
+     "*_warning_lines(finding), *_copy_lines(ctx, finding)]", "*_warning_lines(finding)]",
      _cf(CF_SUMMARY, *CF_SUMMARY_CASES) | _ids(CF_COST, "summary-external", "summary-in-repo") | CF_ONE_LINE
      | CF_LETTER_CASE, TCC),
     ("CF52 the summary looks for copies under a store finding", RESUME_CLI,
@@ -4504,10 +4581,11 @@ MUTATIONS = [
      "mark_run_failed(run_dir), roots, report=report, warnings=warnings)", "mark_run_failed(run_dir), roots, report=report)",
      CF_FAILS, TCC),
     ("CF87 bind says it has nothing to do before it looks at its own record's copy", LIFECYCLE,
-     "    warnings = warnings_of(_copies_allowing(here, files=[arc_file]))\n"
+     "    warnings = _warnings_here(here, warnings_of(_copies_allowing(here, files=[arc_file])))\n"
      "    _require_unchanged(here.store, arc_file)\n    meta = _open_record(name, arc_file)\n",
      "    _require_unchanged(here.store, arc_file)\n    meta = _open_record(name, arc_file)\n"
-     "    warnings = warnings_of(_copies_allowing(here, files=[] if meta.branch == branch else [arc_file]))\n",
+     "    warnings = _warnings_here(here, warnings_of(_copies_allowing(here, files=[] if meta.branch == branch "
+     "else [arc_file])))\n",
      _cf(CF_ARC_REFUSED, "bind-already-bound-here") | _ids(CF_CANNOT_SAY, "bind"), TCC),
     ("CF88 adopt looks for copies after its commit", LIFECYCLE,
      "    warnings += _copy_warnings(here)\n"
@@ -4529,8 +4607,9 @@ MUTATIONS = [
      "    warnings += warnings_of(_copies_allowing(here, files=[here.roots.tracking / 'context.md']))\n",
      _cf(CF_ARC_WARNED, "adopt") | CF_BOTH_WARNINGS | _ids(CF_GOES_ON, "adopt"), TCC),
     ("CF91 start is refused for a copy in the no-arc sessions", LIFECYCLE,
-     "title, today, _copy_warnings(here))",
-     "title, today, warnings_of(_copies_allowing(here, files=[here.roots.tracking / 'sessions/LATEST'])))",
+     "title, today, _warnings_here(here, _copy_warnings(here)))",
+     "title, today, _warnings_here(here, warnings_of(_copies_allowing(here, files=[here.roots.tracking / "
+     "'sessions/LATEST']))))",
      _cf(CF_ARC_WARNED, "start") | _ids(CF_GOES_ON, "start"), TCC),
     ("CF92 bind is refused for a copy in the no-arc sessions", LIFECYCLE,
      "_copies_allowing(here, files=[arc_file])", "_copies_allowing(here, files=[arc_file, here.roots.tracking / 'sessions/LATEST'])",
@@ -4573,12 +4652,13 @@ MUTATIONS = [
     ("CF102 a symlink is no file", CONFLICTS,
      " or (entry.is_symlink() and os.path.isfile(entry.path))\n", "\n", {CF_SAME_NAME}, TCF),
     ("CF103 start looks for copies after its commit", LIFECYCLE,
-     "title, today, _copy_warnings(here))\n    if worktree is None:\n"
+     "title, today, _warnings_here(here, _copy_warnings(here)))\n    if worktree is None:\n"
      "        _refuse_an_unborn_branch(here.project, \"start\")\n        _refuse_tracked_changes(here.project)\n"
      "        return _transaction(lambda undo: _start_in_place(here, plan, undo))\n",
-     "title, today, () if worktree is None else _copy_warnings(here))\n    if worktree is None:\n"
+     "title, today, () if worktree is None else _warnings_here(here, _copy_warnings(here)))\n    if worktree is None:\n"
      "        _refuse_an_unborn_branch(here.project, \"start\")\n        _refuse_tracked_changes(here.project)\n"
-     "        return replace(_transaction(lambda undo: _start_in_place(here, plan, undo)), warnings=_copy_warnings(here))\n",
+     "        return replace(_transaction(lambda undo: _start_in_place(here, plan, undo)), "
+     "warnings=_warnings_here(here, _copy_warnings(here)))\n",
      _ids(CF_BEFORE, "start"), TCC),
     # after the fix round's own review
     ("CF104 a path git lists as it is spelled is looked up on disk all the same", GITIO,
@@ -5257,7 +5337,8 @@ MUTATIONS = [
     # summary asks its own check. RE-DERIVED after its first run (2026-12-15): copy-same-run added — the run is no
     # longer -pending when it is promoted again, so that promote finds no run to promote.
     ("EX30 the handoff looks for no copy (CF32's drift)", SCHEMA2,
-     "    return target, _conflict_warnings(target, payload)\n", "    return target, ()\n",
+     "    return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)\n",
+     "    return target, unread_register_warnings(roots, register) + ()\n",
      {EX_COPY_STAGE, EX_COPY_NOTHING, EX_COPY_PROMOTE, EX_COPY_SAME_RUN}, TEX),
     # step 2, after the file's review (2026-12-15), sets written before their first run: the close claim asks the
     # store clean after it (close is the cycle's last step, so no later clean check trips over what it left), and the
@@ -5268,6 +5349,251 @@ MUTATIONS = [
      '    _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count))\n',
      '    _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count), "--", IGNORE_FILE)\n',
      {EX_FRESH} | _ids(EX_STAGED_PROMOTED, "fresh-history") | _ids(EX_NEW_HANDOFF, "fresh-history"), TEX),
+    # T-171 (AB-D26, AB-D33) — every set predicted before the first run (see the build report, section 4)
+    ("LF1 the lookup is never made: no setting means `.claude`", ROOTS,
+     "    return in_repo_roots(project)\n", "    return Roots.in_repo_default(project)\n",
+     _ids(LF_LOOKUP, *LF_FOUND) | _ids(LF_READ, "summary", "an-arcs-summary", "region", "list", "harvest-for-an-arc",
+                                        "rotate")
+     | {LF_HANDOFF, LF_WORKTREE, LF_BRANCH_POINT, LF_SCHEMA_1_POINT, LF_UNREAD_FOLDER, LF_SILENT}
+     | _ids(LF_PLACES, *LF_EVERY_PLACE) | _ids(LF_SUMMARY, *LF_SUMMARIES) | _ids(LF_ORDER, "adopt", "start", "an-arcs-handoff")
+     | _ids(LF_NOT_SAID, "one_register_in_tracking", "tracking_beside_a_claude_of_settings",
+            "claudes_register_a_link_to_trackings") | _lf_refused("found") | _lf_named_refused("found")
+     | _lf_config(LF_BOTH_MESSAGES, ("under-a-found-tracking", "named-by-resume-yaml"))
+     | _lf_config(LF_NO_ARC_ROLE, ("named-by-flags",)) | _ids(LF_COST, "summary", "list", "an-arcs-stage")
+     # RE-DERIVED twice on 2026-12-15: `init` takes its refusal of a folder that cannot be opened from
+     # `resolve_roots`, so a lookup never made silences all fourteen
+     | {LF_OWN_NAMED, LF_LINKED_PROJECT, LF_SHUT_CLAUDE, LF_DISK_FAILS} | _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff")
+     | LF_EVERY_SHUT
+     | _ids(LF_START_OF, "both-from-a-point-with-one", "one-from-a-point-with-both"), TLF),
+    ("LF2 the lookup is made before the settings", ROOTS,
+     "    project = Path(project)\n    from_env = environ.get(ENV_VAR)\n",
+     "    project = Path(project)\n    if in_repo_roots(project).tracking.name == TRACKING_DIRNAME:\n"
+     "        return in_repo_roots(project)\n    from_env = environ.get(ENV_VAR)\n",
+     _ids(LF_LOOKUP, "B12-git-config-names-claude", "B13-git-config-names-tracking",
+          "B13-the-environment-names-tracking", "B14-git-config-names-a-store")
+     | _ids(LF_NOT_SAID, "both_with_the_environment_naming_tracking", "both_with_git_config_naming_claude")
+     | _lf_refused("git-config", "environment") | _ids(LF_WORKTREE_SENTENCE, "tracking")
+     # RE-DERIVED after its first run (2026-12-15): a lookup made first returns before `git config` is read, so the
+     # `.tracking/` checkout starts one git process fewer than its twin — the cost family says so for all three
+     | _ids(LF_COST, "summary", "list", "an-arcs-stage")
+     | _ids(LF_AS_BEFORE, "setting-claude-summary", "setting-tracking-summary") | {LF_SHUT_UNASKED, LF_INIT_ADOPTS}
+     | _lf_named_refused("git-config"), TLF),
+    ("LF3 a `.tracking` folder is taken without a register in it", ROOTS,
+     "    return found if _holds_a_register(found) else Roots.in_repo_default(project)\n",
+     "    return found if found.tracking.is_dir() else Roots.in_repo_default(project)\n",
+     _ids(LF_LOOKUP, "B8-a-tracking-folder-without-one", "B11-a-folder-where-it-goes", "a-dangling-link-where-it-goes",
+          "a-device-where-it-goes") | {LF_DISK_FAILS, LF_INIT_ADOPTS} | LF_EVERY_SHUT, TLF),
+    ("LF4 `.claude` is preferred when both folders hold a register", ROOTS,
+     "    return found if _holds_a_register(found) else Roots.in_repo_default(project)\n",
+     "    claude = Roots.in_repo_default(project)\n"
+     "    return found if _holds_a_register(found) and not _is_a_file(claude.registry) else claude\n",
+     _ids(LF_LOOKUP, LF_ONE_FILE, *LF_FOUND_BESIDE_CLAUDE) | _ids(LF_PLACES, *LF_EVERY_PLACE) | _ids(LF_SUMMARY, *LF_SUMMARIES)
+     | _ids(LF_ORDER, "adopt", "start", "an-arcs-handoff") | {LF_UNREAD_FOLDER, LF_SILENT} | _ids(LF_INIT, "both")
+     | {LF_OWN_NAMED, LF_LINKED_PROJECT, LF_SHUT_CLAUDE} | _ids(LF_START_OF, "both-from-a-point-with-one")
+     | _ids(LF_NOT_SAID, "claudes_register_a_link_to_trackings") | _lf_named_refused("found"), TLF),
+    ("LF5 a found root is given a source", ROOTS,
+     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)\n",
+     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME, FROM_GIT_CONFIG)\n",
+     _ids(LF_LOOKUP, *LF_FOUND) | {LF_WORKTREE} | _ids(LF_PLACES, *LF_EVERY_PLACE) | _ids(LF_SUMMARY, *LF_SUMMARIES)
+     | _ids(LF_ORDER, "adopt", "start", "an-arcs-handoff") | _lf_refused("found") | _lf_named_refused("found")
+     | {LF_OWN_NAMED, LF_LINKED_PROJECT} | _ids(LF_START_OF, "both-from-a-point-with-one")
+     | _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff"), TLF),
+    ("LF6 init asks `.claude` alone whether the clone tracks in-repo", STORE_INIT,
+     "        return in_repo_roots(clone.top).registry\n", "        return Roots.in_repo_default(clone.top).registry\n",
+     _ids(LF_INIT, "tracking-alone", "both", "from-a-subfolder")
+     | _ids(LF_SHUT, "init-the-folder", "init-its-handoff-folder"), TLF),
+    ("LF7 the line is said where a setting named the root", ROOTS,
+     "    if roots.source is not None or roots.tracking != Path(roots.project) / TRACKING_DIRNAME:\n",
+     "    if roots.tracking != Path(roots.project) / TRACKING_DIRNAME:\n",
+     _ids(LF_LOOKUP, "B13-git-config-names-tracking", "B13-the-environment-names-tracking")
+     | _ids(LF_NOT_SAID, "both_with_the_environment_naming_tracking")
+     | _ids(LF_AS_BEFORE, "setting-tracking-summary"), TLF),
+    ("LF8 the line is said where `.tracking` alone holds a register", ROOTS,
+     "    return unread if _is_another_file(unread, roots.registry) else None\n", "    return unread\n",
+     _ids(LF_LOOKUP, "B3-tracking", "B6-tracking-schema-1", LF_ONE_FILE, *LF_FOUND_BESIDE_NO_REGISTER)
+     | _ids(LF_READ, "summary", "an-arcs-summary") | {LF_WORKTREE, LF_SHUT_CLAUDE}
+     | _ids(LF_NOT_SAID, "one_register_in_tracking", "tracking_beside_a_claude_of_settings", *LF_LINKS)
+     | _ids(LF_START_OF, "one-from-a-point-with-both") | _lf_config(LF_NO_ARC_ROLE, ("under-a-found-tracking",)), TLF),
+    ("LF9 a handoff's stage and promote do not say the line", SCHEMA2,
+     "    return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)\n",
+     "    return target, _conflict_warnings(target, payload)\n",
+     _ids(LF_PLACES, "a-handoff-outside-any-arc", "an-arcs-handoff", "an-arcs-amend") | _ids(LF_ORDER, "an-arcs-handoff")
+     | {LF_OWN_NAMED}, TLF),
+    ("LF10 start does not say the line", LIFECYCLE,
+     "title, today, _warnings_here(here, _copy_warnings(here)))", "title, today, _copy_warnings(here))",
+     _ids(LF_PLACES, "start", "start-in-a-worktree") | _ids(LF_ORDER, "start")
+     | _ids(LF_START_OF, "both-from-a-point-with-one"), TLF),
+    ("LF11 adopt does not say the line", LIFECYCLE,
+     "    warnings = _warnings_here(here, _default_branch_warnings(here.project, branch, name))\n",
+     "    warnings = _default_branch_warnings(here.project, branch, name)\n",
+     _ids(LF_PLACES, "adopt") | _ids(LF_ORDER, "adopt"), TLF),
+    ("LF12 bind does not say the line, in either answer", LIFECYCLE,
+     "    warnings = _warnings_here(here, warnings_of(_copies_allowing(here, files=[arc_file])))\n",
+     "    warnings = warnings_of(_copies_allowing(here, files=[arc_file]))\n", _ids(LF_PLACES, "bind", "bind-unchanged"),
+     TLF),
+    ("LF13 a bind that changes nothing does not say the line", LIFECYCLE,
+     "meta.key, branch, warnings=warnings,\n",
+     "meta.key, branch, warnings=warnings[len(unread_register_warnings(here.roots, here.register)):],\n",
+     _ids(LF_PLACES, "bind-unchanged"), TLF),
+    ("LF14 close does not say the line", LIFECYCLE,
+     "tuple(regions), _warnings_here(here, warnings_of(copies)), say_closed", "tuple(regions), warnings_of(copies), say_closed",
+     _ids(LF_PLACES, "close"), TLF),
+    ("LF15 the summary does not say the line", RESUME_CLI,
+     "    warning = [*unread, *_warning_lines", "    warning = [*_warning_lines",
+     _ids(LF_SUMMARY, *LF_SUMMARIES) | {LF_LINKED_PROJECT}, TLF),
+    ("LF16 st-arc says the line after its other warnings", LIFECYCLE,
+     "    return unread_register_warnings(here.roots, here.register) + said\n",
+     "    return said + unread_register_warnings(here.roots, here.register)\n",
+     _ids(LF_ORDER, "adopt", "start"), TLF),
+    ("LF17 the summary says the line after the copies' lines", RESUME_CLI,
+     "[*unread, *_warning_lines(finding), *_copy_lines(ctx, finding)]",
+     "[*_warning_lines(finding), *_copy_lines(ctx, finding), *unread]",
+     _ids(LF_SUMMARY, "an-arc-beside-a-copy"), TLF),
+    ("LF18 the handoff says the line after the copies' warning", SCHEMA2,
+     "    return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)\n",
+     "    return target, _conflict_warnings(target, payload) + unread_register_warnings(roots, register)\n",
+     _ids(LF_ORDER, "an-arcs-handoff"), TLF),
+    ("LF19 a found root's refusal is said in the setting's words", ROOTS,
+     "    return _a_found_roots_refusal(roots, why) if named is None else",
+     "    return _a_settings_refusal(roots, why) if named is None else", _lf_refused("found")
+     | _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff"), TLF),
+    ("LF20 a setting's refusal is said in the found root's words", ROOTS,
+     "        return _a_settings_refusal(roots, why)\n", "        return _a_found_roots_refusal(roots, why)\n",
+     _lf_refused("git-config", "environment") | _lf_named_refused("git-config"), TLF),
+    ("LF21 a role no register defines: the old literal for the register", STEPS,
+     "not define. Either add it to {register}:", "not define. Either add it to .claude/handoff/registry.yaml:",
+     _lf_config(LF_NO_SUCH_ROLE, ("under-a-found-tracking", "under-an-external-store", "named-by-flags",
+                                  "named-by-resume-yaml")) | {LF_SUBFOLDER}, TLF),
+    ("LF22 a role no register defines: the old literal for resume.yaml", STEPS,
+     "...or drop the step from {resume_config} if", "...or drop the step from .claude/resume.yaml if",
+     _lf_config(LF_NO_SUCH_ROLE, ("under-a-found-tracking", "under-an-external-store", "named-by-flags",
+                                  "named-by-resume-yaml")) | {LF_SUBFOLDER}, TLF),
+    ("LF23 no arc-scoped role: the old literal for the register", STEPS,
+     "add one to {config_files_named(ctx)[0]}", "add one to .claude/handoff/registry.yaml",
+     _lf_config(LF_NO_ARC_ROLE, ("under-a-found-tracking", "under-an-external-store", "named-by-flags",
+                                 "named-by-resume-yaml")), TLF),
+    ("LF24 the files named are the root's defaults, not the ones loaded", RESUME_CLI,
+     "    loaded = LoadedFiles(registry_path, config_path)\n",
+     "    loaded = LoadedFiles(roots.registry, roots.resume_config)\n",
+     _lf_config(LF_BOTH_MESSAGES, ("named-by-flags", "named-by-resume-yaml")) | {LF_SUBFOLDER, LF_NAMED}
+     | _ids(LF_NAMED_REFUSED, "st-resume-found", "st-resume-git-config"), TLF),
+    ("LF25 a file inside the project is named by its absolute path", STEPS,
+     '    return str(Path(path).absolute()) if parts is None else "/".join(parts)\n',
+     "    return str(Path(path).absolute())\n",
+     _lf_config(LF_BOTH_MESSAGES, ("under-claude", "under-a-found-tracking", "named-by-flags", "named-by-resume-yaml"))
+     | {LF_SUBFOLDER}, TLF),
+    ("LF26 --worktree's refusal keeps its old last sentence", LIFECYCLE,
+     'f"{TRACKING_DIRNAME}/ or {DEFAULT_DIRNAME}/, or an external tracking store "',
+     'f"{DEFAULT_DIRNAME}/, or an external tracking store "', _ids(LF_WORKTREE_SENTENCE, "claude", "tracking"), TLF),
+    # added with the file's last test (after LF1–LF26 ran): a context built without the files it loaded
+    ("LF27 a context built without the files it loaded names nothing", STEPS,
+     "    if ctx.loaded_from is None:\n        return UNNAMED_REGISTER, UNNAMED_RESUME_CONFIG\n",
+     "    if False:\n        return UNNAMED_REGISTER, UNNAMED_RESUME_CONFIG\n", {LF_CONTEXT_DEFAULT}, TLF),
+    # added after the final review (predicted before their first run): the stage and the promote each say the line on
+    # their own channel (CF36's and CF37's anchors), and a silent command made to speak
+    ("LF28 the stage keeps its warnings to itself", HANDOFF_CLI,
+     "run_dir, roots, report=report,\n                                warnings=warnings)))", "run_dir, roots, report=report)))",
+     _ids(LF_PLACES, "a-handoff-outside-any-arc", "an-arcs-handoff", "an-arcs-amend") | _ids(LF_ORDER, "an-arcs-handoff")
+     | {LF_OWN_NAMED}, TLF),
+    ("LF29 the promote keeps its warnings to itself", HANDOFF_CLI,
+     "entry=report.entry, warnings=warnings)))", "entry=report.entry)))",
+     _ids(LF_PLACES, "a-handoff-outside-any-arc", "an-arcs-handoff", "an-arcs-amend") | _ids(LF_ORDER, "an-arcs-handoff")
+     | {LF_OWN_NAMED}, TLF),
+    ("LF30 --region says the line too", RESUME_CLI,
+     "    return fetch_region(roots, registry_path, args.region, arc).render()\n",
+     "    register = load_register(registry_path, schemas=FETCH_SCHEMAS)\n"
+     "    return \"\".join(f\"! {said}\\n\" for said in unread_register_warnings(roots, register)) + fetch_region(\n"
+     "        roots, registry_path, args.region, arc).render()\n", {LF_SILENT}, TLF),
+    # ---- the mends of T-171's review (2026-12-15): LF1-LF30's sets were derived again with them, before any ran
+    ("LF31 a folder that cannot be opened is taken to hold no register", ROOTS,
+     "        return _is_a_file(found.registry)\n    except OSError as error:\n",
+     "        return _is_a_file(found.registry)\n    except PermissionError:\n        return False\n"
+     "    except OSError as error:\n", LF_EVERY_SHUT, TLF),
+    ("LF32 a folder that cannot be opened is taken to hold one", ROOTS,
+     "        return _is_a_file(found.registry)\n    except OSError as error:\n",
+     "        return _is_a_file(found.registry)\n    except PermissionError:\n        return True\n"
+     "    except OSError as error:\n", LF_EVERY_SHUT | {LF_INIT_ADOPTS}, TLF),
+    ("LF33 a folder that cannot be opened ends the command in a traceback", ROOTS,
+     "        return _is_a_file(found.registry)\n    except OSError as error:\n",
+     "        return _is_a_file(found.registry)\n    except KeyError as error:\n",
+     LF_EVERY_SHUT | {LF_DISK_FAILS, LF_INIT_ADOPTS}, TLF),
+    ("LF34 an unread register that cannot be told ends the command", ROOTS,
+     "        return _is_a_file(path) and not same_folder(path, than)\n    except OSError:\n",
+     "        return _is_a_file(path) and not same_folder(path, than)\n    except KeyError:\n", {LF_SHUT_CLAUDE}, TLF),
+    ("LF35 a register named explicitly does not silence the line", ROOTS,
+     "    if _register_named_instead(roots, register) is not None:\n", "    if False:\n", {LF_NAMED}, TLF),
+    ("LF36 the register named is compared by its spelling", ROOTS,
+     "loaded is None or same_folder(loaded, roots.registry) else loaded",
+     "loaded is None or loaded == roots.registry else loaded", {LF_OWN_NAMED}
+     | _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff"), TLF),
+    ("LF37 a named register's refusal is said of the root's own", ROOTS,
+     "if named is None else _a_named_registers_refusal(roots, named)\n",
+     "if named is None else _a_found_roots_refusal(roots, why)\n", _lf_named_refused("found"), TLF),
+    ("LF38 the root's own register is refused as one that was named", ROOTS,
+     "    named = None if register is None else _register_named_instead(roots, register)\n",
+     "    named = roots.registry\n", _lf_refused("found") | _lf_named_refused("found")
+     | _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff"), TLF),
+    ("LF39 one register under two names is counted as two", ROOTS,
+     "        return _is_a_file(path) and not same_folder(path, than)\n", "        return _is_a_file(path)\n",
+     _ids(LF_NOT_SAID, *LF_LINKS) | _ids(LF_LOOKUP, LF_ONE_FILE), TLF),
+    ("LF40 an arc's own register sheds the file it was loaded from", SCHEMA,
+     "                    loaded_from=register.loaded_from)\n", "                    loaded_from=None)\n",
+     {LF_KNOWS_ITS_FILE}, TLF),
+    # the drifts the reviewers made that left the file green (C2, C5, C9, C18, C32, C40; the critic's K2)
+    ("LF41 an empty git config means `.claude`, not `fall through`", ROOTS,
+     "        if tracking is not None:\n            return Roots(project, tracking, FROM_GIT_CONFIG)\n",
+     "        if tracking is not None:\n            return Roots(project, tracking, FROM_GIT_CONFIG)\n"
+     "        return Roots.in_repo_default(project)\n", _ids(LF_LOOKUP, "an-empty-git-config-falls-through"), TLF),
+    ("LF42 the lookup resolves the project before it names the folder", ROOTS,
+     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)\n",
+     "    found = Roots(Path(project), Path(project).resolve() / TRACKING_DIRNAME)\n", {LF_LINKED_PROJECT}, TLF),
+    ("LF43 a `.claude/` with no register in it counts as a second one", ROOTS,
+     "    return unread if _is_another_file(unread, roots.registry) else None\n",
+     "    return unread if unread.parent.parent.is_dir() else None\n",
+     _ids(LF_LOOKUP, LF_ONE_FILE, *LF_FOUND_BESIDE_NO_REGISTER) | {LF_SHUT_CLAUDE}
+     | _ids(LF_NOT_SAID, "tracking_beside_a_claude_of_settings", *LF_LINKS), TLF),
+    ("LF44 a folder where `.claude/`'s register goes counts as one", ROOTS,
+     "        return _is_a_file(path) and not same_folder(path, than)\n",
+     "        return os.path.exists(path) and not same_folder(path, than)\n",
+     _ids(LF_LOOKUP, "a-folder-where-claudes-register-goes"), TLF),
+    ("LF45 a relative register is named from the project, wherever the command ran", STEPS,
+     "    parts = relative_parts(path, project)\n", "    parts = relative_parts(project / path, project)\n",
+     {LF_SUBFOLDER}, TLF),
+    ("LF46 init refuses every clone that has a `.claude/`", STORE_INIT,
+     "    registry = _register_in_repo(clone, environ)\n    if registry.is_file():\n",
+     "    registry = _register_in_repo(clone, environ)\n    if registry.parent.parent.is_dir():\n", {LF_INIT_TAKES}, TLF),
+    ("LF47 start speaks of the checkout it has switched to", LIFECYCLE,
+     "        return _transaction(lambda undo: _start_in_place(here, plan, undo))\n",
+     "        done, there = _transaction(lambda undo: _start_in_place(here, plan, undo)), _read_checkout(project)\n"
+     "        others = tuple(said for said in plan.warnings if not said.startswith('this checkout holds'))\n"
+     "        return replace(done, warnings=unread_register_warnings(there.roots, there.register) + others)\n",
+     _ids(LF_START_OF, "both-from-a-point-with-one", "one-from-a-point-with-both"), TLF),
+    # the three answers of `os.stat` that mean "not there", and what a file is
+    ("LF48 a symlink loop is taken for a folder that cannot be opened", ROOTS,
+     "frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})", "frozenset({errno.ENOENT, errno.ENOTDIR})",
+     _ids(LF_LOOKUP, "a-tracking-that-is-a-symlink-loop"), TLF),
+    ("LF49 a file named `.tracking` is taken for a folder that cannot be opened", ROOTS,
+     "frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})", "frozenset({errno.ENOENT, errno.ELOOP})",
+     _ids(LF_LOOKUP, "a-tracking-that-is-a-file"), TLF),
+    ("LF50 anything at the register's place is a register", ROOTS,
+     "        return stat.S_ISREG(os.stat(path).st_mode)\n", "        return os.stat(path) is not None\n",
+     _ids(LF_LOOKUP, "B11-a-folder-where-it-goes", "a-folder-where-claudes-register-goes", "a-device-where-it-goes"), TLF),
+    # the drifts of the mends' own check (Z3, Z5, Z9, Z13) and its D1
+    ("LF51 a register that is a symbolic link is none", ROOTS,
+     "        return stat.S_ISREG(os.stat(path).st_mode)\n", "        return stat.S_ISREG(os.lstat(path).st_mode)\n",
+     _ids(LF_LOOKUP, LF_ONE_FILE) | {LF_DISK_FAILS}, TLF),
+    ("LF52 the refusal compares the register named by its spelling", ROOTS,
+     "    named = None if register is None else _register_named_instead(roots, register)\n",
+     "    named = None if register is None or register.loaded_from == roots.registry else register.loaded_from\n",
+     _ids(LF_OWN_REFUSED, "st-resume", "st-resume-region", "st-handoff"), TLF),
+    ("LF53 anything but a folder at the register's place is a register", ROOTS,
+     "        return stat.S_ISREG(os.stat(path).st_mode)\n", "        return not stat.S_ISDIR(os.stat(path).st_mode)\n",
+     _ids(LF_LOOKUP, "a-device-where-it-goes"), TLF),
+    ("LF54 only a mode keeps the register from being told", ROOTS,
+     "    except OSError as error:\n        raise RootError(\n", "    except PermissionError as error:\n        raise RootError(\n",
+     {LF_DISK_FAILS}, TLF),
+    ("LF55 init asks a folder nobody can open though a setting names the root", STORE_INIT,
+     "        resolve_roots(clone.top, environ=environ)\n", "        raise\n", {LF_INIT_ADOPTS}, TLF),
 ]
 
 

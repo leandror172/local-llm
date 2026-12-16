@@ -589,8 +589,11 @@ def _a_symlink_loop(first: Path, second: Path) -> None:
 
 
 def a_default_root_that_is_a_symlink_loop(world: World) -> World:
-    """In-repo with NO setting: the project's default root `.claude` is a symbolic link to a link back to it."""
+    """In-repo with NO setting: the project's default root `.claude` is a symbolic link to a link back to it. The
+    world's `.tracking/` is moved aside first (renamed beside the project): it holds a register, which the lookup
+    finds before `.claude` since T-171 (AB-D26)."""
     world.git("config", "--local", "--unset", "sessiontracking.root")
+    (world.project / ".tracking").rename(world.base / "tracking-moved-aside")
     world.store = world.project / ".claude"
     _a_symlink_loop(world.store, world.project / "loop-b")
     return world

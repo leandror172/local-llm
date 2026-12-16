@@ -122,8 +122,9 @@ def test_v1_guard_lets_a_schema_2_register_live_at_any_root(tmp_path, tracking):
 
 def test_v1_guard_needs_the_register_itself_not_a_copy_of_its_roles(tmp_path):
     """`dict(register)` loses `.version`. Guessing schema 1 would refuse a v2 repo; guessing schema 2
-    would wave a v1 repo through — so a plain dict fails loudly instead."""
-    with pytest.raises(AttributeError):
+    would wave a v1 repo through — so a plain dict fails loudly instead, for want of `.version` and nothing read
+    after it (T-171: the refusal's words read `.loaded_from`, which a plain dict lacks too)."""
+    with pytest.raises(AttributeError, match="'version'"):
         check_v1_register_fits(Roots(tmp_path, tmp_path / ".tracking"), dict(V2))
 
 
