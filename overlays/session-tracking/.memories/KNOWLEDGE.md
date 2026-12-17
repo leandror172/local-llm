@@ -381,7 +381,13 @@ Break any of these and the failure is silent or near-silent. Each was paid for o
   checkoff→3-byte range; reconstruction must agree with it.
 - **Idempotency key is the commit-title suffix, never the session number.** After the
   first commit the header updates and `peek_session_number` returns N+1 — a false-miss
-  on crash-recovery, which would double-apply.
+  on crash-recovery, which would double-apply. **The same key swallows a NEW schema-1 handoff
+  whose title repeats a recent one:** a handoff subject among the last five commits ending in
+  ` — <title>` makes the promote answer `committed`, exit 0, and write nothing — the stage has
+  already deleted the payload, so the text survives only in the run's `input.md`. Reproduced
+  2026-12-17 (4.2-1c, `.claude/local/session-arcs-phase3/reports/4.2-1-crosscheck.md` Part 3) —
+  T-148. Schema 2 keys on a commit trailer (`schema2.committed_entry`), so it should not be
+  affected — read from the code, not run.
 - **Sort order is stable-descending for equal-start regions**, identically in applier and
   verifier reconstruction.
 - **`log-entry` is excluded from `payload.blocks`** by `parse()`, or it double-applies.
@@ -431,7 +437,15 @@ checks one when present. A base belongs only on a block that replaces. Anything 
 role name is refused as a malformed header (it used to become the previous block's content).
 
 The newline contract is double-guarded here: `render_log_entry` rstrips then re-adds one
-`\n`, and `_normalize_block` still wraps.
+`\n`, and `_normalize_block` still wraps. **So a region copied verbatim is not always left as it
+was** (4.2-1, 2026-12-17, cross-checked): nothing compares a block with the region it replaces —
+`_require_fresh_base` checks the FILE against the header's base — and the normalization changes an
+EMPTY interior (every block the starter creates), text glued to its closing marker and a `field`
+replace role; the parser's `splitlines` turns FF, VT, U+0085 and U+2028/9 into line breaks; the
+payload's LAST block is parsed one newline short (two `splitlines` passes) and only the
+normalization restores it. Measured exact: the block AS PARSED hashes to its own base for every
+untouched region not last in the payload (355 of 355). The base is over LF text, so it is blind to
+CR: a handoff that edits a CRLF tracking file rewrites it whole in LF.
 
 Source / more detail: `payload.py`; `files/session-handoff/SKILL.md`;
 `ref:handoff-placer-enhancement`.
@@ -1042,6 +1056,14 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **Run folders keep no refusal reason** (297 runs of five repositories, 2026-12-16): a stage refusal leaves `-failed` with `input.md`
   alone and the payload in place; a failed PROMOTE leaves `input.md` and `report.md`, the payload consumed. Of 20 failures 10 were a
   checkoff id the engine cannot use, 6 a block marker quoted in prose.
+- **Empty blocks and pending runs** (4.2-1 and its cross-check, 2026-12-17, each re-run in fresh worlds): **an empty task block**
+  appends a blank line under schema 1 and is refused under schema 2 ("its block holds no task line"); **an empty region left
+  "as it was"** is written as a blank line, which stales the base of every other open payload carrying it; **a pending run does
+  not stop a second stage** — when both write one region, the one promoted second is refused at promote as a stale base, its
+  payload already deleted at its stage.
+- **A line starting `## role: ` inside a region is a section break to the payload parser** (4.2-1c): copied verbatim into a
+  payload, the region is cut there and the rest is read as that role's block — naming an append role, its task lines are FILED
+  and the region is written truncated, `committed`. No real region of the five repositories holds one (4.2-1, Q3).
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
 
