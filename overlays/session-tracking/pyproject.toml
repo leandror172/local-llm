@@ -1,11 +1,14 @@
 # session-tracking — code ships as a package; config ships as an overlay (R-D9).
 #
-# The overlay installer (install-overlay.py) still places per-repo CONFIG and DOCS:
-# registry.yaml, resume.yaml, the starter templates, the CLAUDE.md section, SKILL.md,
-# and the run-handoff.sh shim. It no longer copies Python modules — that is this
-# package's job. See docs/plans/resume-config-steps.md § R-D9. The package also ships
-# data files under src/sessiontracking/assets/ (AB-D7; see package-data below): the
-# schema-2 starter `st-tracking init --external` seeds into a store it creates (row 4.7).
+# For a repository on the v11 layout the overlay installer (install-overlay.py) still
+# places per-repo CONFIG and DOCS: registry.yaml, resume.yaml, the starter templates,
+# the CLAUDE.md section, SKILL.md, and the run-handoff.sh shim. It no longer copies
+# Python modules — that is this package's job. See docs/plans/resume-config-steps.md
+# § R-D9. For the schema-2 layout `st-tracking install` (step 4.1) places the rules
+# block, the skills and, in a repository with no register, a new .tracking/ with the
+# starter. The package ships those data files under src/sessiontracking/assets/ (AB-D7;
+# see package-data below): the schema-2 starter (which `st-tracking init --external`
+# also seeds into a store it creates, row 4.7), the rules text and the skills.
 #
 # Install (editable, machine-local):
 #     uv tool install --editable overlays/session-tracking

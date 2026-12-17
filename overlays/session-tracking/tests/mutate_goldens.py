@@ -1310,6 +1310,147 @@ SD_HIDDEN = _ids(SD_NOT_LISTED, "an-edited-file-its-gitignore-hides", "an-empty-
 SD_NO_SHELL = "test_the_git_steps_hand_git_an_argument_list_and_no_shell"
 SD_NO_GIT = "test_a_git_that_cannot_be_started_gives_the_steps_fallback"
 SD_PACKAGE_DATA = "test_the_package_data_rule_covers_every_starter_file"
+# ---- st-tracking install (steps 4.1, 4.6): tests/test_install_placements.py (pure), test_install_command.py ----
+INSTALL = "src/sessiontracking/install/"
+IN_PLACEMENTS, IN_HARNESSES, IN_RULES, IN_STEPS = (f"{INSTALL}{name}.py" for name in (
+    "placements", "harnesses", "rules", "steps"))
+IN_COMMAND, IN_TRACKING, IN_PROFILE, IN_CHOOSE, IN_CHECK, IN_REPOSITORY = (f"{INSTALL}{name}.py" for name in (
+    "command", "tracking", "profile", "choose", "check", "repository"))
+TIP, TIC = "test_install_placements.py", "test_install_command.py"
+IN_CHOICE = "test_each_choice_places_exactly_these_paths"
+IN_IDENTITY = {"test_two_paths_an_identity_calls_one_file_are_one_placement_serving_both",
+               "test_a_claude_md_that_links_to_agents_md_is_one_placement"}
+IN_BLOCK = "test_the_block_is_added_or_replaced_and_everything_else_keeps_its_bytes"
+IN_BROKEN = "test_a_broken_block_is_refused_in_its_own_words_naming_the_file"
+IN_IMPORTS = "test_the_direct_imports_are_read_outside_fences_and_code_spans"
+IN_BACKUP = "test_a_backup_is_the_first_free_name_and_never_an_earlier_one"
+IN_RULES_LAND = "test_the_rules_block_lands_in_each_rules_file_and_nothing_else_moves"
+IN_SECOND_RUN = "test_a_second_run_changes_no_byte_and_no_mtime"
+IN_INTERRUPTED = ("test_a_creation_stopped_before_its_register_leaves_the_checkout_as_it_was_and_the_same_command_"
+                  "completes_it")
+IN_REFUSAL = "test_each_refusal_is_said_in_its_own_words_and_changes_nothing"
+IN_HARNESS = "test_with_no_harness_named_the_harnesses_are_recorded_found_or_asked"
+IN_NO_CHOICE = "test_with_no_harness_to_take_the_install_is_refused_with_the_commands_to_choose_from"
+IN_CHECK_STATE = "test_the_check_answers_each_state_and_the_registers_contract"
+IN_STORE_SENTENCE = "test_a_store_that_cannot_be_used_is_said_in_the_store_checks_own_sentence"
+IN_DRY_RUN = "test_a_dry_run_answers_what_an_install_would_do_and_writes_nothing"
+IN_SKILL_TWICE = "test_a_skill_replaced_twice_keeps_both_earlier_copies"
+IN_ON_TRACKING = "test_a_repository_on_tracking_gets_no_tracking_file"
+TIR = "test_install_repository.py"
+IR_GIT = "test_git_that_gives_no_answer_where_a_repository_lies_is_refused_in_its_own_words"
+IR_REFUSAL = "test_each_refusal_is_said_in_its_own_words_and_changes_nothing"
+IR_CUT = "test_a_write_cut_off_leaves_the_old_state_and_the_same_command_completes_it"
+IR_SAME = "test_what_the_check_calls_the_same_an_install_leaves_with_no_backup"
+IR_NOT_UTF8_SKILL = "test_a_skill_that_is_not_utf8_is_replaced_and_kept_byte_for_byte"
+IR_BACKUP_NAMED = "test_a_failure_after_a_backup_names_the_backup_and_the_rerun_keeps_a_second"
+IR_IGNORED_WARNED = "test_a_rules_file_git_ignores_is_installed_and_named_in_the_warnings_not_in_the_commit"
+IR_IGNORED_ADDED = "test_a_rules_file_git_ignores_is_left_out_of_the_printed_command_which_commits_the_rest"
+IR_SUBFOLDER = ("test_from_a_subfolder_of_a_path_with_a_space_and_a_quote_the_printed_command_commits_every_placed_"
+                "file")
+IR_TWICE = "test_a_second_run_before_the_commit_names_every_file_and_a_third_after_it_none"
+IR_EDITED = "test_a_rules_file_the_user_edited_is_named_in_words_that_stay_true"
+IR_BAK = "test_a_backup_in_the_repository_is_named_as_one_not_to_commit"
+IR_WARNED = "test_what_the_checkout_holds_is_said_in_the_warnings_and_the_install_goes_on"
+IR_PROJECT = "test_every_answer_names_the_project_it_took"
+IR_OWN_BRANCH = "test_a_register_only_the_checked_out_branch_holds_is_made_again_where_the_work_tree_lost_it"
+IR_NO_TERMINAL = "test_with_stdin_a_terminal_and_stderr_captured_nothing_is_asked_and_the_answer_comes_at_once"
+IR_CANNOT_READ = _ids(IR_REFUSAL, "a-file-that-cannot-be-read", "a-file-that-cannot-be-read-checked",
+                      "a-file-that-cannot-be-read-dry-run")
+IN_LEVEL_STORY = "test_level_project_places_the_skills_in_the_repository_and_the_next_command_commits_them"
+IN_NEW_REPO = "test_a_new_repository_gets_tracking_rules_and_skills_and_resumes_and_hands_off_once_committed"
+IN_CHECK_RECORDED = "test_a_check_with_no_harness_named_checks_the_harnesses_recorded"
+IN_OFFERED = "test_the_commands_offered_repeat_the_command_as_given"
+IN_NOT_WARNED = "test_a_claude_md_that_imports_agents_md_and_holds_no_block_is_not_warned_of"
+IN_CLAUDE_ALONE = "test_claude_code_alone_adds_no_block_to_a_claude_md_whose_import_holds_one"
+IN_A_FOLDER = "test_a_claude_md_that_is_a_folder_is_refused_as_one_when_no_harness_is_named"
+IN_WHITE_SPACE = "test_a_codex_home_of_white_space_is_not_set"
+IN_ROLE_NOT_UTF8 = "test_a_role_file_that_is_not_utf8_is_a_role_that_does_not_resolve"
+IN_DANGLING = "test_a_dangling_backup_link_is_skipped_for_the_next_free_name"
+IN_SETTINGS = "test_a_claude_folder_of_settings_alone_is_no_v11_layout"
+IN_LAST_LOOK = "test_a_new_file_is_written_only_where_nothing_is_when_it_is_written"
+#: The check worlds that say the other-branches sentence (every one with a register to check).
+IN_SAYS_BRANCHES = _ids(IN_CHECK_STATE, "installed", "a-skill-edited", "line-ends-aside", "the-block-by-its-whole-text",
+                        "a-shared-block-renamed-away", "an-arc-control", "an-arc-block-renamed-away", "a-store",
+                        "a-claude-md-that-imports-agents-md")
+#: The mends after review 4.1-2, part 2 (what a harness reads): test_install_reads.py (TIRD) and the families added.
+TIRD = "test_install_reads.py"
+IN_GUARD_BOTH = "test_a_claude_md_that_imports_agents_md_and_holds_a_block_of_its_own_gets_todays_and_both_are_named"
+IN_READS = "test_what_a_harness_reads_is_each_file_once_with_what_it_holds"
+IN_NO_IMPORT = "test_a_harness_that_follows_no_import_reads_its_rules_file_alone"
+IN_PLANS = "test_the_rules_go_into_every_file_a_harness_reads_that_holds_them_else_into_one"
+IN_HOME_PLANS = "test_zero_footprint_rules_go_into_the_home_files_and_never_into_the_repository"
+IN_ENTRY_REFUSED = "test_a_rules_file_of_the_harnesses_own_that_cannot_be_used_is_refused"
+IN_SENTENCE = "test_the_read_twice_sentence_names_each_file_and_the_version_it_holds"
+IN_R2 = "test_after_an_install_no_harness_reads_an_old_block_and_the_check_and_a_second_run_agree"
+IN_OUTSIDE = "test_an_old_block_outside_the_repository_counts_for_nothing_is_said_and_never_written"
+IN_SAID = "test_where_a_harness_will_not_read_what_was_placed_is_said_never_refused"
+IN_CHECK_SPEAKS = "test_a_check_says_nothing_of_a_file_that_holds_no_block_yet"
+IN_CONFIG = "test_claude_config_dir_holds_claude_codes_home_rules_and_skills"
+IN_LINK = "test_a_rules_file_written_through_a_link_outside_the_repository_is_named"
+IR_RERUN = "test_a_rerun_after_a_failure_names_what_the_first_run_wrote_too"
+IR_COMMITTED = "test_once_the_register_is_committed_the_tracking_files_are_the_users_work_in_progress"
+#: The check worlds built on an install in a new repository with both harnesses.
+IN_CHECKS_AFTER_AN_INSTALL = _ids(IN_CHECK_STATE, "installed", "a-skill-edited", "line-ends-aside",
+                                  "the-block-by-its-whole-text", "a-shared-block-renamed-away", "an-arc-control",
+                                  "an-arc-block-renamed-away", "a-claude-md-that-imports-agents-md")
+#: What drops an import that holds the block from Claude Code's placements reddens in TIC (IN12, IN76).
+IN_IMPORT_NOT_PLACED = (_ids(IN_RULES_LAND, "claude-md-imports-agents-md")
+                        | {IN_CLAUDE_ALONE, IN_NOT_WARNED, IN_SECOND_RUN, IN_CHECK_RECORDED, IN_LEVEL_STORY}
+                        | IN_CHECKS_AFTER_AN_INSTALL)
+#: The same drift, over TIRD's R2 worlds.
+IN_R2_BY_IMPORT = _ids(IN_R2, "C-L1-both-one-block", "C-L2-the-imported-v11-block-is-replaced", "F2-an-imported-docs-file",
+                       "F9b-an-escaped-space", "C-L7-two-hops", "F5-dot-claude-imports-agents-md")
+IN_READS_PY, IN_NOTICES = f"{INSTALL}reads.py", f"{INSTALL}notices.py"
+IN_NO_SPANS = ("    spans = [span for start, line in _lines_with_offsets(text) if not _inside(start, fenced)\n"
+               "             for span in _code_spans(line, start)]\n", "    spans = []\n")
+IN_ENTRIES_ONLY = ("    holders = _held_in_ground(reads, profile, folders)\n    if holders:\n",
+                   "    holders = [fact for fact in reads if fact.version is not None and fact.via is None]\n    if holders:\n")
+IN_EVERY_PROBLEM = ("if fact.via is None and fact.problem is not None), None)", "if fact.problem is not None), None)")
+IN_NO_DOT_CLAUDE = ("repository_rules=(\"CLAUDE.md\", \".claude/CLAUDE.md\"),", "repository_rules=(\"CLAUDE.md\",),")
+IN_NOT_SAID_OUTSIDE = ("    return tuple(_outside(harness, fact, profile, folders) for harness in harnesses\n",
+                       "    return tuple(_outside(harness, fact, profile, folders) for harness in ()\n")
+IN_MARKER_IN_CODE_TAKEN = ("    if found is not None:\n        line =", "    if False:\n        line =")
+IN_SKILLS_AT_HOME = ("    if harness.skills_follow_config:\n", "    if False:\n")
+IN_REGISTER_FIRST = ("    return (Placement(IGNORE, None, tracking / IGNORE_FILE), *starter, register)\n",
+                     "    return (Placement(IGNORE, None, tracking / IGNORE_FILE), register, *starter)\n")
+
+
+#: The last mends (4.1-5: N1–N13) and K3's list: the tests they added.
+IR_FOLDER_LINK = "test_a_folder_link_out_of_the_repository_is_named_and_the_command_next_prints_commits_the_link"
+IR_LINK_INSIDE = "test_an_uncommitted_link_to_a_file_of_the_repository_is_named_in_next_and_is_no_write_outside"
+IR_HOME_LINK = "test_a_home_folder_reached_through_a_link_is_no_write_outside"
+IR_CLAUDE_LINK = "test_a_claude_folder_linked_out_of_a_new_repository_is_no_store_and_the_install_is_in_repo"
+IR_MERGED = "test_a_branch_whose_register_this_branch_already_holds_in_its_history_does_not_stop_the_install"
+IR_WAYS_ON = "test_a_new_repository_beside_a_home_block_is_refused_and_each_way_on_it_names_works"
+IR_LOOP = "test_a_link_loop_on_the_way_to_a_placement_is_a_folder_refused_naming_it"
+IR_GIT_AFTER = "test_git_failing_after_the_writes_is_an_install_whose_next_says_what_is_not_known"
+IR_ZF_NEXT = "test_a_zero_footprint_install_where_no_store_is_says_so_and_what_makes_one"
+IR_MEND_CMD = "test_a_differs_check_names_the_command_that_mends_it_and_that_command_does"
+IR_ONE_FILE = "test_where_the_home_folder_is_the_repository_one_file_is_never_said_to_be_at_two_levels"
+IR_PUBLISHED = "test_a_checkout_that_holds_its_register_asks_no_other_branch"
+IR_TILDE = "test_a_codex_home_with_a_tilde_is_read_below_the_home_folder"
+IR_SETTING_ROOT = "test_a_root_a_setting_names_is_no_new_tracking_folder_of_the_install"
+IR_TAKES_BACK = "test_a_rules_file_a_rule_takes_back_is_no_file_git_ignores"
+IN_ON_ITS_OWN = "test_in_a_clone_on_a_store_the_agents_md_claude_code_reads_on_its_own_is_said"
+IN_CAP_HOME = "test_the_32_kib_cap_is_said_of_project_docs_only"
+IN_READ_THROUGH = "test_the_files_read_through_are_the_chain_of_importers_in_the_repository"
+IN_CONSTANTS = "test_every_constant_the_install_defines_is_read_somewhere"
+IN_HELP = "test_install_help_says_what_is_placed_where_and_the_harness_default"
+IR_N7 = _ids(IR_REFUSAL, "N7-a-new-repository-beside-a-home-block", "N7-the-same-checked", "N7-the-same-dry-run",
+             "N7-any-harnesss-home-file", "N7-before-the-harnesses-are-asked")
+#: The SAID worlds that name `--profile in-repo` beside a block at home (N7 turns them into refusals without it).
+IN_SAID_AT_HOME = _ids(IN_SAID, "the-rules-at-home-and-in-the-repository", "todays-text-at-home-is-read-twice-and-that-is-all",
+                       "an-old-block-at-home-is-named-with-its-remedy", "an-earlier-text-of-v12-at-home",
+                       "no-remedy-that-cannot-be-followed")
+IR_HOLDS_CONTROL = "test_beside_a_home_block_a_repository_that_holds_its_register_needs_no_profile_named"
+# check 4.1-5 (D-1, D01, D02): the install commands a sentence prints name the repository; two drifts given a test
+IN_OUTSIDE_THROUGH = ("test_an_old_block_outside_the_repository_reached_through_the_new_claude_mds_import_is_said_and_"
+                      "never_written")
+IN_ON_ITS_OWN_IMPORTS = _ids(IN_ON_ITS_OWN, "D02-and-what-agents-md-imports")
+IN_NAMING_THE_TOP = "    if options.repo_root is not None or project is None:\n        return options.command\n"
+IN_HOLDERS_LINE = ("    holders = _held_in_ground(_read_through_the_import(harness, shared, folders, read, identity), profile, "
+                   "folders)\n")
+IN_BOTH_LEVELS_OLD = "    old = [fact for fact in held if not holds_todays_block(fact.text, fact.path, text)]\n"
 
 
 MUTATIONS = [
@@ -5727,6 +5868,664 @@ MUTATIONS = [
     ("SD28 the lines appended to a .gitignore are joined to its last one", STORE_INIT,
      "separator = b\"\" if not data or data.endswith(b\"\\n\") else b\"\\n\"", "separator = b\"\"",
      _ids(XS_HIDDEN, "by-one-with-a-bom-and-no-last-newline"), TXI),
+    # ---- st-tracking install (steps 4.1, 4.6) ----
+    ("IN1 the register is placed first, not last", IN_PLACEMENTS, *IN_REGISTER_FIRST,
+     _ids(IN_CHOICE, "in-repo-new-tracking-register-last"), TIP),
+    ("IN2 two placements are merged by spelling, not by identity", IN_PLACEMENTS,
+     "        key = identity(placement.path)\n", "        key = placement.path\n",
+     # re-derived (part 2): the link test's rules come merged by reads.rules_plan first, so it stays green here; and
+     # under IN127 placements() merges them again — no row reddens the link test: each merge hides the other's drift
+     {"test_two_paths_an_identity_calls_one_file_are_one_placement_serving_both"}, TIP),
+    ("IN3 a configured folder (CODEX_HOME, CLAUDE_CONFIG_DIR) is ignored at home", IN_HARNESSES,
+     "    return configured.get(harness.name, home / harness.home_folder)\n", "    return home / harness.home_folder\n",
+     _ids(IN_CHOICE, "zero-codex-home-set", "claude-config-dir-set") | _ids(IN_HOME_PLANS, "claude-config-dir"), TIP),
+    ("IN4 the level is ignored: the skills always go home", IN_PLACEMENTS,
+     "    if level == USER:\n        return home_skills_folder(", "    if True:\n        return home_skills_folder(",
+     _ids(IN_CHOICE, "in-repo-project-both"), TIP),
+    ("IN5 zero-footprint is given the tracking folder's files", IN_PLACEMENTS,
+     "    if profile != IN_REPO or folders.new_tracking is None:\n", "    if folders.new_tracking is None:\n",
+     _ids(IN_CHOICE, "zero-never-a-tracking-file"), TIP),
+    ("IN6 the block is not written in the file's line ends", IN_RULES,
+     '    block = block_lf.replace("\\n", newline)\n', "    block = block_lf\n",
+     _ids(IN_BLOCK, "crlf-added", "crlf-replaced"), TIP),
+    ("IN7 a second blank line before an added block", IN_RULES,
+     '    if text.endswith(newline + newline):\n        return ""\n', "", _ids(IN_BLOCK, "a-blank-line-already"), TIP),
+    ("IN8 two blocks are not refused", IN_RULES,
+     "    if len(openings) > 1 or text.count(CLOSING) > 1:\n", "    if False:\n", _ids(IN_BROKEN, "two-blocks"), TIP),
+    ("IN9 a fence does not open a fenced block", IN_RULES,
+     "            opened = (offset, _opening_fence(line))\n", "            pass\n",
+     _ids(IN_IMPORTS, "in-a-fence", "after-a-tilde-fence", "a-fence-closed-by-its-own-character")
+     | _ids(IN_BROKEN, "a-block-in-a-fence-is-an-example", "no-block-added-after-an-open-fence")
+     # 4.1-5: a test the last mends added reddens too
+     | _ids(IN_IMPORTS, "K34-a-run-with-an-info-string-closes-nothing", "L05-a-tilde-fence-may-hold-a-backtick"), TIP),
+    ("IN10 a code span is not skipped", IN_RULES, *IN_NO_SPANS,
+     _ids(IN_IMPORTS, "in-a-code-span", "in-a-double-backtick-span") | _ids(IN_BROKEN, "a-marker-in-a-code-span")
+     | _ids(IN_READS, "a-double-backtick-span-imports-nothing")
+     # 4.1-5: a test the last mends added reddens too
+     | _ids(IN_IMPORTS, "K35-after-a-run-nothing-closes-the-reading-goes-on"), TIP),
+    ("IN11 a backup is written over an earlier one", IN_STEPS,
+     "    while exists(candidate):\n", "    while False:\n", {IN_BACKUP}, TIP),
+    ("IN12 the ARC-D15 guard is gone: an import that holds the block is not Claude Code's placement (H2)", IN_READS_PY,
+     # re-derived after its first run: that check world's own install gives CLAUDE.md the block, so its check is the
+     # same; the interrupted creation's second run adds a block to the seeded CLAUDE.md
+     *IN_ENTRIES_ONLY, IN_IMPORT_NOT_PLACED - _ids(IN_CHECK_STATE, "a-claude-md-that-imports-agents-md")
+     | {IN_INTERRUPTED}, TIC),
+    ("IN13 a link is written over, not at its target", IN_STEPS,
+     "    return path if resolved == path else resolved\n", "    return path\n",
+     _ids(IN_RULES_LAND, "through-a-link-the-link-stays"), TIC),
+    ("IN14 an unchanged skill is written again", IN_STEPS,
+     "    if same_but_for_line_ends(current, wanted):\n        return Step(placement, UNCHANGED, SAME, at)\n",
+     "    if same_but_for_line_ends(current, wanted):\n        return Step(placement, UNCHANGED, SAME, at, wanted)\n",
+     {IN_SECOND_RUN}, TIC),
+    ("IN15 the register is placed first: a creation stopped at it leaves nothing to complete", IN_PLACEMENTS,
+     *IN_REGISTER_FIRST, {IN_INTERRUPTED}, TIC),
+    ("IN16 a .tracking/ holding a file of its own is taken", IN_TRACKING,
+     "    if foreign:\n", "    if False:\n", _ids(IN_REFUSAL, "a-foreign-tracking-folder"), TIC),
+    ("IN17 a v11 register is not refused", IN_TRACKING,
+     "    if register.version == 1 and roots.is_default:\n", "    if False:\n", _ids(IN_REFUSAL, "v11-register"), TIC),
+    ("IN18 a profile that contradicts what was found is taken", IN_PROFILE,
+     "    if given == found or _nothing_tracked_yet(given, roots, holds_a_register):\n", "    if True:\n",
+     _ids(IN_REFUSAL, "a-profile-contradicting-the-store", "a-contradicted-profile-says-to-run-without-it",
+          "zero-footprint-in-a-tracked-repository") | {"test_outside_any_repository_the_in_repo_profile_is_refused"},
+     TIC),
+    ("IN19 a block in an imported file records nothing", IN_READS_PY,
+     "    return bool(_held_in_ground(reads, profile, folders))\n",
+     "    return any(fact.version is not None and fact.via is None for fact in reads)\n",
+     _ids(IN_HARNESS, "recorded-by-import") | {IN_CHECK_RECORDED}, TIC),
+    ("IN20 several harnesses found are all taken, never asked", IN_CHOOSE,
+     "    if len(found) == 1:\n", "    if len(found) >= 1:\n",
+     # re-derived (4.1-6): every world of the family has two on PATH, so its D-1 cases go red with it
+     _ids(IN_HARNESS, "asked", "asked-all") | _ids(IN_NO_CHOICE, "several-and-no-terminal")
+     | _ids(IN_OFFERED, "keeps-the-repo-root", "keeps-the-profile", "D-1-names-the-top-it-found",
+            "D-1-keeps-a-repo-root-as-given", "D-1-quotes-the-top", "D-1-names-none-outside-any-repository"), TIC),
+    ("IN21 the check counts line ends", IN_STEPS,
+     "    return current.replace(b\"\\r\\n\", b\"\\n\") == wanted.replace(b\"\\r\\n\", b\"\\n\")\n",
+     "    return current == wanted\n", _ids(IN_CHECK_STATE, "line-ends-aside"), TIC),
+    ("IN22 the check takes a block that is there for the same", IN_STEPS,  # part 2: + IN_GUARD_BOTH (replaced now)
+     "    return SAME if same_but_for_line_ends(text[span[0]:span[1]].encode(\"utf-8\"), the_block(rules).encode(\"utf-8\")) \\\n        else DIFFERS\n",
+     "    return SAME\n",
+     # R1: what the check calls the same, the install now leaves — so the v11 block is no longer replaced either
+     _ids(IN_CHECK_STATE, "the-block-by-its-whole-text") | _ids(IN_RULES_LAND, "v11-replaced-where-it-stands")
+     | {IN_DRY_RUN, IN_GUARD_BOTH}, TIC),
+    ("IN23 the check never asks an arc's roles", IN_CHECK,
+     "                 for arc in arcs_held(register, tracking)\n", "                 for arc in ()\n",
+     _ids(IN_CHECK_STATE, "an-arc-block-renamed-away"), TIC),
+    ("IN24 a store's register is checked only when it is a file", IN_COMMAND,
+     "    return roots is not None and (names_an_external_root(roots) or roots.registry.is_file())\n",
+     "    return roots is not None and roots.registry.is_file()\n",
+     _ids(IN_CHECK_STATE, "a-store-moved-away") | {IN_STORE_SENTENCE}, TIC),
+    ("IN25 --dry-run installs", IN_COMMAND,
+     "    if options.mode == DRY_RUN:\n", "    if False:\n",
+     {IN_DRY_RUN} | _ids(IN_HARNESS, "recorded", "recorded-by-import", "an-import-in-a-code-span-records-nothing",
+                         "found", "asked", "asked-all", "what-agents-md-imports-records-nothing",
+                         "recorded-in-dot-claude", "an-imported-file-not-utf8-stops-nothing"), TIC),
+    ("IN26 v11 tracking files beside no register are taken", IN_TRACKING,
+     "    if found:\n", "    if False:\n", _ids(IN_REFUSAL, "v11-files", "v11-session-context-alone"), TIC),
+    ("IN27 a replaced skill is not kept", IN_STEPS,
+     "    if step.backup is not None:\n        write_new_file(step.backup, step.at.read_bytes())\n", "",
+     {IN_SKILL_TWICE, IN_DANGLING}, TIC),
+    ("IN28 a checkout that holds a register is given the tracking placements", IN_COMMAND,
+     "        return Checkout(project, roots, profile, register=refuse_a_register_it_does_not_serve(roots))\n",
+     "        refuse_a_register_it_does_not_serve(roots)\n",
+     # the check worlds hold a register too: an arc folder or an edited context.md is then "not the install's own"
+     {IN_ON_TRACKING, IN_ROLE_NOT_UTF8}
+     | _ids(IN_CHECK_STATE, "a-shared-block-renamed-away", "an-arc-block-renamed-away", "an-arc-control"), TIC),
+    ("IN29 --level is ignored", STORE_CLI,
+     "level=args.level, mode=_mode(args),", "level=USER, mode=_mode(args),",
+     _ids(IN_REFUSAL, "level-project-under-zero-footprint") | {IN_LEVEL_STORY}, TIC),
+    ("IN30 a code span is not skipped: an import inside one records its harness", IN_RULES, *IN_NO_SPANS,
+     _ids(IN_HARNESS, "an-import-in-a-code-span-records-nothing"), TIC),
+    ("IN31 a .tracking that is a link is written through", IN_TRACKING,
+     "    if tracking.is_symlink():\n        raise LayoutRefusal(", "    if False:\n        raise LayoutRefusal(",
+     _ids(IN_REFUSAL, "a-tracking-link"), TIC),
+    ("IN32 a --repo-root in no work tree installs zero-footprint", IN_COMMAND,
+     "    if repo_root is not None and project is None:\n", "    if False:\n",
+     _ids(IN_REFUSAL, "a-repo-root-that-is-not-there"), TIC),
+    ("IN33 outside any repository the refusal offers the profile it cannot give", IN_PROFILE,
+     'f"Run it in a repository, or run without --profile for the {found} profile"',
+     'f"Run without --profile to install the {found} profile"',
+     {"test_outside_any_repository_the_in_repo_profile_is_refused"}, TIC),
+    ("IN34 an unchanged rules file is written again", IN_STEPS,
+     "    if state == SAME:\n        return Step(placement, UNCHANGED, SAME, at)\n",
+     "    if state == SAME:\n        return Step(placement, UNCHANGED, SAME, at, text.encode(\"utf-8\"))\n",
+     {IN_SECOND_RUN}, TIC),
+    ("IN35 a rules file that is not UTF-8 is read with replacements", IN_RULES,
+     '        return data.decode("utf-8")\n', '        return data.decode("utf-8", errors="replace")\n',
+     _ids(IN_REFUSAL, "not-utf8"), TIC),
+    ("IN36 an opening marker alone is taken for a block", IN_RULES,
+     "    if openings and end == -1:\n", "    if False:\n", _ids(IN_REFUSAL, "an-opening-marker-alone"), TIC),
+    ("IN37 a file where a folder goes is not refused", IN_STEPS,
+     "            if not folder.is_dir():\n", "            if False:\n",
+     _ids(IN_REFUSAL, "a-file-where-a-folder-goes"), TIC),
+    ("IN38 an unknown harness name is dropped", IN_CHOOSE,
+     "    if unknown or not names:\n", "    if not names:\n",
+     _ids(IN_REFUSAL, "an-unknown-harness", "one-unknown-harness-among-known"), TIC),
+    ("IN39 the check never asks the shared roles", IN_CHECK,
+     "    checks = _shared_checks(register, roots.tracking) + _arc_checks(register, roots.tracking)\n",
+     "    checks = _arc_checks(register, roots.tracking)\n",
+     # re-derived (part 1 of the mends): context.md that is not UTF-8 is a SHARED role's file
+     _ids(IN_CHECK_STATE, "a-shared-block-renamed-away") | {IN_ROLE_NOT_UTF8}, TIC),
+    ("IN40 zero-footprint writes its rules into the repository", IN_READS_PY,
+     "    if profile == IN_REPO:\n        return repository_rules_files(harness, folders.project)\n",
+     "    if folders.project is not None:\n        return repository_rules_files(harness, folders.project)\n",
+     # since A3's mend the drift is refused, so the store worlds' install refuses: their builders fail
+     {"test_zero_footprint_writes_nothing_in_the_repository_or_its_git_folder", IN_STORE_SENTENCE}
+     | _ids(IN_CHECK_STATE, "a-store", "a-store-moved-away")
+     # 4.1-5: N7 reads the home through the same table function, so a repository's own block reads as a home block
+     | {IN_GUARD_BOTH, IN_INTERRUPTED, IN_DRY_RUN} | _ids(IN_REFUSAL, "a-later-version-is-never-downgraded")
+     | _ids(IN_RULES_LAND, "v11-replaced-where-it-stands")
+     | _ids(IN_HARNESS, "an-import-in-a-code-span-records-nothing", "recorded-by-import", "recorded-in-dot-claude", "recorded",
+            "what-agents-md-imports-records-nothing"), TIC),
+    ("IN41 no rules file records a harness", IN_CHOOSE,
+     "    recorded = tuple(harness for harness in HARNESSES if records(harness))\n", "    recorded = ()\n",
+     _ids(IN_HARNESS, "recorded", "recorded-by-import", "an-import-in-a-code-span-records-nothing",
+          "what-agents-md-imports-records-nothing", "recorded-in-dot-claude") | {IN_CHECK_RECORDED}, TIC),
+    ("IN42 every harness is taken as found on PATH", IN_CHOOSE,
+     "    found = tuple(harness for harness in HARNESSES if on_path(harness.program))\n", "    found = tuple(HARNESSES)\n",
+     _ids(IN_HARNESS, "found", "an-imported-file-not-utf8-stops-nothing") | _ids(IN_NO_CHOICE, "none-on-path")
+     | {IN_A_FOLDER}, TIC),
+    ("IN43 `next` names each file by its name alone, not from the top", IN_COMMAND,
+     "    return \"/\".join(relative_parts(path, top))\n", "    return path.name\n", {IN_NEW_REPO, IN_LEVEL_STORY}, TIC),
+    ("IN44 a harness path spelled in another module", IN_PLACEMENTS,
+     'RULES_ASSET = "rules/session-rules.md"\n', 'RULES_ASSET = "rules/session-rules.md"\n_ELSEWHERE = ".agents/skills"\n',
+     {"test_the_harness_paths_are_spelled_in_one_module", IN_CONSTANTS}, TIP),  # 4.1-5: the drift's constant is read by none
+    ("IN45 a status the install answers with is not documented", IN_COMMAND,
+     "2     ``no_harness``      no harness named, recorded or the only one found, and none could be asked\n", "",
+     {"test_the_install_documents_exactly_the_statuses_it_answers_with"}, TIP),
+    # ---- the mends after review 4.1-2, part 1: test_install_repository.py (TIR) ----
+    ("IN46 git that gives no answer reads as no repository", IN_REPOSITORY,
+     "    if not folder.is_dir():\n        return None\n    return next(",
+     "    if True:\n        return None\n    return next(",
+     _ids(IR_GIT, "git-not-on-path", "a-git-file-naming-no-folder", "an-unknown-format", "another-owner",
+          "L04-a-git-link-to-nowhere"), TIR),
+    ("IN47 a root a setting names here with no register gets a .tracking/", IN_TRACKING,
+     "    if roots is not None and roots.source is not None and not roots.is_external and not holds:\n",
+     "    if False:\n",
+     _ids(IR_REFUSAL, "a-root-named-here-by-config-holding-no-register",
+          "a-root-named-here-by-the-variable-holding-no-register", "the-same-checked",
+          "the-same-checked-under-zero-footprint"), TIR),
+    ("IN48 zero-footprint writes in the repository its home lies in", IN_PROFILE,
+     "    if profile.name == IN_REPO or not inside:\n", "    if True:\n",
+     _ids(IR_REFUSAL, "zero-footprint-with-home-the-repository", "zero-footprint-with-codex-home-in-the-repository",
+          "K44-the-remedy-of-a-named-profile"), TIR),
+    ("IN49 a new file is written in place, not through a temp file", IN_STEPS,
+     "did not plan to\", str(path))\n    fileio.write_bytes(path, data)\n",
+     "did not plan to\", str(path))\n    fileio.create_text(path, data.decode(\"utf-8\"))\n",
+     _ids(IR_CUT, "a-rules-file", "a-tracking-file", "the-register") | {IR_NOT_UTF8_SKILL}, TIR),
+    ("IN50 no last look before a new file", IN_STEPS,
+     "    if os.path.lexists(path):\n        raise FileExistsError(", "    if False:\n        raise FileExistsError(",
+     {IN_LAST_LOOK}, TIP),
+    ("IN51 a *.st-tmp in .tracking/ is foreign", IN_TRACKING,
+     "        if not name.endswith(TMP_SUFFIX) and not _is_the_installs(", "        if not _is_the_installs(",
+     _ids(IR_CUT, "a-tracking-file", "the-register"), TIR),
+    ("IN52 a skill that differs in its line ends alone is replaced", IN_STEPS,
+     "    if same_but_for_line_ends(current, wanted):\n        return Step(placement, UNCHANGED, SAME, at)\n    return",
+     "    if current == wanted:\n        return Step(placement, UNCHANGED, SAME, at)\n    return",
+     _ids(IR_SAME, "a-skill"), TIR),
+    ("IN53 a block the check calls the same is written again", IN_STEPS,
+     "    if state == SAME:\n        return Step(placement, UNCHANGED, SAME, at)\n", "",
+     _ids(IR_SAME, "a-block") | {IR_PUBLISHED}, TIR),
+    ("IN54 a file that cannot be read is a bare errno, failed", IN_READS_PY,
+     "    except OSError as exc:\n        if exc.errno == errno.ELOOP:", "    except UnicodeError as exc:\n        if exc.errno == errno.ELOOP:",
+     # 4.1-5: the drift lets a loop's ELOOP escape too (N10), and K05's world reads the file at the choice
+     IR_CANNOT_READ | _ids(IR_LOOP, "a-rules-file", "the-claude-folder", "the-home-claude-folder")
+     | _ids(IR_REFUSAL, "K05-an-unreadable-rules-file-refuses-the-choice"), TIR),
+    ("IN55 a failure does not name the backup it made", IN_COMMAND,
+     "    if failed.backup is None or not os.path.lexists(failed.backup):\n", "    if True:\n",
+     {IR_BACKUP_NAMED}, TIR),
+    ("IN56 a new .tracking/ git ignores is taken", IN_TRACKING,
+     "    if hidden:\n        name =", "    if False:\n        name =",
+     _ids(IR_REFUSAL, "a-new-tracking-folder-git-ignores", "a-new-tracking-folder-every-dot-folder-rule-ignores",
+          "a-rule-that-hides-the-register-folder"), TIR),
+    ("IN57 a placed file git ignores is not said", IN_COMMAND,
+     "    return (*(_ignored_warning(path, rule) for path, rule in ignored.items()),\n",
+     "    return (\n",
+     # and the take-back control, whose one warning (AGENTS.md) goes with the rest
+     {IR_IGNORED_WARNED, "test_a_rules_file_a_rule_takes_back_is_no_file_git_ignores"}, TIR),
+    ("IN58 `next` names what this run placed, not what git says is uncommitted", IN_COMMAND,
+     "    left = uncommitted(planned.project, _files_the_install_places(planned))\n",
+     "    left = _files_the_install_places(planned)\n",
+     {IR_TWICE, IR_EDITED, IR_IGNORED_WARNED, IR_IGNORED_ADDED, IR_COMMITTED, IR_GIT_AFTER}, TIR),
+    ("IN59 `next` forgets the tracking files an earlier run placed", IN_COMMAND,
+     "if _a_new_tracking_folder(planned) \\\n        else []", "if False \\\n        else []", {IR_TWICE}, TIR),
+    ("IN60 the printed command does not quote the top", IN_COMMAND,
+     "{shlex.quote(str(planned.project))} add", "{planned.project} add", {IR_SUBFOLDER}, TIR),
+    ("IN61 a backup in the repository is not said", IN_COMMAND,
+     "    return \"\".join(f\" {name} keeps what was there before: it is not one to commit.\" for name in kept)\n",
+     "    return \"\"\n", {IR_BAK}, TIR),
+    ("IN62 an answer does not name its project", IN_COMMAND,
+     "    return {\"status\": status, \"project\": None if planned.project is None else str(planned.project),\n",
+     # re-derived (4.1-6): the D-1 stories ask the project of the command they ran from another folder
+     "    return {\"status\": status,\n",
+     {IR_PROJECT, IR_MEND_CMD} | _ids(IR_WAYS_ON, "point-the-clone-at-a-store-then-install", "install-in-repo-by-name"),
+     TIR),
+    ("IN63 a store that cannot be used is not warned of at install", IN_COMMAND,
+     "            *((finding.reason,) if finding is not None else ()), *two)\n", "            *two)\n",
+     _ids(IR_WARNED, "a-store-that-cannot-be-used"), TIR),
+    ("IN64 two registers are not warned of at install", IN_COMMAND,
+     "    two = unread_register_warnings(checkout.roots, checkout.register) if checkout.register is not None else ()\n",
+     "    two = ()\n", _ids(IR_WARNED, "two-registers"), TIR),
+    ("IN65 another branch holding a register is taken", IN_TRACKING,
+     "    if held:\n        shown =", "    if False:\n        shown =",
+     _ids(IR_REFUSAL, "another-branch-holds-a-register", "a-remote-tracking-branch-holds-one",
+          "L09-a-detached-head-has-no-branch-of-its-own", "L10-every-branch-that-holds-one-is-named"), TIR),
+    ("IN66 the checked-out branch counts as another", IN_REPOSITORY,
+     "        refs = [ref for ref in git.branch_refs() if ref != f\"{HEADS}{current}\"]\n",
+     # 4.1-5: EQUIVALENT since N6 — the branch checked out is HEAD, in its own history (`_merged_here`): the filter
+     # only spares a process; kept as a row so a change to N6 that makes it matter again is seen
+     "        refs = git.branch_refs()\n", set(), TIR),
+    ("IN67 the question is put where stderr is no terminal", STORE_CLI,
+     "    return sys.stdin.isatty() and sys.stderr.isatty()\n", "    return sys.stdin.isatty()\n",
+     {IR_NO_TERMINAL}, TIR),
+    ("IN68 a CODEX_HOME in the repository is said to be HOME", IN_PROFILE,
+     "    return next((BY_NAME[name].config_variable for", "    return next((\"HOME\" for",
+     _ids(IR_REFUSAL, "zero-footprint-with-codex-home-in-the-repository"), TIR),
+    # ---- review 4.1-2 B's NONE rows and verifier B's: test_install_command.py (TIC) ----
+    ("IN69 asked with no terminal (D34)", STORE_CLI,
+     "_ask_on_the_terminal if _a_question_can_be_put() else None", "_ask_on_the_terminal",
+     _ids(IN_NO_CHOICE, "several-and-no-terminal"), TIC),
+    ("IN70 a store that cannot be used is said in the loader's words (D91)", IN_CHECK,
+     "    finding = store_finding(roots) if names_an_external_root(roots) else None\n", "    finding = None\n",
+     {IN_STORE_SENTENCE}, TIC),
+    ("IN71 the one harness found is the table's first (D101)", IN_CHOOSE,
+     "    if len(found) == 1:\n        return Chosen(found, FOUND)\n",
+     "    if len(found) == 1:\n        return Chosen(HARNESSES[:1], FOUND)\n", _ids(IN_HARNESS, "found"), TIC),
+    ("IN72 the commands offered drop --repo-root (D38)", STORE_CLI,
+     # re-derived (4.1-6): a relative --repo-root given is dropped the same way
+     "             (\"--repo-root\", args.repo_root)]\n", "             ]\n",
+     _ids(IN_OFFERED, "keeps-the-repo-root", "D-1-keeps-a-repo-root-as-given"), TIC),
+    ("IN73 the commands offered drop --profile (X6)", STORE_CLI,
+     "    given = [(\"--profile\", args.profile), ", "    given = [", _ids(IN_OFFERED, "keeps-the-profile"), TIC),
+    # part 2: `imported` is gone — D68's CLAUDE.md that imports AGENTS.md is H3's new file, made to import alone
+    ("IN74 a CLAUDE.md made to import AGENTS.md gets a block of its own too (D68, H3)", IN_READS_PY,
+     "    seeded = replace(new, start=import_line(harness.imports_when_made), gets_block=not holders)\n",
+     "    seeded = replace(new, start=import_line(harness.imports_when_made), gets_block=True)\n", {IN_NEW_REPO}, TIC),
+    ("IN75 the read-twice sentence is said of one block (D69)", IN_READS_PY,
+     "        if touched and len(holders) > 1:\n", "        if touched and len(holders) > 0:\n",
+     {IN_NOT_WARNED, IN_GUARD_BOTH}, TIC),
+    ("IN76 Claude Code follows no import (D13)", IN_HARNESSES,
+     "skills_follow_config=True, import_hops=4,", "skills_follow_config=True, import_hops=0,",
+     # re-derived after its first run: with Claude Code's hops 0 both harnesses tie, so it is planned FIRST and makes
+     # a CLAUDE.md with a block of its own before AGENTS.md is planned — the check worlds then read one block
+     _ids(IN_RULES_LAND, "claude-md-imports-agents-md") | _ids(IN_HARNESS, "recorded-by-import")
+     | {IN_CLAUDE_ALONE, IN_GUARD_BOTH, IN_NEW_REPO}, TIC),
+    ("IN77 a register that cannot be read is a crash (D77)", IN_TRACKING,
+     "    except RegistryError as exc:\n        raise LayoutRefusal(f\"{roots.registry} cannot be read",
+     "    except ImportError as exc:\n        raise LayoutRefusal(f\"{roots.registry} cannot be read",
+     _ids(IN_REFUSAL, "a-register-that-cannot-be-read"), TIC),
+    ("IN78 session-context.md is no v11 file (D79)", IN_TRACKING,
+     "V11_TRACKING_FILES = (\"session-log.md\", \"session-context.md\")\n", "V11_TRACKING_FILES = (\"session-log.md\",)\n",
+     _ids(IN_REFUSAL, "v11-session-context-alone"), TIC),
+    ("IN79 the answer `all` names no harness (D85)", IN_CHOOSE,
+     "    taken = tuple(found) if names == [ALL] else tuple(", "    taken = tuple(", _ids(IN_HARNESS, "asked-all"), TIC),
+    ("IN80 only an absent rules file reads as none (X1)", IN_READS_PY,
+     "    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):\n        return None\n",
+     "    except FileNotFoundError:\n        return None\n", {IN_A_FOLDER}, TIC),
+    ("IN81 CODEX_HOME is not stripped (X2)", IN_HARNESSES,
+     "            for harness in HARNESSES if environ.get(harness.config_variable, \"\").strip()}\n",
+     "            for harness in HARNESSES if environ.get(harness.config_variable, \"\")}\n", {IN_WHITE_SPACE}, TIC),
+    # part 2: the guard is H2 — Codex follows no import (H4); following them, it plans in the table's order too
+    ("IN82 Codex follows imports (X3, H4)", IN_HARNESSES,
+     "project_doc_bytes=32 * 1024, skill_at_both_levels=\"codex lists it twice\")",
+     "project_doc_bytes=32 * 1024, skill_at_both_levels=\"codex lists it twice\", import_hops=4)",
+     _ids(IN_RULES_LAND, "the-guard-is-claude-codes-alone", "claude-md-imports-agents-md")
+     | _ids(IN_HARNESS, "what-agents-md-imports-records-nothing") | {IN_NEW_REPO, IN_NOT_WARNED}, TIC),
+    ("IN83 a role file that is not UTF-8 is a crash (X4)", IN_CHECK,
+     "    except (LocatorError, ValueError, KeyError) as exc:\n", "    except (LocatorError, KeyError) as exc:\n",
+     {IN_ROLE_NOT_UTF8}, TIC),
+    ("IN84 a contradicted profile's remedy is lost (X5)", IN_PROFILE,
+     "f\"Run without --profile to install the {found} profile\")", "f\"Run it again\")",
+     _ids(IN_REFUSAL, "a-contradicted-profile-says-to-run-without-it"), TIC),
+    ("IN85 a backup name is free when the link it is points nowhere (X7)", IN_STEPS,
+     "backup=next_backup(at, os.path.lexists))", "backup=next_backup(at, os.path.exists))", {IN_DANGLING}, TIC),
+    ("IN86 the foreign-folder refusal names no entry (D74)", IN_TRACKING,
+     "holds what is not the install's own ({shown}): the", "holds what is not the install's own: the",
+     _ids(IN_REFUSAL, "a-foreign-tracking-folder"), TIC),
+    ("IN87 zero-footprint named in a tracked repository is taken (D100)", IN_PROFILE,
+     "    return given == ZERO_FOOTPRINT and roots is not None and not names_an_external_root(roots) and not holds_a_register\n",
+     "    return given == ZERO_FOOTPRINT and roots is not None and not names_an_external_root(roots)\n",
+     _ids(IN_REFUSAL, "zero-footprint-in-a-tracked-repository"), TIC),
+    ("IN88 an empty --harness is taken as not given (D83)", IN_CHOOSE,
+     "    if unknown or not names:\n", "    if unknown:\n", _ids(IN_REFUSAL, "an-empty-harness-list"), TIC),
+    ("IN89 the check does not say an arc on another branch is not checked (D92)", IN_CHECK,
+     "all(check.resolves for check in checks), checks, (ON_OTHER_BRANCHES,))",
+     "all(check.resolves for check in checks), checks)", IN_SAYS_BRANCHES, TIC),
+    ("IN90 the check says every placement is the same when one differs (D18)", IN_COMMAND,
+     "    placed = \"every placement is the same\" if same else", "    placed = \"every placement is the same\" if True else",
+     _ids(IN_CHECK_STATE, "nothing-installed", "a-skill-edited", "the-block-by-its-whole-text"), TIC),
+    ("IN91 the dry run names an added block for a replaced one (D70)", IN_STEPS,
+     "REPLACE_BLOCK if span else ADD_BLOCK", "ADD_BLOCK", {IN_DRY_RUN}, TIC),
+    ("IN92 a failure says nothing is left to write (D30)", IN_COMMAND,
+     "    rest = [str(step.at) for step in planned.steps[len(done):] if step.data is not None]\n", "    rest = []\n",
+     {IN_INTERRUPTED}, TIC),
+    ("IN93 a .claude/ of settings is a v11 layout", IN_TRACKING,
+     "V11_TRACKING_FILES = (\"session-log.md\", \"session-context.md\")\n",
+     "V11_TRACKING_FILES = (\"session-log.md\", \"session-context.md\", \"settings.json\")\n", {IN_SETTINGS}, TIC),
+    ("IN94 a rule that takes a file back counts as one that ignores it", IN_REPOSITORY,
+     "            if not pattern.startswith(\"!\")}", "            if True}",
+     {"test_a_rules_file_a_rule_takes_back_is_no_file_git_ignores"}, TIR),
+    # ---- the mends after review 4.1-2, part 2: what a harness reads (TIP pure, TIC, TIR, TIRD) ----
+    ("IN95 one hop more than the harness follows", IN_READS_PY,
+     "    if fact.text is None or fact.hop >= import_hops:\n", "    if fact.text is None or fact.hop > import_hops:\n",
+     _ids(IN_READS, "four-hops-and-no-fifth") | {IN_NO_IMPORT}
+     | _ids(IN_PLANS, "a-fifth-hop-from-the-new-claude-md-is-not-read"), TIP),
+    ("IN96 a file is read again when it is imported again", IN_READS_PY,
+     "        seen.add(key)\n", "        seen.add(None)\n", _ids(IN_READS, "depth-first-each-once"), TIP),
+    ("IN97 an imported file that cannot be used refuses (H5)", IN_READS_PY, *IN_EVERY_PROBLEM,
+     _ids(IN_PLANS, "an-imported-file-not-utf8-stops-nothing", "an-imported-marker-in-code-stops-nothing"), TIP),
+    ("IN98 an imported file that cannot be used refuses the harnesses recorded (H5, F4b)", IN_READS_PY,
+     *IN_EVERY_PROBLEM, _ids(IN_HARNESS, "an-imported-file-not-utf8-stops-nothing"), TIC),
+    ("IN99 an imported file that cannot be used refuses the install (H5, C-L3)", IN_READS_PY, *IN_EVERY_PROBLEM,
+     _ids(IN_R2, "C-L3-an-imported-file-not-utf8-stops-nothing"), TIRD),
+    ("IN100 a new CLAUDE.md beside AGENTS.md imports nothing (H3)", IN_READS_PY,
+     "    if shared is None:\n        return (new,)\n", "    if True:\n        return (new,)\n",
+     _ids(IN_PLANS, "an-empty-repository-both", "claude-code-beside-agents-md-keeps-it-read", "both-beside-agents-md",
+          "claude-code-beside-an-agents-md-holding-v11", "the-new-claude-md-follows-what-agents-md-imports-at-once",
+          "two-hops-below-agents-md", "a-fifth-hop-from-the-new-claude-md-is-not-read"), TIP),
+    ("IN101 CLAUDE.local.md does not keep AGENTS.md unread (H3)", IN_HARNESSES,
+     "local_rules=(\"CLAUDE.local.md\",), imports_when_made", "local_rules=(), imports_when_made",
+     _ids(IN_PLANS, "claude-local-md-already-silences-agents-md"), TIP),
+    ("IN102 .claude/CLAUDE.md is not read (F5, C-L8)", IN_HARNESSES, *IN_NO_DOT_CLAUDE,
+     _ids(IN_PLANS, "dot-claude-alone-gets-the-block", "dot-claude-importing-agents-md", "dot-claude-holding-v11")
+     | _ids(IN_ENTRY_REFUSED, "a-marker-in-code"), TIP),
+    ("IN103 .claude/CLAUDE.md records nothing (F5)", IN_HARNESSES, *IN_NO_DOT_CLAUDE,
+     _ids(IN_HARNESS, "recorded-in-dot-claude"), TIC),
+    ("IN104 an import outside the ground counts (H1)", IN_READS_PY,
+     "            if fact.version is not None and (fact.via is None or in_ground(fact.path, profile, folders))]\n",
+     "            if fact.version is not None]\n",
+     _ids(IN_PLANS, "an-import-outside-the-repository-counts-for-nothing")
+     | _ids(IN_HOME_PLANS, "a-home-import-into-the-repository-counts-for-nothing",
+            "a-repository-inside-the-home-folder-is-no-ground"), TIP),
+    ("IN105 zero-footprint's ground holds the repository inside the home folder", IN_READS_PY,
+     "    return not in_the_project and any(", "    return any(",
+     _ids(IN_HOME_PLANS, "a-repository-inside-the-home-folder-is-no-ground"), TIP),
+    ("IN106 a double read is never said (H2)", IN_READS_PY,
+     "        if touched and len(holders) > 1:\n", "        if False:\n",
+     _ids(IN_PLANS, "claude-md-and-its-import-both-get-todays-and-it-is-said",
+          "the-codex-run-that-makes-claude-code-read-twice-says-so", "a-codex-run-gives-claude-md-nothing",
+          "an-import-outside-the-repository-counts-for-nothing")
+     | _ids(IN_HOME_PLANS, "a-home-import-into-the-repository-counts-for-nothing",
+            "a-repository-inside-the-home-folder-is-no-ground") | {IN_SENTENCE}, TIP),
+    ("IN107 a double read is said only by its harness's own run (C-L6, F6)", IN_READS_PY,
+     "        touched = harness in harnesses or any(_key(fact.path, identity) in keys for fact in holders)\n",
+     "        touched = harness in harnesses\n",
+     _ids(IN_PLANS, "the-codex-run-that-makes-claude-code-read-twice-says-so", "a-codex-run-gives-claude-md-nothing")
+     | {IN_SENTENCE}, TIP),
+    ("IN108 a block outside the ground is not said", IN_READS_PY, *IN_NOT_SAID_OUTSIDE,
+     _ids(IN_PLANS, "an-import-outside-the-repository-counts-for-nothing")
+     | _ids(IN_HOME_PLANS, "a-home-import-into-the-repository-counts-for-nothing",
+            "a-repository-inside-the-home-folder-is-no-ground"), TIP),
+    ("IN109 a block outside the repository is not said at install", IN_READS_PY, *IN_NOT_SAID_OUTSIDE,
+     {IN_OUTSIDE, IN_OUTSIDE_THROUGH}, TIRD),  # re-derived (4.1-6): D01's test names the outside file too
+    ("IN110 an escaped space ends the path (F9b)", IN_RULES,
+     "    found = [_imported_path(match.group(1).replace(\"\\\\ \", \" \"), folder, home)",
+     "    found = [_imported_path(match.group(1), folder, home)",
+     _ids(IN_IMPORTS, "an-escaped-space") | _ids(IN_READS, "an-escaped-space"), TIP),
+    ("IN111 any fence closes a fenced block", IN_RULES,
+     "    return (match is not None and match.group(1)[0] == opening[0] and len(match.group(1)) >= len(opening)\n",
+     "    return (match is not None\n", _ids(IN_IMPORTS, "a-fence-closed-by-its-own-character"), TIP),
+    ("IN112 a backtick info string holding a backtick opens a fence", IN_RULES,
+     "    if match is None or (match.group(1)[0] == \"`\" and \"`\" in match.group(2)):\n", "    if match is None:\n",
+     _ids(IN_IMPORTS, "a-backtick-info-string-opens-no-fence"), TIP),
+    ("IN113 a marker inside code is taken for a marker (H6, R8)", IN_RULES, *IN_MARKER_IN_CODE_TAKEN,
+     _ids(IN_BROKEN, "a-marker-in-a-code-span", "a-block-in-a-fence-is-an-example"), TIP),
+    ("IN114 a fenced example is replaced by the rules (R8)", IN_RULES, *IN_MARKER_IN_CODE_TAKEN,
+     _ids(IN_REFUSAL, "a-fenced-example-is-no-block"), TIC),
+    ("IN115 a block is added after a fence never closed", IN_RULES,
+     "    if any(end == len(text) and not _closes_on_its_last_line(text, start) for start, end in _fenced_blocks(text)):\n",
+     "    if False:\n", _ids(IN_BROKEN, "no-block-added-after-an-open-fence"), TIP),
+    ("IN116 a later block is downgraded (H7)", IN_STEPS,
+     "    if version is not None and version > VERSION:\n", "    if False:\n",
+     _ids(IN_REFUSAL, "a-later-version-is-never-downgraded"), TIC),
+    ("IN117 Claude Code's skills ignore CLAUDE_CONFIG_DIR (H8)", IN_HARNESSES, *IN_SKILLS_AT_HOME,
+     _ids(IN_CHOICE, "claude-config-dir-set"), TIP),
+    ("IN118 the same, through the command (H8)", IN_HARNESSES, *IN_SKILLS_AT_HOME, {IN_CONFIG}, TIRD),
+    ("IN119 a file written outside through a link is not named in its placement (H9)", IN_COMMAND,
+     "        answer[\"written_at\"] = str(step.at)\n", "        pass\n", {IN_LINK}, TIRD),
+    ("IN120 a file written outside through a link is not said (H9)", IN_NOTICES,
+     "    return (*(_through_a_link(step, profile) for step in steps if written_outside(step, profile, folders)),\n",
+     "    return (*(_through_a_link(step, profile) for step in () if written_outside(step, profile, folders)),\n",
+     {IN_LINK}, TIRD),
+    ("IN121 an AGENTS.override.md is not said (H10)", IN_NOTICES,
+     "                 if BY_NAME[name].override and os.path.lexists(", "                 if False and os.path.lexists(",
+     _ids(IN_SAID, "codex-reads-the-override") | {IN_CHECK_SPEAKS}, TIRD),
+    ("IN122 a block past 32 KiB is not said (H10)", IN_NOTICES,
+     "                 if BY_NAME[name].project_doc_bytes and end > BY_NAME[name].project_doc_bytes)\n",
+     "                 if False)\n", _ids(IN_SAID, "past-32-kib", "K23-a-block-whose-closing-marker-ends-past-32-kib"), TIRD),
+    ("IN123 the rules at home and in the repository are not said (H10)", IN_NOTICES,
+     "    if not held or not placed:\n        return ()\n", "    if True:\n        return ()\n",
+     _ids(IN_SAID, "the-rules-at-home-and-in-the-repository", "todays-text-at-home-is-read-twice-and-that-is-all",
+          "an-old-block-at-home-is-named-with-its-remedy", "an-earlier-text-of-v12-at-home")
+     | _ids(IN_ON_ITS_OWN, "claude-code-reads-agents-md-on-its-own") | IN_ON_ITS_OWN_IMPORTS, TIRD),  # (4.1-6: D02)
+    ("IN124 a skill at both levels is not said (H10)", IN_NOTICES,
+     "                 if os.path.lexists(other) and not same_folder(other, step.placement.path))\n",
+     "                 if False)\n", _ids(IN_SAID, "a-skill-at-both-levels"), TIRD),
+    ("IN125 a check speaks of the world an install would leave", IN_COMMAND,
+     "    return tuple(step for step in steps if mode != CHECK or step.state == SAME)\n", "    return tuple(steps)\n",
+     {IN_CHECK_SPEAKS}, TIRD),
+    ("IN126 a rule that hides .tracking/handoff/ is not asked (H11 b)", IN_COMMAND,
+     "    return list({str(p.path.parent): p.path.parent for p in tracking_folder_files(new)}.values())\n",
+     "    return [new]\n", _ids(IR_REFUSAL, "a-rule-that-hides-the-register-folder"), TIR),
+    ("IN127 two rules placements are merged by spelling (reads)", IN_READS_PY,
+     "        key, first = _key(placement.path, identity), merged.get(_key(placement.path, identity))\n",
+     "        key, first = placement.path, merged.get(placement.path)\n",
+     # re-derived after its first run: a link is merged again by placements(), so only a `..` spelling tells
+     _ids(IN_PLANS, "dot-claude-importing-agents-md"), TIP),
+    ("IN128 `next` names the tracking files once the register is committed (H11 a)", IN_COMMAND,
+     "            and not committed(planned.project, roots.registry))\n", "            )\n", {IR_COMMITTED}, TIR),
+    ("IN129 `next` forgets the files a harness reads the rules through", IN_COMMAND,
+     "    through = [path for path in planned.read_through if _in(path, planned.project)]\n", "    through = []\n",
+     # re-derived after its first run: the CLAUDE.md the user edited is the one read through (`@AGENTS.md`)
+     {IR_TWICE, IR_RERUN, IR_EDITED}, TIR),
+    ("IN130 an import that holds the block is not placed, over reviewer C's worlds (R2)", IN_READS_PY,
+     *IN_ENTRIES_ONLY, IN_R2_BY_IMPORT | _ids(IN_R2, "V1-what-agents-md-imports-is-placed-in-the-run-that-makes-the-import"),
+     TIRD),
+    ("IN131 a check speaks of the world an install would leave, for the rules too", IN_READS_PY,
+     "    after = read if as_found else _as_planned(read, planned, identity)\n",
+     "    after = _as_planned(read, planned, identity)\n",
+     {"test_the_codex_run_that_makes_claude_code_read_the_rules_twice_says_so_and_its_check_too"}, TIRD),
+    # ---- the last mends (4.1-5): N1–N12, and the guards of K3's list ----------------------------------------------
+    ("IN132 the new CLAUDE.md's import is followed one file deep (N1)", IN_READS_PY, IN_HOLDERS_LINE,
+     IN_HOLDERS_LINE.replace("identity), profile", "identity)[:1], profile"),
+     _ids(IN_PLANS, "the-new-claude-md-follows-what-agents-md-imports-at-once", "two-hops-below-agents-md"), TIP),
+    ("IN133 the same, through the command (N1, V1)", IN_READS_PY, IN_HOLDERS_LINE,
+     IN_HOLDERS_LINE.replace("identity), profile", "identity)[:1], profile"),
+     _ids(IN_R2, "V1-what-agents-md-imports-is-placed-in-the-run-that-makes-the-import"), TIRD),
+    ("IN134 the new CLAUDE.md's import is followed a hop too deep (N1)", IN_READS_PY,
+     "    return files_read((shared,), harness.import_hops - 1, folders.home, read, identity)\n",
+     "    return files_read((shared,), harness.import_hops, folders.home, read, identity)\n",
+     _ids(IN_PLANS, "a-fifth-hop-from-the-new-claude-md-is-not-read"), TIP),
+    ("IN135 the AGENTS.md Claude Code reads on its own is not read (N2, V2)", IN_READS_PY,
+     "    return own if shared is None else own + files_read((shared,), harness.import_hops, folders.home, read)\n",
+     "    return own\n", _ids(IN_ON_ITS_OWN, "claude-code-reads-agents-md-on-its-own") | IN_ON_ITS_OWN_IMPORTS,
+     TIRD),  # re-derived (4.1-6): D02's world is read through the same AGENTS.md
+    ("IN136 today's text twice is not said to cost nothing more (N3)", IN_NOTICES,
+     "    if not old:\n        return f\"{said} Each is", "    if False:\n        return f\"{said} Each is",
+     _ids(IN_SAID, "todays-text-at-home-is-read-twice-and-that-is-all"), TIRD),
+    ("IN137 another text is told by its version alone (N3, R1)", IN_NOTICES, IN_BOTH_LEVELS_OLD,
+     "    old = [fact for fact in held if fact.version < 12]\n", _ids(IN_SAID, "an-earlier-text-of-v12-at-home"), TIRD),
+    ("IN138 the remedies of the two levels swapped (N3)", IN_NOTICES,
+     "    if profile == IN_REPO:\n        return f\"`st-tracking install --harness",
+     "    if profile != IN_REPO:\n        return f\"`st-tracking install --harness",
+     # re-derived after its first run: the two worlds are in ONE file, so one row (its twin, IN139, became N2's)
+     _ids(IN_SAID, "an-old-block-at-home-is-named-with-its-remedy", "an-earlier-text-of-v12-at-home")
+     | _ids(IN_ON_ITS_OWN, "claude-code-reads-agents-md-on-its-own") | IN_ON_ITS_OWN_IMPORTS, TIRD),  # (4.1-6: D02)
+    ("IN139 zero-footprint's other level is the home folder again (N2)", IN_NOTICES,
+     "    if profile == IN_REPO:\n        return harness_reads(harness, ZERO_FOOTPRINT, folders)\n",
+     "    if True:\n        return harness_reads(harness, ZERO_FOOTPRINT, folders)\n",
+     _ids(IN_ON_ITS_OWN, "claude-code-reads-agents-md-on-its-own") | IN_ON_ITS_OWN_IMPORTS, TIRD),  # (4.1-6: D02)
+    ("IN140 a folder link on the way is not followed to where it writes (N4, V5)", IN_STEPS,
+     "    resolved = path.resolve()\n", "    resolved = path.resolve() if path.is_symlink() else path\n",
+     {IR_FOLDER_LINK}, TIR),
+    ("IN141 a link inside the ground counts as a write outside (N4, K21)", IN_NOTICES,
+     "        and not in_ground(step.at, profile, folders)\n", "        and True\n",
+     # re-derived after its first run: an in-repo run's home skill is not SPELLED in its ground (IN142's guard)
+     {IR_LINK_INSIDE}, TIR),
+    ("IN142 a path spelled outside the ground counts as a write outside (N4)", IN_NOTICES,
+     "    return any(base is not None and path.is_relative_to(base) for base in bases)\n", "    return True\n",
+     {IR_HOME_LINK}, TIR),
+    ("IN143 `next` asks git of no link on the way (N4, V5, V6)", IN_COMMAND,
+     "    links = uncommitted_links(planned.project, _links_on_the_way(planned))\n", "    links = []\n",
+     {IR_FOLDER_LINK, IR_LINK_INSIDE}, TIR),
+    ("IN144 a .claude linked out with no setting is a store (N5, V7)", IN_PROFILE,
+     "    return roots.source is not None and roots.is_external\n", "    return roots.is_external\n",
+     # re-derived after its first run: asked first, the setting keeps a looping .claude from `resolve` (N10's world)
+     {IR_CLAUDE_LINK} | _ids(IR_LOOP, "the-claude-folder"), TIR),
+    ("IN145 a ref already in HEAD's history counts as another branch (N6, V9)", IN_REPOSITORY,
+     " if held is not None and not _merged_here(top, ref)]\n", " if held is not None]\n",
+     _ids(IR_MERGED, "a-local-branch-behind-this-one", "the-remote-branch-behind-this-one"), TIR),
+    ("IN146 a block at home stops no default (N7, V8)", IN_PROFILE,
+     "    if not held_at_home:\n        return\n", "    if True:\n        return\n",
+     IR_N7 | _ids(IR_WAYS_ON, "point-the-clone-at-a-store-then-install", "install-in-repo-by-name"), TIR),
+    ("IN147 a profile named is refused beside a home block too (N7)", IN_PROFILE,
+     "    return (profile.why == FOUND and profile.name == IN_REPO", "    return (profile.name == IN_REPO",
+     # re-derived after the control was added: it takes the in-repo way by name first
+     _ids(IR_WAYS_ON, "install-in-repo-by-name") | {IR_HOLDS_CONTROL}, TIR),
+    ("IN148 the same, over the worlds that name the profile (N7)", IN_PROFILE,
+     "    return (profile.why == FOUND and profile.name == IN_REPO", "    return (profile.name == IN_REPO",
+     IN_SAID_AT_HOME, TIRD),
+    ("IN149 only Claude Code's home file is asked (N7)", IN_READS_PY,
+     "    return tuple(fact.path for harness in HARNESSES\n", "    return tuple(fact.path for harness in HARNESSES[:1]\n",
+     _ids(IR_REFUSAL, "N7-any-harnesss-home-file"), TIR),
+    ("IN150 a link loop is a file that cannot be read (N10)", IN_COMMAND,
+     "    ((StepRefusal, LinkLoop), \"folder_error\", 1),\n", "    ((StepRefusal,), \"folder_error\", 1),\n",
+     _ids(IR_LOOP, "a-skills-folder", "the-claude-folder", "a-rules-file", "the-home-claude-folder"), TIR),
+    ("IN151 a loop met by identity is an internal bug (N10, V13)", IN_COMMAND,
+     "rules.placements, identity=_identity_or_loop)\n", "rules.placements, identity=folder_identity)\n",
+     _ids(IR_LOOP, "a-skills-folder", "the-home-claude-folder"), TIR),
+    ("IN152 a loop met reading a file is read_error (N10)", IN_READS_PY,
+     "        if exc.errno == errno.ELOOP:\n            raise link_loop(path) from exc\n",
+     "        if False:\n            raise link_loop(path) from exc\n",
+     _ids(IR_LOOP, "the-claude-folder", "a-rules-file"), TIR),
+    ("IN153 a loop is named by the path asked, not the link (N10)", IN_READS_PY,
+     "    loop = next((part for part in (*reversed(path.parents), path) if _loops(part)), path)\n", "    loop = path\n",
+     _ids(IR_LOOP, "a-skills-folder", "the-claude-folder", "the-home-claude-folder"), TIR),
+    ("IN154 git failing after the writes is a refusal (N9, V12)", IN_COMMAND,
+     "    except GitGivesNoAnswer as exc:\n        return (f\"Every placement",
+     "    except ZeroDivisionError as exc:\n        return (f\"Every placement", {IR_GIT_AFTER}, TIR),
+    ("IN155 zero-footprint where no store is says nothing of it (N8, V10)", IN_COMMAND,
+     "    if planned.project is None or names_an_external_root(planned.roots):\n",
+     "    if True:\n", _ids(IR_ZF_NEXT, "named-where-no-store-is"), TIR),
+    ("IN156 a clone on a store hears it has none (N8)", IN_COMMAND,
+     "    if planned.project is None or names_an_external_root(planned.roots):\n",
+     "    if planned.project is None:\n", _ids(IR_ZF_NEXT, "a-clone-on-a-store"), TIR),
+    ("IN157 `next` calls a file read through one the install places (N12, V11)", IN_COMMAND,
+     "of the files the install places, or that lead a harness to them: {", "of the files the install places: {",
+     {IR_EDITED, IR_TAKES_BACK}, TIR),
+    ("IN158 a differs check names no command (N12, V18)", IN_COMMAND,
+     "(\"\" if same else f\" `{mend}` puts them in place.\")", "\"\"",
+     _ids(IN_CHECK_STATE, "nothing-installed", "a-skill-edited", "the-block-by-its-whole-text"), TIC),
+    ("IN159 the same, the command run as printed (N12)", IN_COMMAND,
+     "(\"\" if same else f\" `{mend}` puts them in place.\")", "\"\"", {IR_MEND_CMD}, TIR),
+    ("IN160 the command a check names keeps --check (N12)", IN_COMMAND,
+     # re-anchored (4.1-6): `_as_given` takes the project the command names (D-1)
+     "_as_given(replace(options, command=options.install_command), planned.project)", "_as_given(options, planned.project)",
+     {IR_MEND_CMD}, TIR),
+    ("IN161 install --help describes nothing (N11, V21)", STORE_CLI,
+     "description=INSTALL_DESCRIPTION, formatter_class", "formatter_class", {IN_HELP}, TIP),
+    ("IN162 a constant nothing reads (N11, V15)", IN_HARNESSES,
+     "BY_NAME: Dict[str, Harness] = {harness.name: harness for harness in HARNESSES}\n",
+     "BY_NAME: Dict[str, Harness] = {harness.name: harness for harness in HARNESSES}\nCODEX_HOME = CODEX.config_variable\n",
+     {IN_CONSTANTS}, TIP),
+    ("IN163 a broken block's file keeps no text (K04)", IN_READS_PY,
+     "        return Read(path, via, hop, text, problem=exc)\n", "        return Read(path, via, hop, problem=exc)\n",
+     _ids(IN_READS, "K04-a-broken-block-keeps-its-text-and-its-imports-are-read"), TIP),
+    ("IN164 an unreadable own file does not refuse the choice (K05)", IN_READS_PY,
+     "    reads = harness_reads(harness, profile, folders, read)\n    refuse_what_cannot_be_read(reads)\n    return bool(",
+     "    reads = harness_reads(harness, profile, folders, read)\n    return bool(",
+     _ids(IR_REFUSAL, "K05-an-unreadable-rules-file-refuses-the-choice"), TIR),
+    ("IN165 a file outside the ground is read through (K18)", IN_READS_PY,
+     "            if _key(path, identity) not in keys and in_ground(path, profile, folders)}\n",
+     "            if _key(path, identity) not in keys}\n",
+     _ids(IN_READ_THROUGH, "an-importer-outside-the-repository-is-not-one"), TIP),
+    ("IN166 only the nearest importer is read through (K19)", IN_READS_PY,
+     "        above.append(current.path)\n", "        above.append(current.path)\n        break\n",
+     # re-derived after its first run: cut at the nearest importer, the outside one leaves the chain's top unnamed too
+     _ids(IN_READ_THROUGH, "every-importer-up-the-chain", "an-importer-outside-the-repository-is-not-one"), TIP),
+    ("IN167 the 32 KiB cap is said at home too (K22)", IN_NOTICES,
+     "            *(said for step in rules if profile == IN_REPO for said in _past_the_cap(step)),\n",
+     "            *(said for step in rules for said in _past_the_cap(step)),\n", {IN_CAP_HOME}, TIRD),
+    ("IN168 the block's end is its closing marker's start (K23)", IN_NOTICES,
+     "    end = data.find(CLOSING.encode(\"utf-8\")) + len(CLOSING)\n", "    end = data.find(CLOSING.encode(\"utf-8\"))\n",
+     _ids(IN_SAID, "K23-a-block-whose-closing-marker-ends-past-32-kib"), TIRD),
+    ("IN169 the placed file counts as the other level too (K24)", IN_NOTICES,
+     "            and not any(same_folder(fact.path, path) for path in placed)]\n", "            ]\n", {IR_ONE_FILE}, TIR),
+    ("IN170 a skill at both levels is said of one file (L01)", IN_NOTICES,
+     "                 if os.path.lexists(other) and not same_folder(other, step.placement.path))\n",
+     "                 if os.path.lexists(other))\n", {IR_ONE_FILE}, TIR),
+    ("IN171 a git that fails asked what it ignores ignores nothing (K26)", IN_REPOSITORY,
+     "    if answer.returncode not in (0, 1):\n", "    if False:\n",
+     _ids(IR_REFUSAL, "K26-git-that-fails-asked-what-it-ignores"), TIR),
+    ("IN172 a fence closed on the last line with no newline is open (K31)", IN_RULES,
+     "    if any(end == len(text) and not _closes_on_its_last_line(text, start) for start, end in _fenced_blocks(text)):\n",
+     "    if any(end == len(text) for start, end in _fenced_blocks(text)):\n",
+     _ids(IN_BLOCK, "K31-a-fence-closed-on-the-last-line-with-no-newline-is-closed"), TIP),
+    ("IN173 a fence may be indented any depth (K33)", IN_RULES,
+     "FENCE = re.compile(r\"^ {0,3}(`{3,}|~{3,})(.*)$\")\n", "FENCE = re.compile(r\"^ *(`{3,}|~{3,})(.*)$\")\n",
+     _ids(IN_IMPORTS, "K33-four-spaces-before-the-backticks-open-no-fence"), TIP),
+    ("IN174 a closing fence may carry an info string (K34)", IN_RULES,
+     "            and not match.group(2).strip())\n", "            )\n",
+     _ids(IN_IMPORTS, "K34-a-run-with-an-info-string-closes-nothing"), TIP),
+    ("IN175 a run nothing closes ends the line's spans (K35)", IN_RULES,
+     "        if closing is None:\n            at += 1\n            continue\n", "        if closing is None:\n            break\n",
+     _ids(IN_IMPORTS, "K35-after-a-run-nothing-closes-the-reading-goes-on"), TIP),
+    ("IN176 a longer run closes a span (K36)", IN_RULES,
+     "if len(runs[index].group()) == length), None)", "if len(runs[index].group()) >= length), None)",
+     _ids(IN_IMPORTS, "K36-only-a-run-of-the-same-length-closes-a-span"), TIP),
+    ("IN177 a tilde fence whose info string holds a backtick is no fence (L05)", IN_RULES,
+     "    if match is None or (match.group(1)[0] == \"`\" and \"`\" in match.group(2)):\n",
+     "    if match is None or \"`\" in match.group(2):\n", _ids(IN_IMPORTS, "L05-a-tilde-fence-may-hold-a-backtick"), TIP),
+    ("IN178 the home-placement refusal never offers `without --profile` (K44)", IN_PROFILE,
+     "f\"{', or without --profile' if profile.why == NAMED else ''}.\")", "f\".\")",
+     _ids(IR_REFUSAL, "K44-the-remedy-of-a-named-profile"), TIR),
+    ("IN179 a configured folder's ~ is not expanded (K45)", IN_HARNESSES,
+     "Path(environ[harness.config_variable].strip()).expanduser().absolute()",
+     "Path(environ[harness.config_variable].strip()).absolute()", {IR_TILDE}, TIR),
+    ("IN180 another branch is asked where the checkout holds a register (K46)", IN_COMMAND,
+     "    if holds:\n        return Checkout(project, roots, profile, register=refuse_a_register_it_does_not_serve(roots))\n",
+     "    refuse_a_register_on_another_branch(project)\n    if holds:\n        return Checkout(project, roots, profile, "
+     "register=refuse_a_register_it_does_not_serve(roots))\n", {IR_PUBLISHED}, TIR),
+    ("IN181 a root a setting names is taken for a new tracking folder (K50)", IN_COMMAND,
+     "    return (roots is not None and roots.source is None and same_folder(", "    return (roots is not None and same_folder(",
+     {IR_SETTING_ROOT}, TIR),
+    ("IN182 the in-repo `next` with nothing left says nothing of st-resume (K54)", IN_COMMAND,
+     "        return \"Nothing the install places in the repository is left to commit. `st-resume` prints where things stand.\"\n",
+     "        return \"Nothing the install places in the repository is left to commit.\"\n", {IR_TWICE, IR_COMMITTED}, TIR),
+    ("IN183 a dangling .git link is no .git (L04)", IN_REPOSITORY,
+     "if os.path.lexists(each / \".git\")), None)", "if os.path.exists(each / \".git\")), None)",
+     _ids(IR_GIT, "L04-a-git-link-to-nowhere"), TIR),
+    # (L08's row, tried first, stayed green: the store check answers nothing of an in-repo root there — no row)
+    ("IN184 the command a sentence offers drops the harnesses named (N12, N7)", IN_COMMAND,
+     "    harness = f\" --harness {shlex.quote(options.harness)}\" if options.harness is not None else \"\"\n",
+     "    harness = \"\"\n", _ids(IN_CHECK_STATE, "nothing-installed", "a-skill-edited", "the-block-by-its-whole-text"), TIC),
+    ("IN185 a detached HEAD takes main for the branch checked out (L09)", IN_REPOSITORY,
+     "        current = git.current_branch()\n", "        current = git.current_branch() or \"main\"\n",
+     _ids(IR_REFUSAL, "L09-a-detached-head-has-no-branch-of-its-own"), TIR),
+    ("IN186 the other-branch refusal names one branch of several (L10)", IN_TRACKING,
+     "        shown = \", \".join(held[:SHOWN]) + (\", …\" if len(held) > SHOWN else \"\")\n",
+     "        shown = \", \".join(held[:1])\n", _ids(IR_REFUSAL, "L10-every-branch-that-holds-one-is-named"), TIR),
+    ("IN187 a tracked repository beside a home block is refused its default too (N7)", IN_PROFILE,
+     "            and not holds_a_register)\n", "            )\n", {IR_HOLDS_CONTROL, IR_ONE_FILE}, TIR),
+    # ---- check 4.1-5's mend (4.1-6): D-1, and the drifts D01, D02 given a test -------------------------------------
+    ("IN188 a printed install command leaves the top out (D-1)", IN_COMMAND, IN_NAMING_THE_TOP,
+     "    if True:\n        return options.command\n",
+     _ids(IN_NO_CHOICE, "several-and-no-terminal")
+     | _ids(IN_CHECK_STATE, "nothing-installed", "a-skill-edited", "the-block-by-its-whole-text")
+     | _ids(IN_OFFERED, "keeps-the-profile", "D-1-names-the-top-it-found", "D-1-quotes-the-top"), TIC),
+    ("IN189 the same, each command run as printed from another folder (D-1)", IN_COMMAND, IN_NAMING_THE_TOP,
+     "    if True:\n        return options.command\n",
+     {IR_MEND_CMD} | _ids(IR_WAYS_ON, "point-the-clone-at-a-store-then-install", "install-in-repo-by-name"), TIR),
+    # the given one is not literally replaced: the top goes before it, and the command no longer reads as given
+    ("IN190 a --repo-root given gets the top beside it (D-1)", IN_COMMAND,
+     "    if options.repo_root is not None or project is None:\n", "    if project is None:\n",
+     _ids(IN_OFFERED, "keeps-the-repo-root", "D-1-keeps-a-repo-root-as-given"), TIC),
+    ("IN191 a holder outside the ground, through the new CLAUDE.md's import, is written (D01, N1)", IN_READS_PY,
+     "holders = _held_in_ground(_read_through_the_import(harness, shared, folders, read, identity), profile, folders)",
+     "holders = [fact for fact in _read_through_the_import(harness, shared, folders, read, identity) "
+     "if fact.version is not None]", {IN_OUTSIDE_THROUGH}, TIRD),
+    ("IN192 what AGENTS.md imports is not read in a clone on a store (D02, N2)", IN_READS_PY,
+     "own + files_read((shared,), harness.import_hops, folders.home, read)",
+     "own + files_read((shared,), 0, folders.home, read)", IN_ON_ITS_OWN_IMPORTS, TIRD),
 ]
 
 

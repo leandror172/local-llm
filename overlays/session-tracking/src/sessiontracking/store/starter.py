@@ -6,8 +6,9 @@ through ``importlib.resources``. The names come from ``STARTER_FILES``, an expli
 file in that folder is never the starter's — and a name the package lacks is ``StarterMissing``,
 which names it.
 
-``st-tracking init --external`` seeds these into a store it creates (``store/init.py``); the overlay
-installer (step 4.1) will place them under an in-repo root. Nothing here knows about stores.
+``st-tracking init --external`` seeds these into a store it creates (``store/init.py``);
+``st-tracking install`` places them in the new ``.tracking/`` of an in-repo repository that holds no
+register (step 4.1, ``install/placements.py``). Nothing here knows about stores.
 """
 
 from __future__ import annotations
