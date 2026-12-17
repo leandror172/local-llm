@@ -44,11 +44,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   (exit 2); an absent version means schema 1. Three version facts, never conflate: package
   `--version` (machine-global) ≠ `registry.yaml: version:` (per-file contract) ≠ CLAUDE.md
   `<!-- overlay:session-tracking vN -->` (per-repo config generation).
-- **Tests:** 2952 passed, 23 skipped on a COPY of the package (2026-12-16, row 4.7 as it landed) — a
+- **Tests:** 3226 passed, 23 skipped on a COPY of the package (2026-12-17, `st-tracking install` as it landed) — a
   copy outside the checkout runs two fewer and skips two more than the checkout, so compare a copy with a
   copy; on a machine with no case-insensitive scratch folder about 22 more skip. Plus 9 ref-indexing and 73
-  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1180 rows, 1180
-  caught exactly (2026-12-16, row 4.7):** one whole run after the last change of `src/`, eight groups side by side,
+  installer (`overlays/scripts/run-all-tests.sh`, verified 2026-12-11). **Mutation table 1372 rows, 1372
+  caught exactly (2026-12-17, `st-tracking install`):** one whole run after the last change of `src/`, eight groups side by side,
   in the background on a frozen copy (each row works in a copy of its own). Run it WHOLE after the last change to `src/`: only that finds a row whose red set changed
   without its anchor going stale (TI14 and CF56, 2026-12-14). On 2026-12-12 it gave 927/928: XR25 had been
   broken since T-190 (its mutation called `subprocess`, which `resume/cli.py` no longer imports: a NameError that
@@ -277,6 +277,18 @@ state here since November. A compaction is owed; until then the newest bullets a
   ref, or in a staged run), T-222. `tests/test_tracking_folder_found.py` (140 tests, about 17 s), rows LF1–LF55. The
   kept probe: `.claude/local/session-arcs-phase3/tools/layout-probe.sh --part A|B|C|D --base <src> --crude <src>
   [--rows …]` — the same sequence under both folders, and which folder wins.
+- **`st-tracking install` (steps 4.1 + 4.6, slice M1; AB-D34, AB-D35) — LANDED 2026-12-17 (`5fbd461`), and NOT to be run on a real project before 4.2 and
+  4.3: the rules text and the `session-resume` skill it places are STAND-INS** (`assets/rules/`, `assets/skills/`), and the launcher of
+  this machine runs the checkout. `src/sessiontracking/install/`: `command` (the order of the questions, the exit table in its doc),
+  `harnesses` (THE table of paths, files and limits), `reads` (which files a harness READS; the rules placements, `recorded`, the check and
+  the warnings all start from it), `placements`, `steps` (one comparison for check and install: what a check calls `same` an install
+  leaves), `rules` (the block, imports, one reading of Markdown's code), `repository` (what git is asked; `next` names per file what is not
+  committed, as `git -C <top> add …`), `notices`, `tracking`, `profile`, `choose`, `check`. Refused: a v11 repository (the overlay
+  installer's), git that gives no answer where a `.git` lies (exit 2 — never "no repository"), a setting that names a folder of the
+  repository with no register, a new `.tracking/` git ignores, another branch that holds a register (merge it here), a later block, a
+  marker inside quoted code; and, with the home folder already holding the rules, a run in an untracked repository that names no `--profile` (a
+  second clone of a company repository would have been written to). Every install command it prints names `--repo-root`. A `CLAUDE.md` it makes beside an `AGENTS.md` starts with `@AGENTS.md`. Tests `tests/test_install_*.py` (four
+  files), rows IN1–IN192. Next: the overlay installer calls it (slice M2) and reads its JSON.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),

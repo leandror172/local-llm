@@ -1019,6 +1019,29 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A call moved to another helper takes its rows' catcher along** (row 4.7, F9): `test_console.py` reached
   `run_shell`'s decoding only through `git_log`. Run every row over the OLD helper.
 - **A path built into a shell string breaks on a space and RUNS a `$(…)`** (T-183): an argument list, no shell.
+- **A link's identity is its target's** (the check of step 4.1): `roots.relative_parts` and the git adapter place a path by identity, so a symbolic
+  link — a `CLAUDE.md`, or a `.claude` FOLDER that leads out — can never be asked of git through them: git sees the link. Ask git of a link by its
+  spelling, and resolve the WHOLE path to see where a write lands.
+- **A printed command is another command in another folder** (same): `st-tracking install` without `--repo-root`, run outside any repository, is a
+  zero-footprint install at home.
+- **An autouse fixture that asserts after its `yield` gives an ERROR, not a FAILED test,** and `tests/mutate_goldens.py` counts `FAILED` lines alone: a
+  guard written so reddens no row.
+- **Where the install wrote is not what a harness reads** (the review of step 4.1). Measured with `codex debug prompt-input` (0.162.1):
+  Codex reads an `AGENTS.override.md` INSTEAD of `AGENTS.md` in the same folder, and cuts project docs past 32 KiB; with `CODEX_HOME` set
+  it reads only `$CODEX_HOME/AGENTS.md`, and does not start when that folder is missing. Documented, not run: Claude Code reads a
+  project's `AGENTS.md` only while no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is there — making one silences it.
+- **git that gives no answer is not "no repository"** (same): `rev-parse` also fails with git off `PATH`, on a repository of another owner,
+  an unknown format, a broken `.git`. Ask the DISK whether a `.git` lies at or above, and refuse in git's own words.
+- **A sentence about the repository is asked of git, not remembered from the run** (same): a `next` built from what THIS run wrote forgets
+  what an interrupted run left. And `create_text` writes in place: a kill leaves half a file under its final name, so a command that promises
+  "the same command completes it" writes new files through `write_bytes` after a last look.
+- **`git check-ignore -v`** prints a path that a `!` rule takes back, `-z` needs `--stdin`, a folder not there yet is asked as `name/`, a
+  tracked file is never reported (git 2.34).
+- **A closed list of drifts is a claim to be tried** (same): a reviewer's 98 decisions left out at least seven, every one unseen by a test.
+  And words must belong to ONE sentence: two refusals that end alike hide the swap of one for the other.
+- **Run folders keep no refusal reason** (297 runs of five repositories, 2026-12-16): a stage refusal leaves `-failed` with `input.md`
+  alone and the payload in place; a failed PROMOTE leaves `input.md` and `report.md`, the payload consumed. Of 20 failures 10 were a
+  checkoff id the engine cannot use, 6 a block marker quoted in prose.
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
 

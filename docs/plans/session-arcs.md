@@ -600,7 +600,7 @@ harness's rules file** (`agent_targets.rules_file`, ARC-D14), at project or user
 version-marked and checked by `--verify`. The section is small — **1,035 bytes, 11 lines** (measured
 with `stat`; a plain `wc -c` printed 0 under the rtk rewrite) — and every line of it changes anyway
 (`resume.sh` → `st-resume`, `.claude/resume.yaml` → `.tracking/`, `ref-lookup.sh` → `st-resume
---region`). **Guard:** when a repo's `CLAUDE.md` already imports `AGENTS.md`, the installer skips
+--region`). **Revised by AB-D35 (user, 2026-12-16):** a `CLAUDE.md` the install MAKES beside an `AGENTS.md` starts with `@AGENTS.md`, and the block goes where a harness already reads one. **Guard:** when a repo's `CLAUDE.md` already imports `AGENTS.md`, the installer skips
 `CLAUDE.md`, since the section arrives through the import — otherwise Claude would read it twice.
 
 **Why the earlier lean below lost:** ARC-D14 made "one source, installed per harness, verified" the
