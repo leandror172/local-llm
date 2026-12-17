@@ -434,6 +434,19 @@ the user:** the other repositories hold lines of work already open, some stopped
 decisions, one drift each) found what a sampled one would not; the rules every agent works under live in one file, `briefs/4-rules.md`.
 Next: the review of that slice. *(T-132 compaction still owed.)*
 
+Session 164 (2026-12-16 → 2026-12-17): **Session-arcs — `st-tracking install` LANDED (`5fbd461`; steps 4.1 + 4.6, slice M1; AB-D35)**, on
+`feat/session-arcs`. **Do not run it on a real project before steps 4.2 and 4.3: the rules text and the `session-resume` skill it places are
+stand-ins.** Suite **3226** (a copy; 23 skipped); mutation table **1372 of 1372**. Reviewed by three agents split by question with a verifier
+each, mended, checked by four and a verifier, mended, checked by two: three serious defects and about twenty smaller ones, most from one
+cause — the command checked the files it WROTE, while what counts is what a harness READS (`install/reads.py` is now the one answer).
+**Two user rulings:** a `CLAUDE.md` it makes beside an `AGENTS.md` starts with `@AGENTS.md` (else Claude Code stops reading the user's own file);
+another branch that holds a register refuses the install, the remedy a merge. **Steps 4.2 and 4.3 measured** — today's handoff skill holds word for
+word in 14 of 59 statements across the four layouts — and **three rulings are open** in `.claude/local/session-arcs-phase3/4.2-proposal.md`:
+`st-handoff --draft`; the two working rules out of the packaged text; resuming only when asked. **T-208's cause is `ref-lookup.sh` itself**
+(`ref-lookup.sh current-status` answers from a review report; not mended). **Carried:** a probe needs an arm that must say the opposite; a list called
+closed is a claim; what a tool prints as the remedy is run as printed. Next: the three rulings, then slice M2 (the overlay installer calls the
+command). *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
