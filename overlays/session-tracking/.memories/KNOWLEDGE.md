@@ -1064,6 +1064,11 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A line starting `## role: ` inside a region is a section break to the payload parser** (4.2-1c): copied verbatim into a
   payload, the region is cut there and the rest is read as that role's block — naming an append role, its task lines are FILED
   and the region is written truncated, `committed`. No real region of the five repositories holds one (4.2-1, Q3).
+- **A mutation row whose anchor moves into another function is not stale — and can drift for a new reason** (4.2-2, HS2: moved
+  into a helper where its replacement named a variable that does not exist there, a `NameError` instead of the drift meant).
+  `stale_scan.py` cannot see it: after a refactor, re-read every row anchored in the moved lines, not only those it names.
+- **A substring assertion loses its row when a new sentence repeats the word** (4.2-2, D29: a test asserted a bare `--arc`,
+  and a new remedy sentence printed `--arc <arc>`) — assert the clause that belongs to the refusal, not a word it shares.
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
 
