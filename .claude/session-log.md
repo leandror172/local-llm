@@ -1,41 +1,35 @@
 # Session Log
 
-**Current Layer:** Layer 5+ — session-tracking v12 (session arcs) — Phases 0–3 BUILT; Phase 4 — T-171, row 4.7 and `st-tracking install` (4.1 + 4.6, slice M1) landed; 4.2 and 4.3 measured, not ruled; oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
-**Current Session:** 2026-12-17 — Session 164: Session-arcs v12 — `st-tracking install` LANDED — steps 4.1 and 4.6, slice M1 (AB-D35) — reviewed, mended three times, checked; steps 4.2 and 4.3 measured, three rulings open; the mutation table 1372 of 1372
+**Current Layer:** Layer 5+ — session-tracking v12 (session arcs) — Phases 0–3 BUILT; Phase 4 — 4.1 M1 landed, 4.2's engine slice built and reviewed in a copy (not landed); order now 4.2 → 4.3 → M2's --verify → 5.1 → 5.2 (AB-D38); oficina P3 parked on feat/p3-d10-freeze until adopted as the first arc
+**Current Session:** 2026-12-17 — Session 165: Session-arcs v12 — step 4.2 RULED (AB-D36–AB-D38), its engine slice (`st-handoff --draft`, `st-resume --out`, not tracked) BUILT in a copy and REVIEWED; the review's code mends running; not landed
 
 ---
-## 2026-12-17 - Session 164: Session-arcs v12 — `st-tracking install` LANDED — steps 4.1 and 4.6, slice M1 (AB-D35) — reviewed, mended three times, checked; steps 4.2 and 4.3 measured, three rulings open; the mutation table 1372 of 1372
+## 2026-12-17 - Session 165: Session-arcs v12 — step 4.2 RULED (AB-D36–AB-D38), its engine slice (`st-handoff --draft`, `st-resume --out`, not tracked) BUILT in a copy and REVIEWED; the review's code mends running; not landed
 
 ### Context
 
-A new conversation after `/clear`, on session 163's Next. The user's word: subagents do the tasks and the coding (not Fable), scoped, told what to read, their memory suggestions judged by the main session; the advisor free to use; Ultracode on. Last words: land it, commit, hand off when the runs end clean.
+A new conversation after `/clear`, on session 164's Next (three rulings on `4.2-proposal.md`). The user's word: subagents do tasks and coding (Opus or Sonnet, not Fable), scoped, told what to read, their memory suggestions judged by the main session; the advisor free to use; Ultracode on.
 
 ### What Was Done
 
-- **`st-tracking install` LANDED (`5fbd461`):** the package `sessiontracking/install/` (14 modules) with four test files and rows IN1–IN192: it places the rules block, the two skills and, in a repository with no register, a new `.tracking/`, for both profiles and both harnesses, and commits nothing. The texts it places are STAND-INS until steps 4.2 and 4.3.
-- **How it went:** three reviewers split by question (the checkout; the rules files over a SEQUENCE of installs; what the tests see) on a frozen copy, a verifier each — three serious defects, about eight moderate, 57 one-line drifts no install test saw; two builders one after the other; four checkers and a verifier, who found six more to mend; a third builder and two last checkers. The builder of the last session was in none of it. Baselines ran beside every step, and the suite and the whole table once more on the version that was judged: 3226 passed with 23 skipped (a copy), 1372 of 1372.
-- **One cause under most of it:** the command checked the files it WROTE, while what counts is what a harness READS. `install/reads.py` is now the one answer to that, and the placements, the check, `recorded` and the warnings start from it.
-- **Steps 4.2 and 4.3 MEASURED** (four agents, a cross-check; `reports/4.2-0-*.md`): today's handoff skill holds word for word in 14 of 59 statements across the four layouts, and its own example payload is refused on every arc; of 297 recorded handoffs 20 were refused, 16 of them for two causes; 62 % of what is written into the replaced regions is the previous text typed again; Claude Code shows about 30,000 characters of a command's output and llm's resume is 150,753 bytes. The proposal with draft texts: `4.2-proposal.md`.
-- **T-208's cause named:** `ref-lookup.sh` itself — a single key, a glob and `--list` lack the two rules `--paths` has, so `ref-lookup.sh current-status` answers from a review report; three of 221 keys land on the wrong file. The entry says where to mend it; nothing is mended.
-- The 14 commits of sessions 160 to 163 were pushed at the user's word.
+- **AB-D36 (user):** `st-handoff --draft` — the engine writes the draft; the two working rules leave the packaged rules text ("next phase", reworded, now in the user's GLOBAL `~/.claude/CLAUDE.md` with two more bullets; "step-by-step configuration" dropped); a session resumes when asked.
+- **AB-D37 (user):** `--draft` is SCHEMA 2 ONLY — every schema-1 command answers byte-identically; draft and `--out` file in `<root>/local/`; `--draft` WARNS on uncommitted tracking files and the STAGE refuses (T-227 (a)); a pending run refuses `--draft`, a second draft overwrites only an untouched one; one "not tracked" sentence for every `st-*` command. Amended after the review (Claude's, told).
+- **AB-D38 (user):** llm keeps handing off on schema 1 until it migrates; order 4.2 → 4.3 → M2's `--verify` part → 5.1 → 5.2, then the rest of Phase 4.
+- **Measured first** (one agent + a cross-checker, `reports/4.2-1-*`): a crude draft round-trips every real region of the five repositories; nothing compared a block with its region (an EMPTY region was rewritten as a blank line); T-148 reproduced; a `## role:` line inside a region cuts it silently. Kept oracle: `tools/draft-oracle-4.2-1/`.
+- **Built in a copy** (`/mnt/i/workspaces/tmp/st-42b.EGfybw/work`, base `e70cf16`): contract 1 (`handoff/draft.py`, left-out rule at stage and promote, T-227 (a)–(e), T-217) and contract 2 (`st-resume --out`, `roots.check_tracked`), two mend rounds. On the frozen candidate: suite 3379 passed, 23 skipped; the whole table 1436 of 1436; schema 1 byte-identical in every replay.
+- **Reviewed** (four reviewers by question, a verifier each, a critic; `reports/4.2-4-*`): the core holds; about twenty small defects of the change and weak tests (26 drifts, many unseen). Part 1 of the mends (code, `briefs/4.2-5-mend-code.md`) was RUNNING at this handoff.
 
 ### Decisions Made
 
-- **The user's (AB-D35), two:** a `CLAUDE.md` the install makes beside an `AGENTS.md` starts with `@AGENTS.md`; an install in a work tree whose branch lacks a register another branch holds is refused, the remedy a merge.
-- **Claude's, told, not ruled:** what a check calls `same` an install leaves; with the home folder already holding the rules, an install in an untracked repository with no `--profile` stops and asks which is meant (a second clone of a company repository would have been written to); a branch already merged here does not count as "another branch"; what Codex will not read is warned of, never refused.
-- **Open, three (asked 2026-12-16, not answered):** a command that writes the handoff's draft, `st-handoff --draft`; the two working rules leave the packaged rules text; a session resumes when asked, not at every start.
+- **Claude's, told:** two roles on one span WARN; the register-changed clause drops the schema version; argparse's usage text is the one schema-1 difference; a register named only by `resume.yaml`'s `registry:` key is "not tracked" (the old `st-handoff` could not hand off there); T-227 (g) and (h) stay filed.
 
 ### Next
 
-- **The three rulings on `4.2-proposal.md`** (`.claude/local/session-arcs-phase3/`), then step 4.2's engine piece, the two skills and 4.3's rules text.
-- **Slice M2:** the overlay installer recognizes a schema-2 repository and calls `st-tracking install`, reading its JSON; `agent_targets` deleted; T-225 decided with it.
-- **Do not run `st-tracking install` on a real project before 4.2 and 4.3:** the rules text and the `session-resume` skill it places are stand-ins.
-- **Before 5.2:** the ruling on lines of work already open (T-224).
-- **Not pushed:** this session's commits.
+- **Read `reports/4.2-5-mend-code-report.md`** (part 1 may still be running or finished), then launch part 2 (`briefs/4.2-6-mend-tests.md`), then ONE checker on the closed mend list — the real-text draft checkpoint (K1) and the schema-1 replay with a BASE×BASE control (K11) — then freeze, suite and whole table, the changed-sentences list for the user from the final tree's diff, and the landing on the user's word.
+- Then 4.3 (rules text) and the two skills' text, M2's `--verify` part, 5.1, 5.2.
 
 ### Gotchas
 
-- **A probe with no arm that must say the opposite is no probe:** three worlds answered NONE, the control too — a `claude -p` started inside a session loads no instruction file of its folder (T-228).
-- **The disk ignores letter case for helper files too:** a file `FINAL` beside a folder `final/` is the folder.
-- **A list called closed is a claim:** a reviewer's 98 decisions left out seven, a checker's 55 left out six of ten tried.
-- **What a tool prints as the remedy is run as printed:** two of the last six defects were in a sentence, not in a write.
+- **Every agent broke "one tool call per response" and "foreground only"** despite briefs restating it — none was stopped.
+- **Parallel Edits to one file** are a risk: verify both landed (done three times, all landed).
+- **A guard redefines old fixtures:** "not tracked" turned 37 older tests' register-less worlds into refusals; giving them a register kept what they prove.
