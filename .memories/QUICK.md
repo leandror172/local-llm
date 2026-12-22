@@ -447,6 +447,20 @@ word in 14 of 59 statements across the four layouts — and **three rulings are 
 closed is a claim; what a tool prints as the remedy is run as printed. Next: the three rulings, then slice M2 (the overlay installer calls the
 command). *(T-132 compaction still owed.)*
 
+Session 166 (2026-12-21 → 2026-12-22): **Session-arcs — step 4.2's ENGINE SLICE LANDED (`5869561`; AB-D36, AB-D37, AB-D39):
+`st-handoff --draft`, most of T-227, `st-resume --out`, one "not tracked" sentence**, on `feat/session-arcs`. Part 1 of the review's mends
+had been cut off by the machine's shutdown (not a stop — `journalctl --list-boots`); the rest went: three checkers and their verifiers
+(30 findings, all reproduced), K1 held (`--draft` over the five repositories' real text: 15 worlds, 105 one-region edits, right), then
+three more mend rounds, each checked by agents who had not read the builder's report. **Two test builders were stopped by safeguards**
+(the ninth and tenth stops; `reasoning_extraction`) — not relaunched; their tests are a task before 5.2. The seven agents after them,
+told not to call the advisor, ran through. **AB-D39 (user):** `init --external` refuses only when ANOTHER WORK TREE of a clone with no
+pointer yet tracks in-repo — the scan of every branch was rejected as more than the risk deserves (the user: "is this overengineering?";
+it ran in 0.5–8 s, but moving the installer's function under the store, its tests and one leftover branch blocking a deliberate move
+were the cost). Suite **3531** passed, 23 skipped; mutation table **1525 of 1525**, after the last change of `src/`; schema 1 identical in
+five repositories against a two-run and two changed-engine controls, but for argparse's text and traceback line numbers. **Carried:** a
+whole table runs only after the LAST change of `src/` — a run of 599 rows on the copy before was stopped and restarted; a queue of one
+job per row and per test file, slowest first, ran 1525 rows in 86 minutes. Next: step 4.2's two texts (the skills), on the user's word.
+
 ## Repo Structure
 
 ```

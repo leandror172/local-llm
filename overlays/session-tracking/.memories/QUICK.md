@@ -352,6 +352,11 @@ state here since November. A compaction is owed; until then the newest bullets a
   **project-level copy shadows the global and silently stops updating**. llm's was three
   versions stale (documented a `stage_failed` status the CLI never emits). Removed session
   111. Do not create one unless the repo genuinely needs a different skill.
+- **Step 4.2's engine slice LANDED 2026-12-22 (`5869561`):** `st-handoff --draft [--arc] [--amend]` (schema 2 only; schema 1
+  refuses in one sentence), `st-resume --out` (schema 1 too), one "not tracked" sentence in every reading command, and `init
+  --external` refusing another work tree's in-repo register when the clone has no pointer yet (AB-D39). The engine's `!` lines are
+  `resume/engine_warning.EngineWarning`. Tests the review asked for and nobody wrote are a task before 5.2. Suite 3531 / 23 skipped;
+  table 1525 of 1525.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).
