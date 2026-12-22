@@ -1067,8 +1067,37 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A mutation row whose anchor moves into another function is not stale — and can drift for a new reason** (4.2-2, HS2: moved
   into a helper where its replacement named a variable that does not exist there, a `NameError` instead of the drift meant).
   `stale_scan.py` cannot see it: after a refactor, re-read every row anchored in the moved lines, not only those it names.
-- **A substring assertion loses its row when a new sentence repeats the word** (4.2-2, D29: a test asserted a bare `--arc`,
-  and a new remedy sentence printed `--arc <arc>`) — assert the clause that belongs to the refusal, not a word it shares.
+- **What compares itself with a seed asks by the rule that made it** (4.2-8c, 4.2-8vc, 2026-12-21): with a usable record harvest
+  drops a commit by its FILES (`list_since`); outside an arc, and on an arc whose record a rebase orphaned, by its SUBJECT
+  (`list_subjects`). Being on an arc does not choose between them; `seed_for` does.
+- **"Not in this history" is a question of ancestry, not of git failing** (4.2-8va, 4.2-8vb): after an amend, a rebase or a reset
+  the old commit is still an object, so `<sha>..HEAD` answers. Ask `is_ancestor` first; test it by rewriting history.
+- **The engine's `!` lines are not one section** (4.2-8b): the arc's header (`arcwhere`) and three views (`arcviews`) print their
+  own. A filter by section loses those, a filter by the first character takes an author's text.
+- **A remedy is run in the state its sentence describes** (4.2-8b): "a run is waiting …; else `st-handoff --draft`" — a waiting
+  run always refuses `--draft`.
+- **A control engine must change something the instrument PRINTS** (4.2-8c): two sentences changed in `payload.py` moved no schema-1
+  row (schema 1 raises its own copies in `handoff/mechanics.py`). A control that answers IDENTICAL is void.
+- **A substring assertion loses its row when a new sentence repeats its words** (4.2-2, D29: a bare `--arc` held for a new
+  `--arc <arc>`; 4.2-10, XS32: "this clone tracks in-repo" held for the new "another work tree of this clone tracks in-repo") —
+  assert the sentence's start, or the clause that belongs to the refusal, never a word it shares.
+- **"What came after commit X", by harvest's own rule, is the same listing with `^X` added** (`harvest.seed_for(…, after=X)`;
+  4.2-10): what another handoff credited is behind the boundary, what X's history holds is excluded; in the fallback name the
+  positive `HEAD`, or `git log -n 20 ^X` lists nothing. Ask `is_ancestor(X)` first — and "cannot say" is not "no": `git
+  merge-base --is-ancestor` exits 1 for no and 128 when git fails (a corrupt object), which `harvest.is_ancestor` reads alike (4.2-11a).
+- **The engine's `!` lines carry their mark from where they are made** (4.2-10, `resume/engine_warning.EngineWarning`, a `str`
+  subclass): a view hands its lines, `steps._lines_of` re-marks each, so the bytes printed do not move and `--out` repeats exactly them.
+- **On a disk that ignores letter case the git adapter lists the INDEX first** (`gitio._as_git_holds`, `git ls-files -z`; AB-D23's
+  ref read): a damaged index fails there before `status` is asked, so on an in-repo arc `--draft`, the stage and the promote end in
+  a traceback that a guard on `status` does not reach (4.2-10 F1, 4.2-11a). Try a git failure on an arc and off it.
+- **A new refusal of a command refuses every printed remedy that names it** (4.2-11b): `init --external`'s new refusal also refused
+  the stale-pointer sentence's own remedy. Grep `src/` for the command in printed sentences; run each in the state the refusal covers.
+- **A new option in a required mutually exclusive argparse group changes words every repository sees** (4.2-17): the usage
+  line and "one of the arguments --payload --id --abort --draft is required", schema 1 included. A sentence list taken from the
+  source diff has no string for them — add argparse's own lines by hand; and an unchanged sentence beside the new option ("--amend
+  goes with --payload") can keep its words and lose its truth.
+- **A clone's pointer outranks an in-repo register in every work tree** (`roots`: env, git config, `.tracking/`, `.claude/`): once it
+  is set, every work tree reads through it, so a repoint moves nothing away from one that tracks in-repo (4.2-11b, measured).
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
 
