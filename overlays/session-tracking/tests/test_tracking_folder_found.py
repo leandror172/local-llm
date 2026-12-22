@@ -616,6 +616,8 @@ READ_IN_TRACKING = {
 #: The git processes three commands start in a `.claude/` checkout, as the engine before the slice started them
 #: (measured on `ec56028`) on a disk that tells letter case apart — on one that ignores it, `st-arc list` and a stage
 #: also list the index (`ls-files -z`, T-194), so the test skips there: the folder each runs in, then its arguments.
+#: Reversed on purpose at step 4.2 (contract 1, T-227 (a)): a stage asks the clean check of the files its payload
+#: writes — ONE `git status` for all of them, its last line; one per path would be a line per path.
 GIT_AS_BEFORE = {
     "summary": ("<world>/work/proj | rev-parse --show-toplevel",
                 "<world>/work/proj | config --local --get sessiontracking.root"),
@@ -629,7 +631,8 @@ GIT_AS_BEFORE = {
                       "<world>/work/proj | config --local --get sessiontracking.root",
                       "<world>/work/proj | symbolic-ref --quiet --short HEAD",
                       "<world>/work/proj | for-each-ref --format=%(refname)%00%(symref) refs/heads refs/remotes",
-                      "<world>/work/proj | cat-file --batch"),
+                      "<world>/work/proj | cat-file --batch",
+                      "<world>/work/proj | status --porcelain -- .claude/arcs/alpha/sessions .claude/arcs/alpha/arc.yaml"),
 }
 
 

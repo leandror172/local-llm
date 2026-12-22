@@ -55,6 +55,11 @@ CONTEXT = "# Context\n\n<!-- ref:current-status -->\nold status\n<!-- /ref:curre
 ARC_CONTEXT = "# P3\n\n<!-- arc:status -->\nold arc status\n<!-- /arc:status -->\n"
 TASKS = "# Tasks\n\n<!-- ref:backlog -->\n- [ ] (T-99) Foo\n<!-- /ref:backlog -->\n"
 ARC = "oficina-p3"
+#: The STAGE's refusal of uncommitted tracking files (T-227 (a)); ``{}`` the repository, then the files it names as git
+#: names them there (4.2-5, mend 9).
+UNCOMMITTED_AT_THE_STAGE = ("precondition: tracking files have uncommitted changes in {}: {} — commit them there (or "
+                            "restore them), then stage again. No tracking file was written; the payload is where it "
+                            "was.")
 BRT = timezone(timedelta(hours=-3))
 #: Microseconds on purpose: the entry is written to the second.
 NOW = datetime(2026, 12, 6, 14, 3, 22, 987654, tzinfo=BRT)
@@ -615,16 +620,16 @@ def test_a_stray_file_in_the_sessions_folder_is_refused_not_counted(tmp_path, ca
 
 def test_an_arc_on_a_branch_with_no_commit_yet_is_refused_by_the_precondition(tmp_path, capsys):
     """`last_handoff_head` has no commit to name — and it never comes to that: the arc's own
-    arc.yaml is not committed."""
+    arc.yaml is not committed. Since T-227 (a) (AB-D37 (3)) the STAGE refuses for it, naming each tracking file
+    its payload writes that git holds uncommitted; the payload stays where it was."""
     repo = Repo(tmp_path, capsys, commit=False)
     (repo.arc_dir / "arc.yaml").write_text(_arc_yaml(branch="main"))
-    rc, staged = repo.stage(arc=ARC)
-    assert (rc, staged["status"]) == (0, "stage_ok")
 
-    rc, refused = repo.promote(staged["handle"])
+    rc, refused = repo.stage(arc=ARC)
 
-    assert (rc, refused["status"]) == (1, "failed") and "precondition" in refused["reason"]
-    assert repo.entries(ARC) == []
+    assert (rc, refused["status"], refused["reason"]) == (1, "failed", UNCOMMITTED_AT_THE_STAGE.format(
+        repo.root, f".tracking/arcs/{ARC}/arc.yaml")), refused
+    assert repo.payload_path.exists() and repo.entries(ARC) == []
 
 
 # ---- what schema 2 does not run yet ----------------------------------------------------------------

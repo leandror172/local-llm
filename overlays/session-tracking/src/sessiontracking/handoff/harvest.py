@@ -31,6 +31,12 @@ such commit (``st-arc`` refuses schema 1; measured 0 on every ref of the five re
 
 **Fallback** — no boundary: ``FALLBACK_NOTE`` on stderr, then the last ``FALLBACK_COUNT`` commits.
 
+**A project that is not tracked** (step 4.2; AB-D37 (5)) — no register where the lookup looks, no setting — is refused
+first, with or without ``--arc``, in ``roots.check_tracked``'s sentence, exit 2. The check looks on the disk first:
+without ``--arc``, a project with a register in either in-repo folder starts exactly the git processes it started
+before; only one with none resolves its roots — one git process, the setting's — and roots that cannot be resolved stop
+nothing there: that harvest reads no register.
+
 Behaviour is pinned by ``tests/test_harvest_golden.py``, which runs the SAME goldens against the bash
 and this port; where AB-D1/AB-D8/AB-D9 changed the answer, the golden expects the port's output and
 the bash variant is a strict xfail.
@@ -54,7 +60,8 @@ loads (``store.usable.store_finding``, the chain the writers refuse with; a chai
 finding nothing changes. With one: a register that fails to LOAD is refused in the finding's sentence; a schema-1
 register keeps its own refusal; a root inside ANOTHER work tree (T-185) is refused; any other finding is ONE line, the
 first on stderr — ``WARNING_LEAD_IN`` plus the sentence folded onto it — and harvest goes on as before: the list, or its
-own refusal, or its own note and the legacy listing. Without ``--arc`` nothing is asked, whatever the store is.
+own refusal, or its own note and the legacy listing. Without ``--arc`` the store is not asked, whatever it is (since step
+4.2 the roots are, where neither in-repo folder holds a register: whether the project is tracked — above).
 
 Windows-safe by construction (ARC-D17): git runs as an argument list (no shell), its output is
 decoded as UTF-8 explicitly, and the command WRITES UTF-8 (``sessiontracking.console``) — a piped
@@ -66,7 +73,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, FrozenSet, List, Optional, Sequence, TextIO, Tuple
 
@@ -79,7 +86,8 @@ from sessiontracking.register import (
     Register, RegistryError, arc_metadata_file, load_register, shared_sessions_folder,
 )
 from sessiontracking.roots import (
-    NotInAWorkTree, RootError, Roots, check_v1_register_fits, git_work_tree_top, resolve_roots, work_tree_top,
+    NotInAWorkTree, NotTracked, RootError, Roots, check_tracked, check_v1_register_fits, git_work_tree_top,
+    resolve_roots, work_tree_top,
 )
 from sessiontracking.store.usable import StoreFinding, StoreUnusable, store_finding
 
@@ -133,10 +141,12 @@ def run_git(repo_root: Path, *args: str) -> str:
 @dataclass(frozen=True)
 class SubjectBoundary:
     """The legacy boundary: ``sha`` of the newest handoff commit that is not an amend (``None``: there
-    is none, fall back), and the SHAs of every amend — never listed as work."""
+    is none, fall back), and the SHAs of every amend — never listed as work. ``after``: list only what that
+    commit's history lacks (``_not_held_by``); ``None``, as ``st-harvest`` always asks: everything."""
 
     sha: Optional[str]
     amends: FrozenSet[str] = frozenset()
+    after: Optional[str] = None
 
 
 def handoff_commits(repo_root: Path) -> List[Tuple[str, str]]:
@@ -186,18 +196,26 @@ def find_boundary(repo_root: Path) -> SubjectBoundary:
     return SubjectBoundary(newest, amends)
 
 
+def _not_held_by(after: Optional[str]) -> List[str]:
+    """What a listing adds to its ``git log`` to leave out every commit the history of ``after`` holds; nothing
+    without one — the process is then the one ``st-harvest`` always started."""
+    return [] if after is None else ["HEAD", f"^{after}"]
+
+
 def list_subjects(repo_root: Path, boundary: SubjectBoundary) -> List[str]:
     """The subjects to credit, newest first, without their newlines — the amends left out.
 
     - ``boundary.sha`` given: ``git log --first-parent --no-merges <sha>..HEAD``.
     - ``boundary.sha`` is ``None``: ``git log -n 20 --first-parent --no-merges``.
-    Without the commits ``st-arc`` made. An empty range gives ``[]``. A ``GitError`` propagates.
+    Without the commits ``st-arc`` made, nor what ``boundary.after`` holds. An empty range gives ``[]``. A
+    ``GitError`` propagates.
     """
     if boundary.sha:
         args = [*LIST_FLAGS, "--format=%H%x1f%s", f"{boundary.sha}..HEAD"]
     else:
         args = [*LIST_FLAGS, "--format=%H%x1f%s", "-n", str(FALLBACK_COUNT)]
-    listed = (line.partition("\x1f") for line in run_git(repo_root, "log", *args).splitlines())
+    listed = (line.partition("\x1f")
+              for line in run_git(repo_root, "log", *args, *_not_held_by(boundary.after)).splitlines())
     return [subject for sha, _, subject in listed
             if sha not in boundary.amends and not subject.startswith(ARC_COMMAND_PREFIX)]
 
@@ -236,12 +254,12 @@ def written_by_a_handoff(roots: Roots, register: Register) -> Callable[[str], bo
     return lambda name: name in files or name.startswith(folders)
 
 
-def list_since(repo_root: Path, sha: str, dropped: Callable[[str], bool]) -> List[str]:
+def list_since(repo_root: Path, sha: str, dropped: Callable[[str], bool], after: Optional[str] = None) -> List[str]:
     """The subjects of ``<sha>..HEAD`` — first parents, no merges, newest first — without the
-    commits whose EVERY changed file satisfies ``dropped``. A commit that changes no file is kept:
-    it does not touch only a handoff's files."""
+    commits whose EVERY changed file satisfies ``dropped``, nor those ``after``'s history holds. A commit
+    that changes no file is kept: it does not touch only a handoff's files."""
     output = run_git(repo_root, "-c", "core.quotePath=false", "log", *LIST_FLAGS,
-                     "--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD")
+                     "--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD", *_not_held_by(after))
     subjects = []
     for record in output.split("\x1e")[1:]:
         subject, _, names = record.partition("\x1f")
@@ -302,6 +320,7 @@ def _the_register_as_the_store_allows(project: Path) -> Tuple[Roots, Register, O
     schema-1 register keeps its own refusal of a root that is not the default; a root inside ANOTHER work tree is
     refused. Raises ``RootError`` (``StoreUnusable`` among them) / ``RegistryError``."""
     roots = resolve_roots(project)
+    check_tracked(project, lambda: roots.source)
     finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 0b)
     register = _load_register(roots.registry, finding=finding)
     check_v1_register_fits(roots, register)
@@ -335,24 +354,96 @@ def _harvest_arc(project: Path, arc: str, out: TextIO, err: TextIO) -> Optional[
 def _harvest_from_the_record(roots: Roots, register: Register, arc: str, out: TextIO, err: TextIO) -> Optional[int]:
     """Print the arc's harvest and return 0; return 2 when the arc cannot be found; return ``None``
     — after a note on ``err`` — when its record cannot be used and the legacy boundary must be."""
-    repo_root = roots.project
     try:
-        arc, sha = _the_arc_and_its_boundary(roots, register, arc)
+        seed, note = recorded_seed(roots, register, arc)
     except (RegistryError, RootError, ArcError) as exc:
         print(f"st-harvest: {exc}", file=err)
         return 2
-    if sha is None:
-        print(f"st-harvest: arc '{arc}' records no handoff yet (no last_handoff_head); using the "
-              f"newest handoff commit by subject instead", file=err)
+    if seed is None:
+        print(note, file=err)
         return None
-    if not is_ancestor(repo_root, sha):
-        print(f"st-harvest: arc '{arc}' records its last handoff on top of {sha}, which is not an "
-              f"ancestor of HEAD (a rebase or a squash, or another clone's commit); using the newest "
-              f"handoff commit by subject instead", file=err)
-        return None
-    for subject in list_since(repo_root, sha, written_by_a_handoff(roots, register)):
+    for subject in seed.subjects:
         print(subject, file=out)
     return 0
+
+
+# ---- the seed as a value (step 4.2; AB-D37): what `st-handoff --draft` writes into `what_was_done` --------------
+
+@dataclass(frozen=True)
+class Seed:
+    """The subjects a handoff should credit, newest first; the commit they come after (``None``: harvest's fallback,
+    no handoff commit found); what harvest says on stderr about that choice, in the order it says it; and the rule
+    that made the list — ``by_files``: an arc's usable record, a commit dropped by the files it changed; else the
+    boundary by subject (4.2-12)."""
+
+    subjects: Tuple[str, ...]
+    boundary: Optional[str]
+    notes: Tuple[str, ...] = ()
+    by_files: bool = False
+
+
+class SeedFailed(Exception):
+    """git could not list the subjects; ``notes`` are what harvest had said before it failed, ``error`` git's."""
+
+    def __init__(self, notes: Tuple[str, ...], error: GitError):
+        super().__init__(error.stderr)
+        self.notes, self.error = notes, error
+
+
+def recorded_seed(roots: Roots, register: Register, arc: str,
+                  after: Optional[str] = None) -> Tuple[Optional[Seed], str]:
+    """``(the seed, "")`` from the arc's own record — or ``(None, the note)`` when the record cannot be used and the
+    legacy boundary must be. Raises ``RegistryError`` / ``RootError`` / ``ArcError`` when the arc cannot be found."""
+    arc, sha = _the_arc_and_its_boundary(roots, register, arc)
+    if sha is None:
+        return None, (f"st-harvest: arc '{arc}' records no handoff yet (no last_handoff_head); using the "
+                      f"newest handoff commit by subject instead")
+    if not is_ancestor(roots.project, sha):
+        return None, (f"st-harvest: arc '{arc}' records its last handoff on top of {sha}, which is not an "
+                      f"ancestor of HEAD (a rebase or a squash, or another clone's commit); using the newest "
+                      f"handoff commit by subject instead")
+    return Seed(tuple(list_since(roots.project, sha, written_by_a_handoff(roots, register), after)), sha,
+                by_files=True), ""
+
+
+def legacy_seed(repo_root: Path, notes: Tuple[str, ...] = (), after: Optional[str] = None) -> Seed:
+    """The seed from the newest handoff commit by subject (``find_boundary``), after ``notes`` — with
+    ``FALLBACK_NOTE`` added when there is none. Raises ``SeedFailed`` when git cannot list the subjects."""
+    boundary = replace(find_boundary(repo_root), after=after)
+    notes = notes if boundary.sha else (*notes, FALLBACK_NOTE)
+    try:
+        return Seed(tuple(list_subjects(repo_root, boundary)), boundary.sha, notes)
+    except GitError as exc:
+        raise SeedFailed(notes, exc) from exc
+
+
+def seed_for(roots: Roots, register: Register, arc: Optional[str], after: Optional[str] = None) -> Seed:
+    """What ``st-harvest [--arc arc]`` would print, as a value: the arc's record first, the legacy boundary when there
+    is no arc or the record cannot be used. With ``after``, only what that commit's history lacks — what a stage asks
+    of a draft made there, by the rule that would make its seed now (4.2-10, mend 1). Raises as ``recorded_seed``
+    and ``legacy_seed`` do."""
+    notes: Tuple[str, ...] = ()
+    if arc is not None:
+        seed, note = recorded_seed(roots, register, arc, after)
+        if seed is not None:
+            return seed
+        notes = (note,)
+    return legacy_seed(roots.project, notes, after)
+
+
+def _not_tracked(project: Path, err: TextIO) -> Optional[int]:
+    """Without ``--arc``: 2 — after ``roots.check_tracked``'s sentence on ``err`` — when ``project`` is not tracked
+    (AB-D37 (5)); else ``None``, and harvest lists as before. The disk is asked first: the roots are resolved — one git
+    process — only when neither in-repo folder holds a register. Roots that cannot be resolved at all (a setting it
+    cannot read) stop nothing here: this harvest reads no register, and never needed them."""
+    try:
+        check_tracked(project, lambda: resolve_roots(project).source)
+    except NotTracked as exc:
+        print(f"st-harvest: {exc}", file=err)
+        return 2
+    except RootError:
+        return None
+    return None
 
 
 def _project(args) -> Path:
@@ -398,22 +489,24 @@ def main(
         print(f"st-harvest: {str(exc).strip() or 'not inside a git repository'}", file=err)
         return 2
 
-    if args.arc is not None:
-        done = _harvest_arc(repo_root, args.arc, out, err)
-        if done is not None:
-            return done
+    done = _harvest_arc(repo_root, args.arc, out, err) if args.arc is not None else _not_tracked(repo_root, err)
+    if done is not None:
+        return done
 
-    boundary = find_boundary(repo_root)
-    if boundary.sha is None:
-        print(FALLBACK_NOTE, file=err)
     try:
-        subjects = list_subjects(repo_root, boundary)
-    except GitError as exc:
-        err.write(exc.stderr)
-        return exc.returncode
-    for subject in subjects:
-        print(subject, file=out)
+        seed = legacy_seed(repo_root)
+    except SeedFailed as failed:
+        _print_lines(failed.notes, err)
+        err.write(failed.error.stderr)
+        return failed.error.returncode
+    _print_lines(seed.notes, err)
+    _print_lines(seed.subjects, out)
     return 0
+
+
+def _print_lines(lines: Sequence[str], stream: TextIO) -> None:
+    for line in lines:
+        print(line, file=stream)
 
 
 if __name__ == "__main__":

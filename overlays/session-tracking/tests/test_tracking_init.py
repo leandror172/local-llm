@@ -663,7 +663,7 @@ def test_from_a_subfolder_the_in_repo_register_at_the_top_is_found(world):
     (world.project / "docs").mkdir()
     rc, result = world.init(cwd=world.project / "docs")
     assert (rc, result["status"]) == (1, "pointer_error"), result
-    assert IN_REPO in result["reason"]
+    assert result["reason"].startswith(IN_REPO), result   # 4.2-10: "another work tree of this clone tracks…" holds it too
     assert not world.folder.exists()
 
 
@@ -671,7 +671,7 @@ def test_a_project_that_tracks_in_repo_is_refused(world):
     _write(world.project / ".claude" / "handoff" / "registry.yaml", "version: 2\nroles: {}\n")
     rc, result = world.init()
     assert (rc, result["status"]) == (1, "pointer_error"), result
-    assert IN_REPO in result["reason"]
+    assert result["reason"].startswith(IN_REPO), result   # 4.2-10, as above
     assert str(world.project / ".claude" / "handoff" / "registry.yaml") in result["reason"]
     assert not world.folder.exists() and world.pointer() is None
 

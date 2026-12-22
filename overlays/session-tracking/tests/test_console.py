@@ -48,6 +48,9 @@ def test_st_resume_prints_characters_the_ansi_code_page_lacks(tmp_path):
 
 def test_st_harvest_prints_a_subject_the_ansi_code_page_lacks(tmp_path):
     repo = _repo(tmp_path / "repo", "feat: a → b")
+    # a TRACKED project (step 4.2, AB-D37 (5)): st-harvest refuses one that holds no register; untracked by git
+    (repo / ".claude" / "handoff").mkdir(parents=True)
+    (repo / ".claude" / "handoff" / "registry.yaml").write_bytes(REGISTRY.read_bytes())
 
     proc = _run("sessiontracking.handoff.harvest", "--repo-root", str(repo))
 

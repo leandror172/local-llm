@@ -1095,13 +1095,18 @@ def test_for_a_project_folder_that_is_not_there_a_usable_store_still_gives_its_r
 # would crash there (T-191) — and broken after.
 
 @pytest.mark.parametrize("command", ["summary", "region"])
-def test_an_in_repo_default_root_that_is_a_symlink_loop_still_says_file_not_found(tmp_path, engine, command):
+def test_an_in_repo_default_root_that_is_a_symlink_loop_is_a_project_not_tracked(tmp_path, engine, command):
+    # Reversed by step 4.2 (AB-D37 (5)) — and renamed (it was `…_still_says_file_not_found`; the table's
+    # XU_LOOP_IN_REPO follows): a `.claude` that is a symlink loop holds no
+    # register (`os.stat` says ELOOP: not there) and no setting names a root, so the project is NOT TRACKED, and the
+    # command says so — it said "File not found: <the root>/…". Never a traceback, nothing written, as before.
     world = given_a_project_and_its_tracking_root(tmp_path, engine, tracking=IN_REPO)
     a_default_root_that_is_a_symlink_loop(world)
 
     summary = when_st_resume(world, *COMMANDS[command])
 
-    then_it_refused(summary, saying_each=(FILE_NOT_FOUND, str(world.store)))
+    then_it_refused(summary, saying_each=(f"{world.project} is not tracked: it holds no register",),
+                    not_saying=(FILE_NOT_FOUND,))
     then_nothing_was_written(world)
 
 

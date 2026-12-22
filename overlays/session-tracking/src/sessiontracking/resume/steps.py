@@ -13,7 +13,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from sessiontracking import fileio
 from sessiontracking.entry import EntryError, number_of, parse_entry
@@ -24,13 +24,33 @@ from sessiontracking.register.locator import REF_PREFIX
 
 from .config import Step
 from .counts import COUNT, fill_line, open_task_count, ref_keys_in
+from .engine_warning import EngineWarning
+
+#: What a step's producer gives: a text — or a generated view's own lines, a ``!`` line it made marked among them.
+Produced = Union[str, List[str]]
 
 
 class StepError(Exception):
     """Raised when a step cannot produce its content."""
 
 
-def _content_lines(step: Step, raw: str) -> List[str]:
+def _lines_of(raw: Produced) -> List[str]:
+    """``raw`` as the lines it prints as. A view's lines are joined and split as any text is, and a line the engine
+    marked (``EngineWarning``) is marked again where its first line prints — so ``--out`` can repeat it."""
+    if isinstance(raw, str):
+        return raw.rstrip("\n").splitlines()
+    marked = _where_the_warnings_print(raw)
+    return [EngineWarning(line) if at in marked else line for at, line in enumerate(_lines_of("\n".join(raw)))]
+
+
+def _where_the_warnings_print(lines: Sequence[str]) -> Set[int]:
+    """Among the lines the joined ``lines`` print as, the place of each ``EngineWarning``'s first (from 0): a line
+    above it that holds a line break prints as several."""
+    return {len("".join(f"{above}\n" for above in lines[:at]).splitlines())
+            for at, line in enumerate(lines) if isinstance(line, EngineWarning)}
+
+
+def _content_lines(step: Step, raw: Produced) -> List[str]:
     """The step's lines after filtering and truncation.
 
     rstrip first: `"\\n".splitlines()` is `[""]` — one blank line, a NON-empty list — so a
@@ -38,7 +58,7 @@ def _content_lines(step: Step, raw: str) -> List[str]:
     Interior blank lines are preserved; only trailing ones are shed.
     """
     kept = [
-        line for line in raw.rstrip("\n").splitlines()
+        line for line in _lines_of(raw)
         if not any(re.search(pattern, line) for pattern in step.filters)
     ]
     return kept if step.head is None else kept[: step.head]
@@ -62,7 +82,7 @@ def _with_trailing_blank(step: Step, lines: List[str]) -> List[str]:
     return lines + [""] if step.trailing_blank else lines
 
 
-def present(step: Step, raw: str) -> List[str]:
+def present(step: Step, raw: Produced) -> List[str]:
     """Apply the shared presentation rules to a step's raw text.
 
     Returns [] only when the step is omitted (`omit_if_empty` and nothing to show);
@@ -75,7 +95,7 @@ def present(step: Step, raw: str) -> List[str]:
     return _with_trailing_blank(step, rendered)
 
 
-# ── producers: each returns the step's raw text ───────────────────────────────
+# ── producers: each returns the step's raw text, a view its lines ───────────────────────────────
 
 
 def _produce_text(step: Step, ctx: "Context") -> str:
@@ -367,25 +387,24 @@ def _produce_git_status(step: Step, ctx: "Context") -> str:
     return ctx.run_git("status", "-s")
 
 
-def _produce_arcs(step: Step, ctx: "Context") -> str:
+def _produce_arcs(step: Step, ctx: "Context") -> Produced:
     """The open-arc list (step 2.2): every open arc on every ref, with its branch's state. Nothing
     under register schema 1, which has no arcs."""
     if getattr(ctx.register, "version", 1) != 2:
         return ""
     from .arcviews import open_arc_lines  # here, not at load: a schema-1 summary reads no arc module
-    return "\n".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo,
-                                    refs_hold_arcs=ctx.refs_hold_arcs))
+    return open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo,
+                          refs_hold_arcs=ctx.refs_hold_arcs)
 
 
-def _produce_recent_sessions(step: Step, ctx: "Context") -> str:
+def _produce_recent_sessions(step: Step, ctx: "Context") -> Produced:
     """The newest ``count`` session entries across arcs (step 2.2), newest first. Nothing under
     register schema 1, whose sessions are one log."""
     if getattr(ctx.register, "version", 1) != 2:
         return ""
     from .arcviews import DEFAULT_RECENT, recent_session_lines
-    return "\n".join(recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register,
-                                           step.count or DEFAULT_RECENT, ctx.memo,
-                                           refs_hold_arcs=ctx.refs_hold_arcs))
+    return recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register, step.count or DEFAULT_RECENT,
+                                ctx.memo, refs_hold_arcs=ctx.refs_hold_arcs)
 
 
 def _produce_open_tasks(step: Step, ctx: "Context") -> str:
@@ -474,7 +493,7 @@ def _produce_run(step: Step, ctx: "Context") -> str:
     return ctx.run_shell(step.command)
 
 
-PRODUCERS: Dict[str, Callable[[Step, "Context"], str]] = {
+PRODUCERS: Dict[str, Callable[[Step, "Context"], Produced]] = {
     "text": _produce_text,
     "region": _produce_region,
     "log_next": _produce_log_next,

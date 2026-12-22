@@ -49,6 +49,7 @@ from sessiontracking.handoff.gitio import SubprocessGit
 from sessiontracking.register import arc_sessions_folder, shared_sessions_folder
 
 from .arcref import HEADS, names_branch
+from .engine_warning import EngineWarning
 
 REMOTE_HEAD = "refs/remotes/origin/HEAD"
 #: ``recent_sessions`` without a ``count:``.
@@ -91,7 +92,7 @@ def _unreadable_line(item, *, refs_hold_arcs: bool) -> str:
     """The ``!`` line of a record that cannot be read. Its places are printed as ``st-arc`` prints them
     (``keys.printed_places``; T-175 item 2b): under an external root the folder is the tracking store."""
     seen = ", ".join(printed_places(item.where, on_refs=refs_hold_arcs))
-    return f"! {item.name}: its record cannot be read ({seen}): {' '.join(item.reason.split())}"
+    return EngineWarning(f"! {item.name}: its record cannot be read ({seen}): {' '.join(item.reason.split())}")
 
 
 def _default_branch(git: SubprocessGit) -> Optional[str]:
@@ -142,7 +143,8 @@ def _disagreement(row: ArcRow) -> List[str]:
                  for where in other.where if where != WORKING_TREE]
     if not elsewhere:
         return []
-    return [f"! {row.shown.name}: refs disagree on where it is — {says(elsewhere)} (`st-arc list` shows every record)"]
+    return [EngineWarning(
+        f"! {row.shown.name}: refs disagree on where it is — {says(elsewhere)} (`st-arc list` shows every record)")]
 
 
 # ---- recent sessions ---------------------------------------------------------------------------------
@@ -161,7 +163,7 @@ def recent_session_lines(project: Path, root: Path, register, count: int, memo: 
         try:
             entries.append(parse_entry(text, source=shown))
         except (EntryError, UnicodeDecodeError) as exc:
-            unreadable.append(f"! {shown} cannot be read: {exc.__cause__ or exc}")
+            unreadable.append(EngineWarning(f"! {shown} cannot be read: {exc.__cause__ or exc}"))
     entries.sort(key=lambda entry: entry.written, reverse=True)
     return [_session_line(entry) for entry in entries[:count]] + unreadable
 

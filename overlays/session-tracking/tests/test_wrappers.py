@@ -65,6 +65,9 @@ def _tree(claude: Path) -> dict:
 def _log_repo(path: Path) -> Path:
     (path / ".claude").mkdir(parents=True)
     (path / ".claude" / "session-log.md").write_bytes(LOG)
+    # a TRACKED project (step 4.2, AB-D37 (5), ruled 2026-12-17): st-rotate refuses one that holds no register
+    (path / ".claude" / "handoff").mkdir()
+    shutil.copy(FILES / "registry.yaml", path / ".claude" / "handoff" / "registry.yaml")
     return path
 
 
@@ -149,6 +152,9 @@ def _git_repo(path: Path, subjects) -> Path:
     for subject in subjects:
         subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", subject], cwd=path, env=env,
                        check=True)
+    # a TRACKED project (step 4.2, AB-D37 (5)): st-harvest refuses one that holds no register; untracked by git
+    (path / ".claude" / "handoff").mkdir(parents=True)
+    shutil.copy(FILES / "registry.yaml", path / ".claude" / "handoff" / "registry.yaml")
     return path
 
 

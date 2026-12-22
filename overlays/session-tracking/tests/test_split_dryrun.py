@@ -456,14 +456,19 @@ def test_a_scratch_folder_that_is_not_empty_is_refused(st_engine, tmp_path):
 
 
 def test_a_refusal_by_the_engine_is_reported_in_its_own_words(st_engine, tmp_path):
-    """A row that spells a block marker cannot be handed off — a finding about step 5.2, reported verbatim."""
+    """A row that spells a block marker cannot be handed off — a finding about step 5.2, reported verbatim. Reversed on
+    purpose at step 4.2 (contract 1, T-227 (c)): the STAGE refuses it as the author's `payload_error`, naming the role,
+    the line and the remedy — before `verify`, whose "block-marker set changed" is now the tool-bug net alone."""
     marked = ALPHA_ROW.replace("`a.md`", "<!-- ref:spelled-in-a-row -->")
     source = a_source(tmp_path / "source", guide=GUIDE.replace(ALPHA_ROW, marked))
 
     code, out, err = dry_run_cli(st_engine, "--split", a_table(tmp_path), "--source", source, "--keep", tmp_path / "scratch")
 
     assert code == 2, out + err
-    assert "the engine refused the handoff of 'alpha' at stage" in err and "block-marker set changed" in err, err
+    assert "the engine refused the handoff of 'alpha' at stage" in err and "'status': 'payload_error'" in err, err
+    assert "in arcs/alpha/context.md: line 15 of the payload" in err, err  # the payload file's line (4.2-5, C9)
+    assert "holds the block marker(s) <!-- ref:spelled-in-a-row -->" in err, err
+    assert "Name the block in words, then stage again." in err, err
 
 
 def test_two_read_paths_that_show_different_rows_disagree():

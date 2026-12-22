@@ -89,6 +89,10 @@ def _setup(tmp_path: Path, log_content: str) -> tuple[Path, Path]:
     log_path = tmp_path / ".claude" / "session-log.md"
     log_path.write_text(log_content)
 
+    # a TRACKED project (step 4.2, AB-D37 (5), ruled 2026-12-17): st-rotate refuses one that holds no register
+    (tmp_path / ".claude" / "handoff").mkdir()
+    shutil.copy(SCRIPT_SOURCE.parent / "registry.yaml", tmp_path / ".claude" / "handoff" / "registry.yaml")
+
     return log_path, archive_dir
 
 

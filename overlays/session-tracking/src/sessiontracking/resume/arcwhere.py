@@ -23,6 +23,7 @@ from sessiontracking.arc import ArcMeta
 from sessiontracking.handoff.gitio import SubprocessGit
 
 from .arcref import names_branch
+from .engine_warning import EngineWarning
 
 #: A warning line starts with this.
 WARNING = "! "
@@ -59,6 +60,7 @@ def _commits_left_behind(git: SubprocessGit, branch: str) -> List[str]:
         count = int(git._run(["rev-list", "--count", f"HEAD..{ref}", "--"]).stdout.strip())
         if count:
             commits = "1 commit" if count == 1 else f"{count} commits"
-            lines.append(f"{WARNING}{ref} holds {commits} this branch lacks: bound here, the arc would leave "
-                         f"them behind — merge it first. (Refs are read as they are; nothing was fetched.)")
+            lines.append(EngineWarning(
+                f"{WARNING}{ref} holds {commits} this branch lacks: bound here, the arc would leave them behind — "
+                f"merge it first. (Refs are read as they are; nothing was fetched.)"))
     return lines

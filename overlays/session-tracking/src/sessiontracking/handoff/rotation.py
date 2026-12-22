@@ -27,7 +27,7 @@ from typing import List, Optional, Sequence, TextIO
 from sessiontracking import fileio
 from sessiontracking.console import use_utf8_output
 from sessiontracking.register import RegistryError, load_register
-from sessiontracking.roots import RootError, Roots, check_default_root, resolve_roots, work_tree_top
+from sessiontracking.roots import RootError, Roots, check_default_root, check_tracked, resolve_roots, work_tree_top
 
 SLUG_MAX = 40
 
@@ -209,7 +209,8 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
     the project (its work tree's top is taken, T-190) and defaults to the work tree the command runs in.
     Everything after it goes to ``main`` VERBATIM, so its
     messages — ``Unknown argument: …`` on stdout, ``--keep needs an integer`` on stderr — are exactly
-    what the goldens pin. The tracking root is resolved as every ``st-*`` command resolves it, and a
+    what the goldens pin. The tracking root is resolved as every ``st-*`` command resolves it; a project
+    that is not tracked is refused first, in ``roots.check_tracked``'s sentence (step 4.2; AB-D37 (5)), and a
     non-default root is refused before anything is touched (AB-D10). Rotation is schema 1's: under
     register schema 2 every session is a file of its own and there is no log to rotate, so a
     repository whose register is schema 2 — or cannot be read — is refused (step 1.6). ``argv``
@@ -224,17 +225,25 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
             return 1
         project, args = Path(args[1]), args[2:]
     try:
-        roots = resolve_roots(work_tree_top(project))
-        if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:
-            raise RootError(
-                "this repository's register is schema 2: every session is written as a file of "
-                "its own, so there is no session log to rotate — and rotating a log left from "
-                "before the migration would archive entries nothing writes any more")
-        check_default_root(roots, "st-rotate")
+        roots = _roots_to_rotate(project)
     except (RootError, RegistryError) as exc:
         print(f"st-rotate: {exc}", file=sys.stderr)
         return 2
     return main(args, roots, out=sys.stdout, err=sys.stderr)
+
+
+def _roots_to_rotate(project: Path) -> Roots:
+    """The roots of the project whose session log ``st-rotate`` rotates — refused (``RootError`` /
+    ``RegistryError``) when it is not tracked, when its register is schema 2, and at any root but the default."""
+    roots = resolve_roots(work_tree_top(project))
+    check_tracked(roots.project, lambda: roots.source)
+    if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:
+        raise RootError(
+            "this repository's register is schema 2: every session is written as a file of "
+            "its own, so there is no session log to rotate — and rotating a log left from "
+            "before the migration would archive entries nothing writes any more")
+    check_default_root(roots, "st-rotate")
+    return roots
 
 
 if __name__ == "__main__":

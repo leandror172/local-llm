@@ -112,6 +112,16 @@ def find_pending_run(roots: Roots, handle: str) -> Path:
     return matches[0]
 
 
+def pending_handles(roots: Roots) -> list:
+    """The handle of every run staged and not yet promoted, failed or aborted in this clone's runs folder, sorted —
+    what ``st-handoff --draft`` refuses over (AB-D37 (4))."""
+    folder = runs_folder(roots)
+    if not folder.is_dir():
+        return []
+    return sorted(path.name[:-len("-pending")] for path in folder.iterdir()
+                  if path.is_dir() and path.name.endswith("-pending"))
+
+
 def _retitle(run_dir: Path, status: str) -> Path:
     """Rename <handle>-pending/ to <handle>-<status>/ and return the new path.
 
@@ -206,4 +216,12 @@ def write_report(run_dir: Path, report: RunReport) -> Path:
     """Format the report and write it to report.md in the run directory."""
     report_path = run_dir / "report.md"
     fileio.write_text(report_path, format_report(report))
+    return report_path
+
+
+def write_refusal(run_dir: Path, status: str, reason: str) -> Path:
+    """The reason a STAGE refused, as report.md in its run directory (T-227 (e)): a refused stage's folder says why,
+    as a failed promote's does. Register schema 2 only; nothing was applied, so there is no verify line."""
+    report_path = run_dir / "report.md"
+    fileio.write_text(report_path, f"# Stage refused\n\n**Status**: {status}\n**Reason**: {reason}\n")
     return report_path

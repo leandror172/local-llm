@@ -91,6 +91,13 @@ A_HANDLE = re.compile(r"(?:handoff|session-\d+)-\d{8}-\d{6}-[0-9a-f]{6}")
 # The answers' own words.
 STAGE_OK, COMMITTED, FAILED, ARC_ERROR, KEY_ERROR = "stage_ok", "committed", "failed", "arc_error", "key_error"
 UNCOMMITTED = "precondition: tracking files have uncommitted changes"
+
+
+def refused_at_the_stage(repository: str, *shown: str) -> str:
+    """The STAGE's refusal of uncommitted tracking files (T-227 (a), AB-D37 (3)), naming the repository that holds them
+    and each as git names it there (4.2-5, mend 9 — C4)."""
+    return (f"{UNCOMMITTED} in {repository}: {', '.join(shown)} — commit them there (or restore them), then stage "
+            f"again. No tracking file was written; the payload is where it was.")
 APPLY_FAILED = "apply/commit failed"
 ROLLBACK_FAILED = "ROLLBACK FAILED"
 MOVED_ON = "has moved on elsewhere"
@@ -1156,8 +1163,16 @@ def when_a_second_handoff_runs(world: World) -> dict:
 
 
 def then_it_was_refused_and_nothing_moved(answer: dict, world: World, tracking: Path) -> None:
-    """Refused as uncommitted changes, git's HEAD still the re-casing commit, the stray still untracked."""
-    assert (answer["status"], answer.get("reason")) == (FAILED, UNCOMMITTED), answer
+    """Refused by the STAGE as uncommitted changes, naming the repository and the stray as git names it there — the
+    sessions folder spelled as the DISK spells it (4.2-5, mend 9: git's own name, which `git add` takes); the payload
+    where it was, git's HEAD still the re-casing commit, the stray still untracked."""
+    in_repo = tracking == world.top / CLAUDE
+    repository, below = (world.top, f"{CLAUDE}/") if in_repo else (tracking, "")
+    on_disk = next(entry.name for entry in tracking.iterdir() if entry.name.lower() == SESSIONS)
+    assert (answer["rc"], answer["status"], answer.get("reason")) == (
+        1, FAILED, refused_at_the_stage(str(repository).replace(str(world.base), A_WORLD),
+                                        f"{below}{on_disk}/{STRAY}")), answer
+    assert world.payload.is_file(), "the refused stage consumed its payload"
     assert world.git("log", "-1", "--format=%s", cwd=tracking) == "the sessions folder in another letter case"
     assert [line.lower().endswith(f"{SESSIONS}/{STRAY}") for line in status(tracking)] == [True], status(tracking)
 
@@ -1420,10 +1435,13 @@ THE_EXTERNAL_STORY = {
 
 
 def then_it_is_the_external_story_it_names(told: dict) -> None:
-    """The external control's premise: the dirty handoff refused, the clean one, `bind` and `close` each committed
+    """The external control's premise: the dirty handoff refused by its STAGE (T-227 (a)), naming the arc's dirty file
+    from the store, the clean one, `bind` and `close` each committed
     in the store as `THE_EXTERNAL_STORY` says, nothing left; the summary names the arc."""
     answers = {step: _answers(told[step])[-1] for step in told}
-    assert (answers["a dirty arc file"]["status"], answers["a dirty arc file"]["reason"]) == (FAILED, UNCOMMITTED)
+    assert (answers["a dirty arc file"]["status"], answers["a dirty arc file"]["reason"]) == (
+        FAILED, refused_at_the_stage(f"{A_WORLD}/ext/store", f"arcs/{ALPHA}/context.md")), answers["a dirty arc file"]
+    assert len(told["a dirty arc file"][0]) == 1, "the dirty handoff was staged: the stage asks no clean check"
     assert [answers[step]["status"] for step in ("a handoff", "bind", "close")] == [COMMITTED] * 3, answers
     assert {step: told[step][1] for step in THE_EXTERNAL_STORY} == THE_EXTERNAL_STORY
     assert answers["the summary"]["out"].startswith(f"arc '{ALPHA}' ({ALPHA_KEY})"), answers["the summary"]
@@ -2050,7 +2068,8 @@ def test_a_handoff_with_a_stray_in_the_recased_sessions_folder_is_refused_as_its
                                                                                          disk):
     """After one handoff git's index spells the sessions folder `Sessions` while the disk keeps `sessions`, and an
     untracked stray file lies in it: the next handoff is refused (uncommitted tracking files) and nothing moves —
-    as its control, where the disk spells the folder as the index does, is refused. The review's SUBCS and SUBCSc,
+    as its control, where the disk spells the folder as the index does, is refused. Since T-227 (a) (AB-D37 (3)) the
+    STAGE refuses, naming `sessions/`, and the payload stays where it was. The review's SUBCS and SUBCSc,
     and the verifier's VB1 (the same world in an external store, where every folder lies below the pathspec's
     prefix). On the engine before T-194 the two re-cased cases were refused too (green) and the control committed,
     leaving `LATEST` modified (red); the first build of T-194 answered `committed` in the two re-cased cases, leaving

@@ -254,7 +254,7 @@ def _validate_v2(payload: HandoffPayload, register, *, amend: bool, arc: Optiona
         errors.append("role 'log-entry' carries a base, but the entry is a new file — there is no "
                       "region for a base to vouch for; remove it from the role header")
     errors.extend(_checkoff_errors(payload))
-    errors.extend(_base_errors(payload, register))
+    errors.extend(_base_errors(payload, register, arc=arc))
     return errors
 
 
@@ -297,7 +297,7 @@ def _amend_errors_v2(payload: HandoffPayload, register, arc: Optional[str]) -> L
             "off. Give an append block or `checkoffs: [...]`; with nothing to add there is nothing "
             "to amend")
     errors.extend(_checkoff_errors(payload))
-    errors.extend(_base_errors(payload, register))
+    errors.extend(_base_errors(payload, register, arc=arc))
     return errors
 
 
@@ -594,10 +594,11 @@ def _scalar_errors(payload: HandoffPayload) -> List[str]:
 _BASE = re.compile(r"[0-9a-f]{%d}" % BASE_HEX_DIGITS)
 
 
-def _base_errors(payload: HandoffPayload, register) -> List[str]:
+def _base_errors(payload: HandoffPayload, register, *, arc: Optional[str] = None) -> List[str]:
     """A base belongs on a block that REPLACES a region, and looks like one; under register schema 2
     every such block must carry one (AB-D18). ``register`` is the loaded ``Register`` — its
-    ``.version`` is read, never guessed."""
+    ``.version`` is read, never guessed. ``arc``: the arc the handoff names (schema 2), which the fetch
+    of an arc role's region needs (T-227 (d))."""
     errors = []
     for role, base in payload.bases.items():
         mode = register.get(role, {}).get("write_mode")
@@ -610,15 +611,21 @@ def _base_errors(payload: HandoffPayload, register) -> List[str]:
         elif not _BASE.fullmatch(base):
             errors.append(
                 f"role '{role}': base {base!r} is not a {BASE_HEX_DIGITS}-digit lowercase hex hash — "
-                f"copy it from the `base:` line `st-resume --region {role}` prints")
+                f"copy it from the `base:` line `{_fetch_command(register, role, arc)}` prints")
     if register.version == 2:
         for role in payload.blocks:
             if register.get(role, {}).get("write_mode") == "replace" and role not in payload.bases:
                 errors.append(
                     f"role '{role}' replaces a region, so its header must carry the base it was "
-                    f"written against: run `st-resume --region {role}` and write "
+                    f"written against: run `{_fetch_command(register, role, arc)}` and write "
                     f"`## role: {role} base: <hash>`")
     return errors
+
+
+def _fetch_command(register, role: str, arc: Optional[str]) -> str:
+    """The fetch of ``role``'s region as it runs: with ``--arc <arc>`` for an arc role (T-227 (d))."""
+    arc_role = arc is not None and register.get(role, {}).get("scope") == "arc"
+    return f"st-resume --region {role}" + (f" --arc {arc}" if arc_role else "")
 
 
 def _checkoff_errors(payload: HandoffPayload) -> List[str]:

@@ -182,10 +182,20 @@ EXTERNAL_ARC_HARVEST_GIT = (
     "<sha>..HEAD",
 )
 #: The git processes plain `st-harvest` starts under an external store whose folder is gone — measured the same way.
+#: Reversed on purpose at step 4.2 (AB-D37 (5)): no register in either in-repo folder, so whether the project is tracked
+#: is asked of the setting — its `config` line, the second.
 EXTERNAL_HARVEST_WITHOUT_ARC_GIT = (
     "<world>/work/proj | rev-parse --show-toplevel",
+    "<world>/work/proj | config --local --get sessiontracking.root",
     "<world>/work/proj | log --format=%H%x1f%s --grep=^chore(session-handoff): session ",
     "<world>/work/proj | log --first-parent --no-merges --format=%H%x1f%s -n 20",
+)
+#: The git processes plain `st-harvest` starts in this file's in-repo world — measured on the engine before step 4.2;
+#: step 4.2 adds none (its register is on the disk, so the setting is not read).
+IN_REPO_HARVEST_WITHOUT_ARC_GIT = (
+    "<world>/work/proj | rev-parse --show-toplevel",
+    "<world>/work/proj | log --format=%H%x1f%s --grep=^chore(session-handoff): session ",
+    "<world>/work/proj | log --first-parent --no-merges --format=%H%x1f%s <sha>..HEAD",
 )
 
 
@@ -1171,6 +1181,20 @@ def test_without_arc_harvest_starts_the_git_processes_it_started_before_whatever
     said = when_st_harvest(world)
 
     then_it_started_exactly(said, EXTERNAL_HARVEST_WITHOUT_ARC_GIT)
+
+
+def test_in_repo_harvest_without_arc_starts_the_git_processes_it_started_before(tmp_path, engine):
+    """
+    Pins the git processes plain `st-harvest` starts in an in-repo root: whether the project is tracked is asked of
+    the disk first, which holds the register, so no `config` process is started (step 4.2, ruled 2026-12-17).
+    Asserts a cost: no output shows that it started these processes.
+    """
+    world = given_an_arc_with_work_since_its_handoff(tmp_path, engine, tracking=IN_REPO)
+    given_a_logging_git(world)
+
+    said = when_st_harvest(world)
+
+    then_it_started_exactly(said, IN_REPO_HARVEST_WITHOUT_ARC_GIT)
 
 
 # ---- the structural one-offs: the boundary of the DSL, each imperative on purpose -----------------------------

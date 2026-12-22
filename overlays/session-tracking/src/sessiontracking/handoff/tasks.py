@@ -201,6 +201,39 @@ def holder_of(task_id: str, book: Sequence[TaskFile], text_of: TextOf,
     return _the_one(task_id, found)
 
 
+# ---- what `st-handoff --draft` names (step 4.2; AB-D37): ids the rules above accept ------------------------------
+
+def next_free_id(key: str, book: Sequence[TaskFile], text_of: TextOf) -> str:
+    """The id a task filed under ``key`` takes next: one past the highest ``key-N`` on any task line, open or done,
+    of any file in ``book`` — confirmed by ``refuse_ids_taken`` itself, so the rule that judges it names it."""
+    taken = [int(task_id.rsplit("-", 1)[1]) for task in book for line in task_lines(text_of(task.file))
+             for task_id in task_ids_on(line.group(), TASK_ID_SHAPE) if _key_of(task_id) == key]
+    number = max(taken, default=0) + 1
+    while True:
+        try:
+            refuse_ids_taken([FiledTask("", "", f"{key}-{number}")], book, text_of)
+            return f"{key}-{number}"
+        except TaskRefusal:
+            number += 1
+
+
+def usable_open_ids(book: Sequence[TaskFile], text_of: TextOf) -> List[str]:
+    """Every open task line's OWN id — the first id the checkoff locator reads on it (``task_ids_on``), as filing
+    reads a line's id — that a checkoff can use (``holder_of`` finds exactly one open line naming it), sorted. An id
+    an open line only mentions after its own (a done task's, say) is not listed: its checkoff would tick that line."""
+    own = {ids[0] for task in book for line in task_lines(text_of(task.file), marks=" ")
+           for ids in [task_ids_on(line.group(), TASK_ID_SHAPE)] if ids}
+    return sorted(task_id for task_id in own if _holds_one(task_id, book, text_of))
+
+
+def _holds_one(task_id: str, book: Sequence[TaskFile], text_of: TextOf) -> bool:
+    try:
+        holder_of(task_id, book, text_of, [])
+        return True
+    except TaskRefusal:
+        return False
+
+
 def _open_lines_by_file(task_id: str, book: Sequence[TaskFile], text_of: TextOf) -> List[Tuple[TaskFile, int]]:
     """``(task file, how many of its open lines name task_id)`` for each file with at least one."""
     counts = [(task, len(open_task_lines_naming(text_of(task.file), task_id))) for task in book]

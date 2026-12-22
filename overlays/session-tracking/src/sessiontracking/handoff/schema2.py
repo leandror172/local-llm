@@ -52,6 +52,9 @@ What differs from schema 1:
 from __future__ import annotations
 
 import datetime
+import re
+import subprocess
+from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -62,6 +65,7 @@ from sessiontracking.arc import ArcError, ArcMeta, load_arc, write_arc
 # does, is not imported).
 from sessiontracking.arcs.elsewhere import leftover, news_elsewhere, says, short
 from sessiontracking.arcs.keys import NOT_FETCHED
+from sessiontracking.console import on_one_line
 from sessiontracking.conflicts import (
     ConflictedCopy, CopiesUnknown, conflicted_copies, owners_a_handoff_uses, partition, refusal_sentence, warnings_of,
 )
@@ -79,12 +83,13 @@ from sessiontracking.handoff.orchestrator import (
     StaleBaseError, _absolute, _apply_all, _enrich, _normalize_block, _precondition, _require_fresh_base,
     _target_of, _write_all,
 )
-from sessiontracking.handoff.payload import HandoffPayload
+from sessiontracking.handoff.gitio import StoreError, paths_listed, porcelain_names
+from sessiontracking.handoff.payload import HandoffPayload, PayloadError, parse, validate
 from sessiontracking.handoff.runlog import RegionEdit, RunReport, write_report
 from sessiontracking.handoff.verifier import VerifyError, block_markers
 from sessiontracking.register import (
     LocatorError, Region, Register, RegistryError, arc_metadata_file, arc_sessions_folder, instantiate,
-    is_task_append, locate, shared_sessions_folder,
+    is_task_append, locate, region_base, shared_sessions_folder,
 )
 from sessiontracking.register.schema import ARC_FILE
 from sessiontracking.roots import Roots, unread_register_warnings
@@ -120,6 +125,24 @@ class ConflictRefusal(TrackingRefusal):
 class EntryDefect(Exception):
     """The payload would produce an entry this package refuses to write."""
     kind = "payload"
+
+
+class MarkerInNewText(Exception):
+    """A block marker the author wrote into a region's new text or a task line (T-227 (c)): the author's to name in
+    words — found before ``verify``, whose marker count stays the net for the tool's own faults."""
+    kind = "payload"
+
+
+class Refused(Exception):
+    """A refusal before anything is written, as ``st-handoff`` answers it: its JSON ``status``, its ``reason`` and its
+    exit code — the stage's validation and admission, and ``st-handoff --draft``'s own questions."""
+
+    def __init__(self, status: str, reason: str, exit_code: int):
+        super().__init__(reason)
+        self.status, self.reason, self.exit_code = status, reason, exit_code
+
+    def answer(self) -> dict:
+        return {"status": self.status, "reason": self.reason}
 
 
 def now() -> datetime.datetime:
@@ -190,6 +213,131 @@ def admit(payload: HandoffPayload, roots: Roots, register: Register, arc: Option
     (``roots.unread_register_warnings``; AB-D33 (1))."""
     target = resolve(roots, register, arc, branch, git=git)
     return target, unread_register_warnings(roots, register) + _conflict_warnings(target, payload)
+
+
+# ---- the stage's own check, which `st-handoff --draft` runs too (step 4.2; AB-D37) -------------------------------
+
+@dataclass(frozen=True)
+class Admitted:
+    """A payload that parsed, validated and may run here: its blocks left as they were already dropped."""
+
+    payload: HandoffPayload
+    target: Target
+    warnings: Tuple[str, ...]
+
+
+def admitted(text: str, roots: Roots, register: Register, arc: Optional[str], *, amend: bool, git) -> Admitted:
+    """``text`` as the stage takes it: parsed, validated, its left-out blocks dropped (``without_left_out``), and
+    admitted where ``git`` — the PROJECT's adapter — says the checkout is. Raises ``Refused`` in the stage's words."""
+    try:
+        payload = parse(text, schema=2)
+    except PayloadError as exc:
+        raise Refused("validation_failed", str(exc), 2) from exc
+    errors = validate(payload, register, amend=amend, arc=arc)
+    if errors:
+        raise Refused("validation_failed", "; ".join(errors), 2)
+    payload = without_left_out(payload, register)
+    try:
+        target, warnings = admit(payload, roots, register, arc, git.current_branch(), git=git)
+    except (BranchError, ArcRefusal, ConflictRefusal) as exc:
+        raise Refused(status_of(exc), str(exc), 1) from exc
+    return Admitted(payload, target, warnings)
+
+
+def checked(found: Admitted, *, amend: bool) -> RunReport:
+    """The stage's in-memory check of an admitted payload — ``check`` or ``check_amend``. Writes nothing; raises what
+    the promote would report."""
+    if amend:
+        newest, edits = check_amend(found.target, found.payload)
+        return RunReport(0, False, False, "", True, edits, entry=newest)
+    edits = check(found.target, found.payload, clock=now)
+    return RunReport(0, False, False, "", True, edits, entry=NOT_MINTED)
+
+
+def left_out(payload: HandoffPayload, register: Register) -> Tuple[str, ...]:
+    """The roles whose block is LEFT AS IT WAS (AB-D36 (1)): a replace block whose text as parsed hashes, as
+    ``locator.region_base`` hashes, to its own header's base; an append block that holds nothing but blank lines."""
+    return tuple(role for role, content in payload.blocks.items()
+                 if role in register and _is_left_as_it_was(register[role], content, payload.bases.get(role)))
+
+
+def _is_left_as_it_was(spec: dict, content: str, base: Optional[str]) -> bool:
+    if spec.get("write_mode") == "append":
+        return not content.strip()
+    return spec.get("write_mode") == "replace" and base is not None and _base_of(content) == base
+
+
+def _base_of(text: str) -> str:
+    """``text``'s base, by the one definition (``region_base``) — as if it were a region's interior."""
+    return region_base(Region("ref_block", "replace", 0, len(text), interior=text))
+
+
+def without_left_out(payload: HandoffPayload, register: Register) -> HandoffPayload:
+    """``payload`` without its left-out blocks (``left_out``) — dropped before ANY set of files is computed from it,
+    so nothing is written, checked for a stale base or guarded for them. ``raw`` is kept: it is the run's input.md."""
+    dropped = left_out(payload, register)
+    return replace(payload, blocks={role: text for role, text in payload.blocks.items() if role not in dropped},
+                   bases={role: base for role, base in payload.bases.items() if role not in dropped})
+
+
+# ---- the files a handoff writes, and which of them git holds uncommitted (T-227 (a); AB-D37 (3)) -----------------
+
+def writable_paths(target: Target) -> List[Path]:
+    """Every path a handoff of ``target``'s arc — or of no arc — could write: each block file of each role it can
+    name, each task file, its sessions folder, the arc's ``arc.yaml``."""
+    roles = [spec for spec in target.register.values() if target.arc is not None or spec.get("scope") != "arc"]
+    files = {spec["file"] for spec in roles} | {task.file for task in tasks.existing_task_files(target.base,
+                                                                                                target.loaded)}
+    paths = [*_absolute(target.base, sorted(files)), target.sessions]
+    return paths + ([target.arc_file] if target.arc_file else [])
+
+
+@dataclass(frozen=True)
+class Uncommitted:
+    """What ONE ``git status`` over a handoff's files found: the repository asked (the project, or the store), the
+    paths asked that git lists (``gitio.paths_listed``), and git's own names for what it lists, from that
+    repository's top, as git spells them (``gitio.porcelain_names``) — the names a sentence prints, so `git -C
+    <repository> add <name>` takes them as printed, whatever the spelling the paths were asked in (C4), one holding a
+    space in double quotes (4.2-10, a8)."""
+
+    repository: Path
+    paths: Tuple[Path, ...] = ()
+    names: Tuple[str, ...] = ()
+
+    def said(self) -> str:
+        """``in <repository>: <names>``."""
+        shown = [f'"{name}"' if " " in name else name for name in self.names]
+        return f"in {self.repository}: {', '.join(shown)}"
+
+
+def uncommitted(git, paths: List[Path]) -> Uncommitted:
+    """What git holds uncommitted among ``paths`` — ONE ``git status`` over them all, the precondition's own question
+    (``uncommitted_lines``, of which ``is_clean`` asks whether it is empty). No path, no question. Raises
+    ``StoreError`` as ``is_clean`` does — and, in git's own words, when git cannot answer (a damaged index), so that
+    a draft warns and a stage refuses where neither is at fault (4.2-10, mend 6)."""
+    repository = Path(git.repo_root)
+    if not paths:
+        return Uncommitted(repository)
+    try:
+        lines = git.uncommitted_lines(paths)
+    except subprocess.CalledProcessError as exc:
+        raise StoreError(f"git status gives no answer in {repository}: {on_one_line(exc.stderr or str(exc))}") from exc
+    return Uncommitted(repository, tuple(paths_listed(paths, lines, repository)), tuple(porcelain_names(lines)))
+
+
+def refuse_uncommitted(git, found: Admitted) -> None:
+    """T-227 (a): the stage refuses over the files ITS payload writes — the set the promote's ``_guarded`` takes —
+    naming each uncommitted one from the repository that holds it, before anything is staged. Raises ``Refused``."""
+    try:
+        dirty = uncommitted(git, _guarded(found.target, found.payload))
+    except tasks.TaskFilesRefusal as exc:
+        raise Refused(status_of(exc), str(exc), 1) from exc
+    except StoreError as exc:
+        raise Refused("failed", f"precondition: {exc}", 1) from exc
+    if dirty.paths:
+        raise Refused("failed", f"precondition: tracking files have uncommitted changes {dirty.said()} — commit them "
+                                f"there (or restore them), then stage again. No tracking file was written; the "
+                                f"payload is where it was.", 1)
 
 
 def _conflict_warnings(target: Target, payload: HandoffPayload) -> Tuple[str, ...]:
@@ -391,8 +539,44 @@ def _block_edits(target: Target, payload: HandoffPayload, texts: _Texts) -> list
                                     arc=target.arc if spec["scope"] == "arc" else None)
         region = _enrich(locate(spec, texts(spec["file"])), role, spec, _target_of(spec))
         _require_fresh_base(role, spec["file"], region, payload.bases.get(role))
+        _refuse_a_marker_gained(role, spec["file"], region, content, payload.raw)
         edits.append((spec["file"], role, region, _normalize_block(content)))
     return edits
+
+
+def _refuse_a_marker_gained(role: str, rel: str, region: Region, content: str, raw: str) -> None:
+    """T-227 (c): the block markers ``content`` holds beyond those of the text it replaces (an append replaces
+    nothing) are the author's — refused naming the role and every line of its block that holds one, numbered as the
+    payload file's lines (C9; ``line_in_payload``): of two copies nothing here tells which the author typed (4.2-10,
+    b7). A marker the region already held, as a nested block, is not new."""
+    kept = Counter(block_markers(region.interior)) if region.mode == "replace" else Counter()
+    gained = Counter(block_markers(content)) - kept
+    if not gained:
+        return
+    lines = [(line_in_payload(raw, role, at), text) for at, text in enumerate(content.split("\n"), start=1)
+             if any(marker in text for marker in gained)]
+    raise MarkerInNewText(
+        f"role '{role}' in {rel}: {_lines_that_hold(lines)} the block marker(s) {', '.join(sorted(gained))} — a marker "
+        f"the file does not hold there is a second copy of that key for every tool that reads markers. Name the block "
+        f"in words, then stage again.")
+
+
+def _lines_that_hold(lines: List[Tuple[int, str]]) -> str:
+    """The payload's ``(number, text)`` lines as the subject of a sentence: one by its number and its text, several
+    by their numbers."""
+    if len(lines) == 1:
+        return f"line {lines[0][0]} of the payload, {lines[0][1].strip()!r}, holds"
+    return f"lines {', '.join(str(number) for number, _ in lines[:-1])} and {lines[-1][0]} of the payload hold"
+
+
+def line_in_payload(raw: str, role: str, number: int) -> int:
+    """The payload file's line of line ``number`` of ``role``'s block: the block's lines are those after its header,
+    as the parser splits them (``splitlines``) — the header found as the parser reads one — and the file's are counted
+    as an editor counts them, at LF only: a form feed or a U+2028 above ends no line there (4.2-10, b7)."""
+    header = re.compile(rf"^## role: {re.escape(role)}(?: base: \S+)?\s*$")
+    pieces = raw.splitlines(keepends=True)
+    at = next(at for at, text in enumerate(pieces) if header.match(text)) + number
+    return "".join(pieces[:at]).count("\n") + 1
 
 
 def _checkoff_edits(payload: HandoffPayload, filed, book, texts: _Texts) -> list:
@@ -591,7 +775,8 @@ def _works_tasks(target: Target, payload: HandoffPayload) -> bool:
 
 
 _LABELS = {LocatorError: "locate failed", StaleBaseError: "stale base", VerifyError: "verify failed",
-           EntryDefect: "entry refused", TrackingRefusal: "no number to mint", NothingToAmend: "nothing to amend",
+           EntryDefect: "entry refused", MarkerInNewText: "block marker", TrackingRefusal: "no number to mint",
+           NothingToAmend: "nothing to amend",
            tasks.TaskRefusal: "task refused", tasks.TaskFilesRefusal: "task files"}
 
 
@@ -643,6 +828,8 @@ def committed_entry(git, handle: str) -> Optional[str]:
 def status_of(exc: BaseException) -> str:
     """The JSON ``status`` a refusal is reported under. Never ``internal_tool_bug`` for something the
     author or the checkout caused — that status asks for a bug report."""
+    if isinstance(exc, Refused):
+        return exc.status
     if isinstance(exc, BranchError):
         return "branch_error"
     if isinstance(exc, ArcRefusal):

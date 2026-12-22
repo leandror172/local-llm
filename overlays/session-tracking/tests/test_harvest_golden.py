@@ -31,6 +31,8 @@ from unittest import mock
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "files" / "handoff-harvest.sh"
+#: The register the overlay ships, copied into every repository here so that it is a tracked project.
+REGISTER = Path(__file__).parent.parent / "files" / "registry.yaml"
 EPOCH = 1_700_000_000
 FALLBACK_NOTE = (
     "handoff-harvest: no 'chore(session-handoff): session ' commit found; "
@@ -53,6 +55,11 @@ class Repo:
         self._clock = EPOCH
         self.git("init", "-q", "-b", "master")
         self.commit("init")
+        # A TRACKED project (step 4.2, AB-D37 (5)): st-harvest refuses one that holds no register, though it reads
+        # none without --arc. Untracked by git: no commit holds it, so every listing is as before.
+        register = root / ".claude" / "handoff" / "registry.yaml"
+        register.parent.mkdir(parents=True)
+        shutil.copy(REGISTER, register)
 
     def env(self) -> dict:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}

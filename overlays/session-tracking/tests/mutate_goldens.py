@@ -858,7 +858,7 @@ XU_ONE_LINE = "test_a_sentence_on_two_lines_still_gives_one_warning_line"
 XU_REGION_LACKS = "test_a_region_the_store_lacks_is_refused_in_the_stores_words_before_any_fetch"
 XU_NO_GIT = "test_an_in_repo_root_is_answered_without_running_git"
 XU_NOT_SWALLOWED = "test_a_chain_that_raises_anything_else_is_not_swallowed"
-XU_LOOP_IN_REPO = "test_an_in_repo_default_root_that_is_a_symlink_loop_still_says_file_not_found"
+XU_LOOP_IN_REPO = "test_an_in_repo_default_root_that_is_a_symlink_loop_is_a_project_not_tracked"  # renamed, step 4.2
 XU_LOOP_EXTERNAL = "test_an_external_root_that_is_a_symlink_loop_still_says_file_not_found"
 XU_EMPTY_UNLISTED = "test_an_empty_root_that_can_be_searched_but_not_listed_still_says_file_not_found"
 XU_FILES_UNLISTED = "test_a_root_holding_the_files_that_can_be_searched_but_not_listed_prints_as_before"
@@ -953,7 +953,9 @@ def _xu(test: str, kinds: tuple, *commands: str) -> set:
 XU_SUMMARIES = ("summary", "arc-summary")
 XU_COMMANDS = (*XU_SUMMARIES, "region")
 #: K8: every state the chain cannot be asked about (it raises there) — the previous engine's ending pinned.
-XU_UNASKABLE = (_ids(XU_LOOP_IN_REPO, "summary", "region") | _ids(XU_LOOP_EXTERNAL, *XU_COMMANDS)
+# Not XU_LOOP_IN_REPO since step 4.2: a `.claude` that is a symlink loop holds no register, the project is NOT TRACKED,
+# and it is refused before the store is asked.
+XU_UNASKABLE = (_ids(XU_LOOP_EXTERNAL, *XU_COMMANDS)
                 | _ids(XU_EMPTY_UNLISTED, *XU_COMMANDS) | _ids(XU_FILES_UNLISTED, *XU_COMMANDS)
                 | _ids(XU_NOT_UTF8, *XU_COMMANDS))
 
@@ -1453,6 +1455,167 @@ IN_HOLDERS_LINE = ("    holders = _held_in_ground(_read_through_the_import(harne
 IN_BOTH_LEVELS_OLD = "    old = [fact for fact in held if not holds_todays_block(fact.text, fact.path, text)]\n"
 
 
+# ---- step 4.2, contract 1 (agent 4.2-2): `st-handoff --draft` and the stage's mends; every set predicted before its run
+DRAFT_PY = "src/sessiontracking/handoff/draft.py"
+TDR = "test_handoff_draft.py"
+DR_LAYOUTS = ("in-repo", "arc", "external")
+DR_UNEDITED = _ids("test_a_draft_staged_unedited_is_refused_and_filled_commits_leaving_every_region_file_as_it_was",
+                   *DR_LAYOUTS)
+DR_REFUSED = "test_a_draft_is_refused_in_its_own_words_and_writes_nothing"
+DR_ONE_REGION = _ids("test_one_region_edited_is_the_only_region_written", *DR_LAYOUTS)
+DR_TASKS = _ids("test_a_task_filed_with_the_next_id_and_a_checkoff_of_an_open_id_both_land", *DR_LAYOUTS)
+DR_AMEND = _ids("test_an_amend_draft_holds_the_task_block_alone_and_files_a_task", *DR_LAYOUTS)
+DR_DIRTY = _ids("test_an_uncommitted_tracking_file_warns_the_draft_and_refuses_the_stage_by_name", *DR_LAYOUTS)
+DR_NOT_WRITTEN = _ids("test_a_dirty_file_the_payload_does_not_write_does_not_stop_its_handoff", *DR_LAYOUTS)
+DR_SINCE = "test_a_draft_staged_after_a_commit_warns_of_the_commits_its_seed_lacks"
+DR_REGISTER = _ids("test_a_draft_refused_after_its_register_changed_says_to_draft_again", "a-role-removed",
+                   "a-newer-schema")
+DR_HEAD = "test_the_head_lines_are_read_by_no_parser"
+DR_LEFT = _ids("test_a_region_left_as_it_was_is_not_refused_when_another_handoff_wrote_it_but_an_edited_one_is",
+               *DR_LAYOUTS)
+DR_MARKER = "test_a_block_marker_the_author_wrote_is_the_authors_error_and_one_the_region_held_is_not"
+DR_ARC_BASE = "test_an_arc_block_with_no_base_names_the_fetch_with_its_arc_and_it_runs_as_printed"
+DR_RUN_FOLDER = "test_a_refused_stage_leaves_its_reason_in_its_run_folder"
+DR_PROMOTE = _ids("test_a_failed_promote_says_where_the_text_is_and_its_remedy_stages_it_as_printed", *DR_LAYOUTS)
+DR_NOT_A_FILE = "test_a_payload_that_is_not_a_file_is_one_sentence_not_a_traceback"
+DR_AMEND_REMEDY = _ids("test_an_amends_draft_and_its_failed_promote_say_what_an_amend_needs_and_stage_it_as_one",
+                      *DR_LAYOUTS)
+DR_SUBJECT = "test_a_seeded_subject_that_quotes_a_marker_is_left_out_with_a_warning"
+DR_NO_STAMP = "test_a_draft_is_refused_in_its_own_words_and_writes_nothing[a-file-with-no-stamp]"
+DR_SHAPES = "test_every_region_survives_its_own_round_trip_or_the_draft_names_the_line"
+DR_SHAPES_REFUSED = ("a role line", "a form feed", "a vertical tab", "U+0085", "U+2028")
+DR_SHAPES_KEPT = _ids(DR_SHAPES, "plain", "empty", "no final newline", "ends in a blank line", "starts with a blank line",
+                      "a line ---", "a code fence", "a frontmatter-like line", "a ### summary line",
+                      "trailing spaces and a tab", "a nested block", "an arc marker quoted", "its own marker quoted",
+                      "CRLF line ends on disk", "a lone CR", "a field role")
+#: Every test whose staged draft ends with its EMPTY task block — refused when that block is not left out.
+DR_EMPTY_TASK_BLOCK = (DR_UNEDITED | {f"{DR_REFUSED}[a-pending-run]"} | DR_ONE_REGION | DR_AMEND | DR_DIRTY
+                       | DR_NOT_WRITTEN | {DR_SINCE, DR_HEAD} | DR_LEFT | {f"{DR_MARKER}[a-nested-block-kept]"}
+                       | DR_PROMOTE | DR_SHAPES_KEPT | DR_AMEND_REMEDY | {DR_SUBJECT})
+# ---- step 4.2, the review's mends (agent 4.2-5): their tests in test_handoff_draft.py; sets predicted before the run
+DR_OWN_IDS = _ids("test_open_task_ids_lists_each_open_lines_own_id_never_one_it_only_mentions", "in-repo", "arc")
+DR_KIND_FULL, DR_KIND_AMEND = sorted(_ids(
+    "test_a_draft_staged_as_the_other_kind_is_refused_in_one_sentence_whose_stage_runs_as_printed",
+    "a-handoffs-draft-staged-with-amend", "an-amends-draft-staged-without"))
+DR_TASK_BLOCK = "test_the_drafts_task_block_is_its_own_files_or_left_out_never_another"
+DR_BLOCK_THERE, DR_BLOCK_MISSING = (f"{DR_TASK_BLOCK}[an-arcs-block-there]",
+                                    _ids(DR_TASK_BLOCK, "an-arcs-block-missing", "the-shared-block-missing"))
+DR_COUNTED = "test_a_handoff_committed_since_the_draft_is_no_commit_its_seed_lacks"
+DR_OVERLAPS = "test_two_roles_on_overlapping_spans_warn_and_a_handoff_editing_one_of_them_commits"
+DR_SCHEMA_1_STAMP = "test_a_schema_1_refusal_of_a_stamped_payload_says_nothing_of_a_draft"
+DR_WAITING = "test_a_payload_that_is_not_a_file_names_the_waiting_run_and_its_commands_run_as_printed"
+DR_GIT_ADD = _ids("test_the_uncommitted_paths_are_named_as_git_add_takes_them_in_the_repository_named", *DR_LAYOUTS)
+DR_SEED_LINE = "test_the_seeds_head_line_is_one_sentence_naming_harvests_choice_and_the_bullets_written"
+DR_KEPT_INPUT = "test_a_failed_runs_input_restaged_as_printed_stays_in_its_folder"
+DR_MARKER_LINE = "test_a_marker_refusal_names_the_payload_files_own_line"
+DR_ROUND_TRIP_LINE = "test_a_round_trip_refusal_names_the_tracking_files_own_line"
+DR_MALFORMED = "test_an_arc_blocks_malformed_base_names_the_fetch_with_its_arc_and_it_runs_as_printed"
+DR_FLAGS = "test_the_commands_a_draft_prints_carry_the_repo_root_and_the_registry_it_was_given"
+DR_REGISTER_ROLES = _ids("test_a_draft_refused_after_its_register_changed_says_to_draft_again", "a-role-removed",
+                         "a-role-made-nomodel", "a-base-on-a-role-made-append")
+DR_NOT_UTF8 = _ids(DR_REFUSED, "context-not-utf8", "tasks-not-utf8", "arc-context-not-utf8")
+#: The mends' tests that stage a draft whose EMPTY task block is left out (DR_EMPTY_TASK_BLOCK's kin).
+DR_EMPTY_TASK_BLOCK = DR_EMPTY_TASK_BLOCK | {DR_KIND_FULL, DR_COUNTED, DR_WAITING, DR_KEPT_INPUT, DR_FLAGS} | DR_GIT_ADD \
+    | _ids(DR_OVERLAPS, "equal", "nested", "partial")
+# ---- step 4.2, contract 2: `st-resume --out` (tests/test_resume_out.py) -------------------------------------------------
+TRO = "test_resume_out.py"
+RO_STORY = _ids("test_out_writes_what_the_summary_prints_and_says_where_each_part_is",
+                "schema-1", "in-repo", "arc", "external")
+RO_STORY_ON_AN_ARC = _ids("test_out_writes_what_the_summary_prints_and_says_where_each_part_is", "arc", "external")
+RO_COPIES = _ids("test_the_files_out_writes_are_no_conflicted_copies_and_its_bang_lines_are_repeated", "arc", "external")
+RO_HANDOFF = _ids("test_a_handoff_after_out_commits_without_its_file", "in-repo", "arc", "external")
+RO_HANDOFF_ON_AN_ARC = _ids("test_a_handoff_after_out_commits_without_its_file", "arc", "external")
+RO_REGION = "test_out_with_region_is_refused_in_one_sentence_and_nothing_is_written"
+RO_NO_ROOT = "test_out_never_makes_the_tracking_root_and_says_it_could_not_write"
+RO_ROWS = "test_a_schema_1_summary_names_each_section_by_its_title_or_by_its_kind"
+#: 4.2-5 (mend 13, C11): only the engine's own `!` lines are repeated.
+RO_BANG = "test_out_repeats_the_engines_own_bang_lines_never_a_regions_line_that_starts_with_one"
+# ---- step 4.2, contract 2: a project that is not tracked (tests/test_not_tracked.py) -----------------------------------
+TNT = "test_not_tracked.py"
+NT_STATES = ("bare", "settings-only", "empty-tracking")
+NT_COMMANDS = ("summary", "arc-summary", "region", "out", "draft", "stage", "promote", "abort", "list", "start",
+               "adopt", "bind", "close", "harvest", "arc-harvest", "rotate")
+
+
+def _nt(*commands: str) -> set:
+    """The family's cases for ``commands``, in every state that is not tracked."""
+    return _ids("test_every_reading_command_says_the_project_is_not_tracked",
+                *(f"{state}-{command}" for state in NT_STATES for command in commands))
+
+
+NT_CONTROL = "test_a_tracked_project_answers_as_before"
+NT_REMEDIES = _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed", "install", "init")
+NT_RESUME_YAML = "test_a_resume_yaml_naming_a_register_elsewhere_does_not_track_the_project"
+
+# ---- step 4.2, the last mends (agent 4.2-10): four new test files, each with rows of its own ------------------------
+TDM = "test_handoff_draft_mends.py"
+DM_LAYOUTS = ("in-repo", "arc", "external")
+DM_SINCE = "test_the_stage_says_of_the_commits_since_a_draft_what_harvest_would_credit_now"
+DM_REWRITES = _ids(DM_SINCE, *(f"{move}-{layout}" for move in ("the-last-commit-amended", "a-rebase", "a-reset")
+                               for layout in DM_LAYOUTS), "another-branch-in-repo")
+DM_REWRITES_ON_AN_ARC = _ids(DM_SINCE, *(f"{move}-{layout}" for move in ("the-last-commit-amended", "a-rebase", "a-reset")
+                                         for layout in ("arc", "external")))
+DM_HAND = "test_a_tracking_file_changed_by_hand_is_named_by_the_rule_that_seeds"
+DM_OWN = "test_a_handoffs_own_commit_is_never_named_even_beside_a_newer_one_merged"
+DM_LOG = _ids("test_a_history_git_cannot_list_is_a_warning_and_the_run_is_staged", *DM_LAYOUTS)
+DM_NOT_SEEDED = "test_a_payload_with_no_seeded_what_was_done_is_told_nothing_of_the_commits_since"
+DM_HARVEST_FLAGS = "test_the_harvest_the_stage_prints_runs_from_the_folder_the_stage_was_run_in"
+DM_WAITING = _ids("test_with_a_run_waiting_a_missing_payload_names_its_promote_and_its_abort_and_no_draft",
+                  *(f"{layout}-{remedy}" for layout in DM_LAYOUTS for remedy in ("--id", "--abort")))
+DM_EDITED = _ids("test_with_an_edited_draft_there_a_missing_payload_names_that_file_and_its_stage", *DM_LAYOUTS)
+DM_NEW_DRAFT = "test_with_no_run_and_no_edited_draft_a_missing_payload_leads_to_a_new_draft"
+DM_NO_BLOCK = _ids("test_an_amend_with_no_task_block_is_drafted_while_a_task_can_be_checked_off",
+                   *(f"{state}-{layout}" for layout in ("arc", "external")
+                     for state in ("the-block-missing", "the-file-empty", "the-file-gone")))
+DM_SHARED_OPEN = "test_outside_an_arc_the_shared_files_open_tasks_are_enough_for_an_amend"
+DM_NEITHER = _ids("test_an_amend_with_no_task_block_and_no_task_to_check_off_is_refused_saying_both", "in-repo", "arc")
+DM_INDEX = _ids("test_a_damaged_index_warns_the_draft_and_refuses_the_stage_in_gits_own_words", "in-repo", "external")
+DM_CUT = _ids("test_a_handoffs_draft_cut_down_to_its_task_block_is_staged_as_the_amend_it_is", *DM_LAYOUTS)
+DM_ALONE = "test_a_draft_staged_unedited_after_its_register_changed_is_told_that_alone"
+DM_REGION = _ids("test_a_region_no_draft_can_hold_is_refused_by_its_line_and_its_file_by_full_path", "the-entrys-header",
+                 "its-own-header", "a-malformed-header", "another-roles-header")
+DM_HEADERS = DM_REGION - {"test_a_region_no_draft_can_hold_is_refused_by_its_line_and_its_file_by_full_path"
+                          "[another-roles-header]"}
+DM_UTF8 = "test_a_tracking_file_that_is_not_utf8_is_named_by_its_full_path"
+DM_MARKER = "test_a_marker_is_refused_by_every_line_of_the_payload_that_holds_it"
+DM_COUNT = "test_the_drafts_json_counts_the_bullets_it_wrote"
+DM_SPACE = "test_an_uncommitted_name_with_a_space_is_printed_as_git_add_takes_it"
+TRW = "test_resume_out_warnings.py"
+RW = "test_out_repeats_the_engines_warning_from_wherever_it_is_printed"
+RW_ALL = _ids(RW, "header", "header-external", "recent-sessions", "recent-sessions-external", "open-arcs-unreadable",
+              "open-arcs-unreadable-external", "open-arcs-disagree", "copies", "two-registers", "store")
+RW_ONE_OFF = "test_a_views_line_keeps_its_mark_on_the_line_it_prints_first_and_no_other_line_gains_one"
+TNM = "test_not_tracked_mends.py"
+NM_OUTSIDE = _ids("test_outside_any_repository_the_cause_is_said_and_no_command_is_offered", "summary", "region", "out",
+                  "draft", "stage", "promote", "abort", "list", "harvest", "rotate")
+NM_WHERE = _ids("test_where_a_repository_lies_the_register_is_what_is_missing", "a-repository", "a-broken-git")
+# 4.2-12: the old branch's story runs in one checkout and in a linked work tree; 4.2-14: the one way the sentence names
+NM_OLD = _ids("test_an_old_branch_of_a_tracked_project_is_told_the_way_that_runs_there", "one-checkout", "linked")
+NM_NO_WORK_TREE = _ids("test_where_no_work_tree_is_the_cause_is_said_whatever_names_the_folder", "a-bare-repository",
+                       "repo-root-from-a-repository")
+NM_WAY = "test_the_way_the_sentence_names_runs_as_printed"
+TXW = "test_tracking_init_worktrees.py"
+XW_REFUSED = _ids("test_a_register_in_another_work_tree_refuses_init_and_is_named", "main-.tracking", "main-.claude",
+                  "linked-.tracking", "linked-.claude")
+XW_GOES_ON = _ids("test_init_goes_on_where_no_other_work_tree_holds_a_register", "no-register", "a-work-tree-gone",
+                  "a-branch-not-checked-out")
+XW_RERUN = "test_a_re_run_that_leaves_the_pointer_as_it_is_answers_as_before"
+XW_SHUT = "test_this_work_trees_own_folder_that_cannot_be_opened_is_judged_as_before"
+# 4.2-12: the guard asks only where the clone has no pointer yet, and its refusal names a way out that runs as printed
+XW_MOVED = "test_a_store_moved_is_adopted_at_its_new_place_whatever_another_work_tree_holds"
+XW_REMOVED = _ids("test_removing_the_work_tree_the_refusal_names_lets_init_run_again", "a-store-to-make",
+                  "a-creation-to-finish")
+# 4.2-14: git keeps a locked work tree too; the pointer set by hand is the way on from every work tree (4.2-13 K1)
+XW_GIT_KEEPS = _ids("test_git_keeps_the_work_trees_the_sentence_says_it_keeps_and_init_stays_refused", "not-committed",
+                    "locked")
+XW_MAIN = "test_the_main_work_trees_register_offers_no_removal_and_the_pointer_set_by_hand_goes_on"
+XW_CLEARED = _ids("test_a_pointer_cleared_as_init_says_meets_the_other_work_tree_and_the_pointer_set_by_hand_goes_on",
+                  "the-old-store", "a-new-store")
+# 4.2-12: a code commit whose subject looks like a handoff's, named where the seed is by files
+DM_LOOKS = "test_a_code_commit_whose_subject_looks_like_a_handoffs_is_named_exactly_where_harvest_lists_it"
+DM_LOOKS_BY_FILES = _ids(DM_LOOKS, "on-an-arc", "external")
+
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -1507,7 +1670,10 @@ MUTATIONS = [
      '_root="$(cd "$_here/../.." && pwd)"', '_root="$PWD"',
      {"test_the_rotate_wrapper_rotates_its_own_repository_from_any_directory",
       "test_the_rotate_wrapper_passes_its_arguments_through",
-      "test_the_done_line_prints_the_integer_it_parsed"}, "test_wrappers.py"),
+      "test_the_done_line_prints_the_integer_it_parsed"}
+     # 4.2-3m (ruling 4): the caller's folder holds no register — st-rotate refuses it before it reads --keep
+     | {f"test_an_invalid_keep_is_refused_before_anything_is_touched[{case}]"
+        for case in ("negative", "empty", "missing", "not-a-number", "a-flag")}, "test_wrappers.py"),
     ("W2 the harvest wrapper roots at the caller's directory", HARVEST,
      '_root="$(cd "$_here/../.." && pwd)"', '_root="$PWD"',
      {"test_the_harvest_wrapper_harvests_its_own_repository_from_any_directory",
@@ -1576,7 +1742,7 @@ MUTATIONS = [
      "    use_utf8_output()\n", "",
      {"test_st_harvest_prints_a_subject_the_ansi_code_page_lacks"}, "test_console.py"),
     ("T11 guard removed from st-rotate", ROTATE_PY,
-     '        check_default_root(roots, "st-rotate")\n', "        pass\n",
+     '    check_default_root(roots, "st-rotate")\n', "    pass\n",   # 4.2-5: re-anchored (`_roots_to_rotate`)
      {"test_st_rotate_refuses_a_non_default_root"}, "test_wrappers.py"),
     # ---- the one read path and one write path (step 0.5; permanent) ------------------------------
     ("F1 read_text in the platform encoding", FILEIO,
@@ -1932,7 +2098,8 @@ MUTATIONS = [
      | {"test_an_arc_role_without_an_arc_says_to_pass_one", "test_an_arc_whose_file_is_missing_names_the_file",
         "test_a_schema_1_register_at_a_non_default_root_is_refused", "test_naming_an_arc_under_a_schema_1_register_is_refused",
         "test_an_unknown_role_is_refused_and_the_roles_are_listed", "test_an_absent_block_is_an_error_here",
-        "test_a_missing_file_is_refused_and_named", "test_a_missing_register_is_refused"}
+        # not test_a_missing_register_is_refused since step 4.2: that project is NOT TRACKED, refused before any load
+        "test_a_missing_file_is_refused_and_named"}
      | FETCH_ARC_NAMES
      | _ids("test_a_role_with_no_region_to_replace_is_refused_by_its_locator_type",
             "log-entry-structural", "tasks-checkoff-checklist"), "test_region_fetch.py"),
@@ -2262,7 +2429,7 @@ MUTATIONS = [
     ("D23 the entry keeps the clock's microseconds", SCHEMA2,
      "        else moment.replace(microsecond=0)\n", "        else moment\n", {ARC_WRITES}, "test_handoff_v2.py"),
     ("D24 --arc is accepted beside --id", HANDOFF_CLI,
-     "        if args.arc is not None and not args.payload:\n", "        if False:\n",
+     "    if args.arc is not None and not (args.payload or args.draft):\n", "    if False:\n",   # re-anchored by 4.2-2 (main split)
      {"test_an_arc_named_with_a_handle_is_refused"}, "test_handoff_v2.py"),
     # D25 inverted with its test (step 3.4, round 2): the refusal it pinned named Phase 3 as its owner.
     ("D25 st-handoff never asks whether the register it read sits in a usable store", HANDOFF_CLI,
@@ -2272,8 +2439,8 @@ MUTATIONS = [
      {"test_a_tracking_root_outside_the_repository_that_is_no_store_is_refused_and_says_how_to_make_one"},
      "test_handoff_v2.py"),
     ("D26 st-rotate rotates a schema-2 repository", ROTATE_PY,
-     "        if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:\n",
-     "        if False:\n",
+     "    if roots.registry.exists() and load_register(roots.registry, schemas=(1, 2)).version == 2:\n",
+     "    if False:\n",   # 4.2-5: re-anchored (`_roots_to_rotate`)
      _ids("test_rotation_is_schema_1s_and_refuses_a_schema_2_repository", "schema-2")
      | {"test_rotation_refuses_a_register_it_cannot_read"},   # added with that test: no load, no refusal
      "test_handoff_v2.py"),
@@ -2290,11 +2457,12 @@ MUTATIONS = [
       "test_two_branches_minting_one_number_conflict_at_merge"}, "test_handoff_v2.py"),
     ("D29 the fetch an arc's stale base names is the one without the arc", SCHEMA2,
      "        if target.arc is None:\n            raise\n", "        if True:\n            raise\n",
-     {"test_schema_2_refuses_a_replace_block_with_no_base_and_one_gone_stale",
-      "test_two_sessions_on_one_arc_the_second_to_promote_is_refused_as_the_authors"}, "test_handoff_v2.py"),
+     # re-derived by 4.2-2: a failed promote's reason now names `--arc <arc>` in its remedy (T-227 (b)), so the
+     # second test's `--arc` assertion holds under the drift
+     {"test_schema_2_refuses_a_replace_block_with_no_base_and_one_gone_stale"}, "test_handoff_v2.py"),
     ("D30 --arc is silently dropped under schema 1", HANDOFF_CLI,
-     '        elif args.arc is not None:\n            raise RegistryError("--arc needs register schema 2',
-     '        elif False:\n            raise RegistryError("--arc needs register schema 2',
+     '    elif args.arc is not None:\n        raise RegistryError("--arc needs register schema 2',   # re-anchored by 4.2-2
+     '    elif False:\n        raise RegistryError("--arc needs register schema 2',
      {"test_an_arc_named_under_schema_1_is_refused_before_anything_is_read"}, "test_handoff_guards.py"),
     # ---- harvest from an arc's recorded boundary (step 1.6, slice E; ARC-D2, AB-D19 (5)) ----
     ("X1 the handoff's own commit is credited as work", HARVEST_PY,
@@ -2326,7 +2494,7 @@ MUTATIONS = [
      {"test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root"}, "test_harvest_arc.py"),
     # X4: `git log <sha>..HEAD` does not fail on a commit a rebase left behind.
     ("X4 the record is used without asking whether it is an ancestor", HARVEST_PY,
-     "    if not is_ancestor(repo_root, sha):\n", "    if False:\n",
+     "    if not is_ancestor(roots.project, sha):\n", "    if False:\n",   # re-anchored by 4.2-2 (recorded_seed)
      {"test_a_boundary_that_is_no_longer_an_ancestor_falls_back_and_says_so",
       "test_with_no_legacy_boundary_either_it_is_the_last_twenty_and_both_notes",
       "test_a_recorded_commit_this_clone_does_not_have_falls_back_the_same_way", HA_FALLBACK}, "test_harvest_arc.py"),
@@ -2663,9 +2831,9 @@ MUTATIONS = [
      "    errors.extend(_arc_role_errors(payload, register, arc))\n    if payload.entry is not None:",
      "    if payload.entry is not None:", {A_ARC_SCOPED}, V2A),
     ("Z11 --amend is taken beside --id and --abort", HANDOFF_CLI,
-     "    if args.amend and not args.payload:\n", "    if False:\n", {A_FLAG}, V2A),
+     "    if args.amend and not (args.payload or args.draft):\n", "    if False:\n", {A_FLAG}, V2A),   # re-anchored by 4.2-2
     ("Z12 the stage does not record the mode", HANDOFF_CLI,
-     "        fileio.write_text(run_dir / MODE_FILE, AMEND_MODE)  # and the mode, as schema 1 keeps it\n",
+     "        fileio.write_text(run_dir / MODE_FILE, AMEND_MODE)\n",   # 4.2-5: re-anchored (`_ingested`)
      "        pass\n", A_PROMOTED | {A_MOVED, A_DETACHED_LATE, A_BOUND_LATE}, V2A),
     ("Z13 the promote does not read the mode", HANDOFF_CLI,
      "    if _staged_as_amend(run_dir):\n        report = schema2.amend(",
@@ -3732,8 +3900,8 @@ MUTATIONS = [
      "    if value:\n        raise FolderRefusal(", "    if False:\n        raise FolderRefusal(", {XS_OWN_WORK_TREE}, TXI),
     # ---- step 3.4 slice A — predicted before their first run ----
     ("XH1 the stage reads the branch from the store", HANDOFF_CLI,
-     "args.arc, repos.project.current_branch(), git=repos.project)",
-     "args.arc, repos.store.current_branch(), git=repos.project)",
+     "        return schema2.admitted(text, roots, register, args.arc, amend=args.amend, git=repos.project)\n",
+     "        return schema2.admitted(text, roots, register, args.arc, amend=args.amend, git=repos.store)\n",   # 4.2-2
      {XH_HEAD, XH_HARVEST, XH_ON_MAIN, XH_CRASH, XH_AMEND, XH_ABORT, XH_PROMOTE_DETACHED, XH_WORKTREE}
      | XH_DETACHED | _ids(XH_PROMOTE_REFUSED, *XH_BREAKS), TXH),
     ("XH2 the promote reads the branch from the store", HANDOFF_CLI,
@@ -4162,13 +4330,13 @@ MUTATIONS = [
      "files_root=root, arc=arc, refs_hold_arcs=arcs_on_refs,\n", "files_root=root, arc=arc, refs_hold_arcs=True,\n",
      XR_VIEWS_FOR_AN_ARC | _ids(XR_ONCE, "an-arc"), TXR),
     ("XR8 the open-arc list is handed the in-repo answer by its step", STEPS,
-     "ctx.register.layout.arcs, ctx.memo,\n                                    refs_hold_arcs=ctx.refs_hold_arcs))",
-     "ctx.register.layout.arcs, ctx.memo,\n                                    refs_hold_arcs=True))",
+     "ctx.register.layout.arcs, ctx.memo,\n                          refs_hold_arcs=ctx.refs_hold_arcs)",   # 4.2-10
+     "ctx.register.layout.arcs, ctx.memo,\n                          refs_hold_arcs=True)",
      # C2: + the list's mirror ("merged" said at zero ahead).
      _xr(XR_EXT, *XR_ARC_LIST) | _ids(XR_ONCE, "no-arc") | {XR_MIRROR_MERGED}, TXR),
     ("XR9 recent sessions is handed the in-repo answer by its step", STEPS,
-     "step.count or DEFAULT_RECENT, ctx.memo,\n                                           refs_hold_arcs=ctx.refs_hold_arcs))",
-     "step.count or DEFAULT_RECENT, ctx.memo,\n                                           refs_hold_arcs=True))",
+     "\n                                ctx.memo, refs_hold_arcs=ctx.refs_hold_arcs)\n",   # re-anchored by 4.2-10
+     "\n                                ctx.memo, refs_hold_arcs=True)\n",
      # C2: + the recent sessions' mirror (the arc's branch read).
      _xr(XR_EXT, XR_RECENT, XR_ARC, XR_ARC_FROM_MAIN) | _ids(XR_ONCE, "an-arc") | {XR_MIRROR_RECENT}, TXR),
     # recent sessions (5.3): the ref of an open arc's branch is not a place its entries are
@@ -4280,8 +4448,8 @@ MUTATIONS = [
      | _xu(XU_ONCE, XU_ONCE_KINDS, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES)
      | _ids(XU_NOT_SWALLOWED, "summary"), TXU),
     ("XU2 the warning line loses its lead-in", RESUME_CLI,  # XU2, XU25 re-anchored at T-175: the fold is console's
-     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
-     "    return [] if finding is None else [on_one_line(finding.reason)]\n",
+     "    return [] if finding is None else [EngineWarning(WARNING_LEAD_IN + on_one_line(finding.reason))]\n",  # 4.2-10
+     "    return [] if finding is None else [EngineWarning(on_one_line(finding.reason))]\n",
      _xu(XU_WARNED, XU_KINDS_READ, *XU_SUMMARIES) | _ids(XU_ONE_LINE, *XU_SUMMARIES), TXU),
     # the project's summary has no header, so only the arc's summary can see where the line went
     ("XU3 the warning line goes after the arc's header", RESUME_CLI,
@@ -4322,8 +4490,9 @@ MUTATIONS = [
      _ids(XU_OTHER, "an-arc-name-that-is-no-folder"), TXU),
     ("XU17 a step that cannot run is refused in the store's sentence (StepError caught around the render)",
      RESUME_CLI,
-     "    return _render_all(config, ctx, warning=warning) + \"\\n\"\n",
-     "    try:\n        return _render_all(config, ctx, warning=warning) + \"\\n\"\n"
+     # re-anchored by step 4.2's `--out` (the summary is a `Summary` of sections now): the same drift
+     "    return Summary(roots, ctx.arc, _render_all(config, ctx, warning=warning))\n",
+     "    try:\n        return Summary(roots, ctx.arc, _render_all(config, ctx, warning=warning))\n"
      "    except StepError:\n        _refuse_with(finding)\n        raise\n",
      _ids(XU_OTHER, "a-step-that-cannot-run"), TXU),
     # the fix round (K9): the `!` line is ONE line
@@ -4332,8 +4501,8 @@ MUTATIONS = [
      # test_resume_store_check.py hands the `!` line a reason that holds a line break: the same drift reddened
      # nothing there (measured by the builder). The `!` line's OWN fold is pinned by a direct test in the wording
      # file, and this row runs that file (re-pointed by the main session, 2026-12-12; the drift is unchanged).
-     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
-     "    return [] if finding is None else [WARNING_LEAD_IN + finding.reason]\n",
+     "    return [] if finding is None else [EngineWarning(WARNING_LEAD_IN + on_one_line(finding.reason))]\n",  # 4.2-10
+     "    return [] if finding is None else [EngineWarning(WARNING_LEAD_IN + finding.reason)]\n",
      {WD_ONE_WARNING_LINE}, TWD),
     # `--region` (`_fetch`):
     ("XU9 the fetch does not ask the store", RESUME_CLI,
@@ -4353,7 +4522,8 @@ MUTATIONS = [
     ("XU19 the fetch asks the store again, through cli's own name", RESUME_CLI,
      "    return fetch_region(roots, registry_path, args.region, arc).render()\n",
      "    store_finding(roots)\n    return fetch_region(roots, registry_path, args.region, arc).render()\n",
-     _ids(XU_ONCE, "usable-region") | _ids(XU_LOOP_IN_REPO, "region") | _ids(XU_LOOP_EXTERNAL, "region")
+     # not XU_LOOP_IN_REPO since step 4.2: that project is NOT TRACKED, refused before the store is asked
+     _ids(XU_ONCE, "usable-region") | _ids(XU_LOOP_EXTERNAL, "region")
      | _ids(XU_EMPTY_UNLISTED, "region") | _ids(XU_FILES_UNLISTED, "region") | _ids(XU_NOT_UTF8, "region"), TXU),
     # the fix round (B5, K6): fetch, THEN refuse — the loads and the schema-1 fit kept before the fetch
     ("XU21 the fetch fetches under a finding and refuses after", RESUME_CLI,
@@ -4466,9 +4636,11 @@ MUTATIONS = [
      "    return work_tree_top(given)\n", "    return given\n",
      # Since T-194 (4.2) the drop filter no longer asks git for the top a second time, so a configured root shows
      # the drift too: every id of the flag-sub test reddens, not the default root alone.
-     TPI_EVERY_FLAG_SUB, TPI),
+     # Since step 4.2 plain st-harvest asks whether the project is tracked: from `sub` taken as the project, the default
+     # root's and schema 1's plain harvest find no register there and say so — two more.
+     TPI_EVERY_FLAG_SUB | _ids(TPI_WORKING_FOLDER, "default-root") | _ids(TPI_S1_DEFAULT, "working-folder"), TPI),
     ("TI15 st-rotate takes --repo-root, or the working folder, as given (D9, D10)", ROTATE_PY,
-     "        roots = resolve_roots(work_tree_top(project))\n", "        roots = resolve_roots(project.absolute())\n",
+     "    roots = resolve_roots(work_tree_top(project))\n", "    roots = resolve_roots(project.absolute())\n",
      _ids(TPI_FLAG_SUB, "default-root") | _ids(TPI_WORKING_FOLDER, "default-root") | _ids(TPI_S1_DEFAULT, "flag",
      "working-folder") | _ids(TPI_S1_CONFIG, "flag-below-the-top"), TPI),
     ("TI16 a top is spelled as git answers it, not as given", ROOTS,
@@ -4753,7 +4925,7 @@ MUTATIONS = [
      "    copies = _copies_allowing(here, arc=name)\n", "    copies = _copies_allowing(here, arc=branch)\n",
      _ids(CF_OTHER_BRANCH, "close"), TCC),
     ("CF86 a promote that fails keeps its warnings to itself", HANDOFF_CLI,
-     "mark_run_failed(run_dir), roots, report=report, warnings=warnings)", "mark_run_failed(run_dir), roots, report=report)",
+     "_result_v2(handle, status, failed, roots, report=report, warnings=warnings,", "_result_v2(handle, status, failed, roots, report=report,",   # 4.2-2
      CF_FAILS, TCC),
     ("CF87 bind says it has nothing to do before it looks at its own record's copy", LIFECYCLE,
      "    warnings = _warnings_here(here, warnings_of(_copies_allowing(here, files=[arc_file])))\n"
@@ -4823,7 +4995,8 @@ MUTATIONS = [
      "    _refuse_a_conflicted_copy(roots, register, target)\n", "    if target.exists():\n        _refuse_a_conflicted_copy(roots, register, target)\n",
      CF_GONE | CF_OUTSIDE_ALL, TCC),
     ("CF101 a copy's line is printed with the breaks its name holds", RESUME_CLI,
-     "    return [on_one_line(line) for line in [*said,", "    return [line for line in [*said,", CF_ONE_LINE, TCC),  # T-175
+     "    return [EngineWarning(on_one_line(line))\n            for line in [*said,",   # T-175; re-anchored by 4.2-10
+     "    return [EngineWarning(line)\n            for line in [*said,", CF_ONE_LINE, TCC),
     ("CF102 a symlink is no file", CONFLICTS,
      " or (entry.is_symlink() and os.path.isfile(entry.path))\n", "\n", {CF_SAME_NAME}, TCF),
     ("CF103 start looks for copies after its commit", LIFECYCLE,
@@ -5195,8 +5368,10 @@ MUTATIONS = [
      "    return here, arc_name_as_its_folder_spells(here.roots, here.register, name)\n",
      "    return here, name\n", GP_ARC_NAME_DOOR | {GP_STORE_DOOR}, TGP),
     ("GP28 st-handoff stages and writes --arc as typed", HANDOFF_CLI,
-     "            return _stage_v2(_arc_as_its_folder_spells(args, roots, register), roots, register, repos)\n",
-     "            return _stage_v2(args, roots, register, repos)\n", GP_ARC_NAME_DOOR, TGP),
+     "        return _stage_v2(_arc_as_its_folder_spells(args, roots, register), roots, register, repos)\n",   # 4.2-2
+     "        return _stage_v2(args, roots, register, repos)\n",
+     # the store door stays green: the stage's refusal prints git's own names (4.2-5, mend 9), whatever was typed
+     GP_ARC_NAME_DOOR, TGP),
     ("GP29 st-resume names the arc as typed", RESUME_CLI,
      "    return _arc_context(roots, register, arc_name_as_its_folder_spells(roots, register, arc), date, root=root,\n",
      "    return _arc_context(roots, register, arc, date, root=root,\n", GP_ARC_NAME_DOOR | {GP_STORE_DOOR}, TGP),
@@ -5320,10 +5495,12 @@ MUTATIONS = [
      | {HS_PARSE, HS_T185_WORDS}, THS),
     # asked on the legacy path too — without --arc, and a second time on --arc's fallback
     ("HS2 the store is asked without --arc", HARVEST_PY,
-     "    boundary = find_boundary(repo_root)\n",
+     "    try:\n        seed = legacy_seed(repo_root)\n",   # re-anchored by 4.2-2: the boundary is chosen in legacy_seed
      "    for line in _warning_lines(_store_finding_for_a_reader(resolve_roots(repo_root))):\n"
-     "        print(line, file=err)\n    boundary = find_boundary(repo_root)\n",
-     {HS_NO_ARC, HS_NO_ARC_GIT} | _ids(HS_OWN, "records-no-handoff-yet")
+     "        print(line, file=err)\n    try:\n        seed = legacy_seed(repo_root)\n",
+     # 4.2-3m: + the in-repo pin of plain harvest — the drift resolves the roots there too (a `config` process)
+     {HS_NO_ARC, HS_NO_ARC_GIT, "test_in_repo_harvest_without_arc_starts_the_git_processes_it_started_before"}
+     | _ids(HS_OWN, "records-no-handoff-yet")
      | _ids(HS_ONCE, "usable-without-arc", "the-load-succeeds-without-arc", "the-load-fails-without-arc",
             "usable-with-arc", "the-load-succeeds-with-arc"), THS),
     # HS3 + parse (step 0c): a register that does not parse under a finding says the parser's words
@@ -5351,7 +5528,9 @@ MUTATIONS = [
      'WARNING_LEAD_IN = "! a handoff would be refused from here — "', HS_EVERY_WARNING, THS),
     # a second, UNGUARDED ask on the arc's record path: more processes, and a raise where the chain cannot be asked
     ("HS10 the store is asked again once the register is in hand", HARVEST_PY,
-     "    repo_root = roots.project\n", "    repo_root = roots.project\n    store_finding(roots)\n",
+     "    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be.\"\"\"\n",   # 4.2-2
+     "    — after a note on ``err`` — when its record cannot be used and the legacy boundary must be.\"\"\"\n"
+     "    store_finding(roots)\n",
      _ids(HS_ONCE, "usable-with-arc", "the-load-succeeds-with-arc") | {HS_EXTERNAL_GIT, HS_NOT_UTF8, HS_UNLISTED}, THS),
     ("HS11 the reader's guard swallows every error", HARVEST_PY,
      "    except (OSError, RuntimeError, UnicodeDecodeError):\n", "    except Exception:\n", {HS_SWALLOW}, THS),
@@ -5454,9 +5633,10 @@ MUTATIONS = [
     ("EX15 the lost history's sentence is reworded", STORE_LAYOUT,
      'return (f"tracking history missing at {git_data}', 'return (f"tracking history lost at {git_data}',
      EX_WRITERS | EX_READERS | {EX_REGION}, TEX),
-    ("EX16 the summary's warning line loses its lead-in (XU2's drift)", RESUME_CLI,
-     "    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]\n",
-     "    return [] if finding is None else [on_one_line(finding.reason)]\n", EX_READERS | {EX_GONE_HARVEST}, TEX),
+    ("EX16 the summary's warning line loses its lead-in (XU2's drift)", RESUME_CLI,   # re-anchored by 4.2-10
+     "    return [] if finding is None else [EngineWarning(WARNING_LEAD_IN + on_one_line(finding.reason))]\n",
+     "    return [] if finding is None else [EngineWarning(on_one_line(finding.reason))]\n",
+     EX_READERS | {EX_GONE_HARVEST}, TEX),
     ("EX17 the region's lead-in is reworded", RESUME_CLI,
      'REGION_LEAD_IN = "the region is not printed: " + A_HANDOFF_WOULD_BE_REFUSED',
      'REGION_LEAD_IN = "no region is printed: " + A_HANDOFF_WOULD_BE_REFUSED',
@@ -5503,7 +5683,8 @@ MUTATIONS = [
     # re-anchored after its first run (2026-12-15): it mutated the LEGACY listing (`boundary.sha`), which `--arc`
     # does not take, and reddened nothing; the arc's record path lists through `_subjects_since` — the set unchanged
     ("EX28 harvest lists the boundary commit too", HARVEST_PY,
-     '"--name-only", "--format=%x1e%s%x1f", f"{sha}..HEAD")', '"--name-only", "--format=%x1e%s%x1f", f"{sha}~1..HEAD")',
+     '"--format=%x1e%s%x1f", f"{sha}..HEAD", *_not_held_by(after))',   # re-anchored by 4.2-10
+     '"--format=%x1e%s%x1f", f"{sha}~1..HEAD", *_not_held_by(after))',
      EX_HARVEST_CYCLE | {EX_MOVED_HARVEST, EX_GONE_HARVEST}, TEX),
     ("EX29 the summary's copy line loses its lead-in", RESUME_CLI,
      "    said = [WARNING_LEAD_IN + refusal_sentence(refusing)] if refusing else []\n",
@@ -5554,21 +5735,22 @@ MUTATIONS = [
      | _ids(LF_AS_BEFORE, "setting-claude-summary", "setting-tracking-summary") | {LF_SHUT_UNASKED, LF_INIT_ADOPTS}
      | _lf_named_refused("git-config"), TLF),
     ("LF3 a `.tracking` folder is taken without a register in it", ROOTS,
-     "    return found if _holds_a_register(found) else Roots.in_repo_default(project)\n",
-     "    return found if found.tracking.is_dir() else Roots.in_repo_default(project)\n",
+     "    return next((found for found in looked if _holds_a_register(found)), Roots.in_repo_default(project))\n",
+     "    return next((found for found in looked if found.tracking.is_dir()), Roots.in_repo_default(project))\n",
      _ids(LF_LOOKUP, "B8-a-tracking-folder-without-one", "B11-a-folder-where-it-goes", "a-dangling-link-where-it-goes",
           "a-device-where-it-goes") | {LF_DISK_FAILS, LF_INIT_ADOPTS} | LF_EVERY_SHUT, TLF),
     ("LF4 `.claude` is preferred when both folders hold a register", ROOTS,
-     "    return found if _holds_a_register(found) else Roots.in_repo_default(project)\n",
+     "    return next((found for found in looked if _holds_a_register(found)), Roots.in_repo_default(project))\n",
      "    claude = Roots.in_repo_default(project)\n"
-     "    return found if _holds_a_register(found) and not _is_a_file(claude.registry) else claude\n",
+     "    return next((found for found in looked if _holds_a_register(found) and not _is_a_file(claude.registry)),"
+     " claude)\n",
      _ids(LF_LOOKUP, LF_ONE_FILE, *LF_FOUND_BESIDE_CLAUDE) | _ids(LF_PLACES, *LF_EVERY_PLACE) | _ids(LF_SUMMARY, *LF_SUMMARIES)
      | _ids(LF_ORDER, "adopt", "start", "an-arcs-handoff") | {LF_UNREAD_FOLDER, LF_SILENT} | _ids(LF_INIT, "both")
      | {LF_OWN_NAMED, LF_LINKED_PROJECT, LF_SHUT_CLAUDE} | _ids(LF_START_OF, "both-from-a-point-with-one")
      | _ids(LF_NOT_SAID, "claudes_register_a_link_to_trackings") | _lf_named_refused("found"), TLF),
     ("LF5 a found root is given a source", ROOTS,
-     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)\n",
-     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME, FROM_GIT_CONFIG)\n",
+     "    looked = (Roots(Path(project), Path(project) / name) for name in IN_REPO_DIRNAMES[:-1])\n",
+     "    looked = (Roots(Path(project), Path(project) / name, FROM_GIT_CONFIG) for name in IN_REPO_DIRNAMES[:-1])\n",
      _ids(LF_LOOKUP, *LF_FOUND) | {LF_WORKTREE} | _ids(LF_PLACES, *LF_EVERY_PLACE) | _ids(LF_SUMMARY, *LF_SUMMARIES)
      | _ids(LF_ORDER, "adopt", "start", "an-arcs-handoff") | _lf_refused("found") | _lf_named_refused("found")
      | {LF_OWN_NAMED, LF_LINKED_PROJECT} | _ids(LF_START_OF, "both-from-a-point-with-one")
@@ -5720,8 +5902,9 @@ MUTATIONS = [
      "        if tracking is not None:\n            return Roots(project, tracking, FROM_GIT_CONFIG)\n"
      "        return Roots.in_repo_default(project)\n", _ids(LF_LOOKUP, "an-empty-git-config-falls-through"), TLF),
     ("LF42 the lookup resolves the project before it names the folder", ROOTS,
-     "    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)\n",
-     "    found = Roots(Path(project), Path(project).resolve() / TRACKING_DIRNAME)\n", {LF_LINKED_PROJECT}, TLF),
+     "    looked = (Roots(Path(project), Path(project) / name) for name in IN_REPO_DIRNAMES[:-1])\n",
+     "    looked = (Roots(Path(project), Path(project).resolve() / name) for name in IN_REPO_DIRNAMES[:-1])\n",
+     {LF_LINKED_PROJECT}, TLF),   # 4.2-5: LF3/LF4/LF5/LF42 re-anchored on `IN_REPO_DIRNAMES` (the same drifts)
     ("LF43 a `.claude/` with no register in it counts as a second one", ROOTS,
      "    return unread if _is_another_file(unread, roots.registry) else None\n",
      "    return unread if unread.parent.parent.is_dir() else None\n",
@@ -6526,6 +6709,522 @@ MUTATIONS = [
     ("IN192 what AGENTS.md imports is not read in a clone on a store (D02, N2)", IN_READS_PY,
      "own + files_read((shared,), harness.import_hops, folders.home, read)",
      "own + files_read((shared,), 0, folders.home, read)", IN_ON_ITS_OWN_IMPORTS, TIRD),
+    # ---- step 4.2, contract 1 (agent 4.2-2): `st-handoff --draft` and the stage's mends; sets predicted before the run
+    ("DR1 the stage leaves nothing out", SCHEMA2,
+     "    payload = without_left_out(payload, register)\n", "",
+     DR_EMPTY_TASK_BLOCK | {DR_KIND_AMEND}, TDR),   # 4.2-10: + the amend's draft (4.2-9). Predicted with DR_TASKS; the promote drops left-out blocks on its own, so a task-carrying draft still writes no region
+    ("DR2 an empty append block is not left out", SCHEMA2,
+     "        return not content.strip()\n", "        return False\n", DR_EMPTY_TASK_BLOCK | {DR_KIND_AMEND}, TDR),  # 4.2-10
+    # 4.2-5: every DR row's set re-derived over the mends' new tests (written before its run); a re-anchor says so
+    ("DR3 the draft skips each region's round trip", DRAFT_PY,
+     "    if region.role in schema2.left_out(payload, register):\n", "    if True:\n",
+     _ids(DR_SHAPES, *DR_SHAPES_REFUSED) | {f"{DR_REFUSED}[a-role-line-in-a-region]", DR_ROUND_TRIP_LINE}, TDR),
+    ("DR4 two roles on overlapping spans are not warned of", DRAFT_PY,   # 4.2-5: a warning now (mend 5), re-anchored
+     "            if first.file == second.file and _overlap(first, second)]\n", "            if False]\n",
+     _ids(DR_OVERLAPS, "equal", "nested", "partial"), TDR),
+    ("DR5 a pending run does not stop a draft", DRAFT_PY,
+     "    handles = pending_handles(roots)\n", "    handles = []\n", {f"{DR_REFUSED}[a-pending-run]"}, TDR),
+    ("DR6 an edited draft is overwritten", DRAFT_PY,   # 4.2-5: re-anchored; a stampless file refuses apart (DR28)
+     "    if stamp.body == fingerprint(text):\n", "    if True:\n",
+     _ids(DR_REFUSED, "an-edited-draft", "a-draft-whose-checkoffs-alone-were-edited", "a-note-among-the-head-lines")
+     | {DR_FLAGS}, TDR),
+    ("DR7 the stamp hashes the body alone", DRAFT_PY,   # 4.2-5: re-anchored on `without_stamp`
+     '    return _hash(without_stamp(text)[0].encode("utf-8"))\n',
+     '    return _hash(_split_after_front(without_stamp(text)[0])[1].encode("utf-8"))\n',
+     {f"{DR_REFUSED}[a-draft-whose-checkoffs-alone-were-edited]"}, TDR),
+    ("DR8 the draft runs no in-memory check of the stage", DRAFT_PY,
+     "        schema2.checked(found, amend=request.amend)\n", "        pass\n",
+     {f"{DR_REFUSED}[an-amend-with-nothing-to-amend]"}, TDR),
+    ("DR9 the draft warns of no uncommitted file", DRAFT_PY,   # 4.2-5: re-anchored
+     "    if not dirty.paths:\n        return []\n", "    if True:\n        return []\n", DR_DIRTY | DR_NOT_WRITTEN, TDR),
+    ("DR10 the stage asks no clean check", HANDOFF_CLI,
+     "        schema2.refuse_uncommitted(repos.store, found)\n", "        pass\n", DR_DIRTY | DR_GIT_ADD, TDR),
+    ("DR11 the stage's clean check names no path", SCHEMA2,   # 4.2-5: re-anchored on `Uncommitted.said`
+     "        return f\"in {self.repository}: {', '.join(shown)}\"\n", "        return \"\"\n",  # 4.2-10
+     DR_DIRTY | DR_GIT_ADD, TDR),
+    ("DR12 no block marker is the author's", SCHEMA2,
+     "    gained = Counter(block_markers(content)) - kept\n", "    gained = Counter()\n",
+     _ids(DR_MARKER, "in-a-regions-new-text", "in-a-task-line") | {DR_RUN_FOLDER, DR_MARKER_LINE}, TDR),
+    ("DR13 a nested block a region held counts as new", SCHEMA2,
+     "    kept = Counter(block_markers(region.interior)) if region.mode == \"replace\" else Counter()\n",
+     "    kept = Counter()\n", {f"{DR_MARKER}[a-nested-block-kept]"} | _ids(DR_OVERLAPS, "nested", "partial"), TDR),
+    ("DR14 the fetch a base refusal prints drops the arc", PAYLOAD,   # 4.2-5: the malformed base's too (mend 16)
+     "    return f\"st-resume --region {role}\" + (f\" --arc {arc}\" if arc_role else \"\")\n",
+     "    return f\"st-resume --region {role}\"\n", {DR_ARC_BASE, DR_MALFORMED}, TDR),
+    ("DR15 a refused stage keeps no reason in its folder", HANDOFF_CLI,
+     "    write_refusal(run_dir, status, reason)\n", "", {DR_RUN_FOLDER}, TDR),
+    ("DR16 a failed promote does not say where the text is", HANDOFF_CLI,   # 4.2-5: re-anchored
+     "                                reason=(report.reason or \"\") + _where_the_text_is(failed, arc, where))))\n",
+     "                                reason=report.reason or \"\")))\n", DR_PROMOTE | DR_AMEND_REMEDY | {DR_KEPT_INPUT},
+     TDR),
+    ("DR17 a payload that is not a file is read all the same", HANDOFF_CLI,   # 4.2-5: re-anchored
+     "    if not path.is_file():\n        raise schema2.Refused(\"error\", _not_a_file(",
+     "    if False:\n        raise schema2.Refused(\"error\", _not_a_file(", {DR_NOT_A_FILE, DR_WAITING}, TDR),
+    ("DR18 the stage says nothing of commits since the draft", DRAFT_PY,
+     "    if stamp is None or stamp.head == \"none\" or stamp.kind == AMEND or is_an_amend(text):\n",   # 4.2-10
+     "    if True:\n", {DR_SINCE}, TDR),
+    ("DR19 the stage says nothing of a register changed since the draft", DRAFT_PY,   # 4.2-5: re-anchored
+     "    if stamp is None or stamp.register == register_hash(registry) or not roles_the_register_refuses(text, "
+     "register):\n", "    if True:\n", DR_REGISTER_ROLES, TDR),
+    ("DR20 the stage does not say it is the draft as written", DRAFT_PY,
+     "    if stamp is None or stamp.body != fingerprint(text):\n", "    if True:\n", DR_UNEDITED | DR_AMEND_REMEDY, TDR),
+    ("DR21 an amend's draft carries the regions too", DRAFT_PY,
+     "    regions, missing = ([], []) if request.amend else copied_regions(target)\n",
+     "    regions, missing = copied_regions(target)\n",
+     DR_AMEND | {f"{DR_REFUSED}[an-amend-with-nothing-to-amend]", DR_KIND_AMEND} | DR_AMEND_REMEDY, TDR),
+    ("DR22 an id two open lines name is listed as open", TASKS_PY,
+     "        holder_of(task_id, book, text_of, [])\n", "", DR_TASKS | DR_OWN_IDS, TDR),
+    ("DR23 the draft ends with no task block", DRAFT_PY,   # 4.2-5: re-anchored on `task_role`
+     "    return next((name for name, spec in target.register.items()\n"
+     "                 if spec.get(\"scope\") == scope and is_task_append(target.register, name)), None)\n",
+     "    return None\n",
+     DR_TASKS | DR_AMEND | {f"{DR_MARKER}[in-a-task-line]"}   # 4.2-10: − nothing-to-amend (mend 5: the same refusal)
+     | DR_AMEND_REMEDY | {DR_BLOCK_THERE, DR_KIND_AMEND} | DR_BLOCK_MISSING, TDR),
+    ("DR24 --draft on a schema-1 register is not refused", HANDOFF_CLI,
+     "    elif args.draft:\n", "    elif False:\n", {f"{DR_REFUSED}[schema-1]"}, TDR),
+    ("DR25 the draft and the runs leave <root>/local/", ROOTS,
+     "        return self.tracking / \"local\"\n", "        return self.tracking / \"drafts\"\n",
+     {DR_RUN_FOLDER, DR_NO_STAMP} | _ids(DR_REFUSED, "a-folder-at-the-drafts-path", "a-file-not-utf8-at-the-drafts-path",
+                                         "local-a-file"), TDR),
+    # the advisor's round (4.2-2): the stage's replace rule and the promote's drop each alone, the stampless file,
+    # a seeded subject quoting a marker, the amend's sentences — sets predicted before their run
+    ("DR26 the stage keeps every replace block", SCHEMA2,
+     "    payload = without_left_out(payload, register)\n",
+     "    payload = replace(payload, blocks={role: text for role, text in payload.blocks.items()\n"
+     "                                       if text.strip() or register[role].get(\"write_mode\") != \"append\"})\n",
+     DR_LEFT | _ids(DR_OVERLAPS, "equal", "nested", "partial"), TDR),
+    ("DR27 the promote leaves nothing out", HANDOFF_CLI,
+     "    payload = schema2.without_left_out(parse(fileio.read_text(run_dir / \"input.md\"), schema=2), register)\n",
+     "    payload = parse(fileio.read_text(run_dir / \"input.md\"), schema=2)\n",
+     DR_UNEDITED | DR_ONE_REGION | DR_TASKS | DR_AMEND | DR_NOT_WRITTEN | {DR_HEAD, DR_SUBJECT} | DR_LEFT | DR_PROMOTE
+     | DR_SHAPES_KEPT | DR_AMEND_REMEDY | _ids(DR_OVERLAPS, "equal", "nested", "partial") | {DR_WAITING}
+     | {DR_KIND_AMEND, DR_COUNTED}, TDR),   # 4.2-10: the two of 4.2-9
+    ("DR28 a file with no stamp is overwritten", DRAFT_PY,   # 4.2-5: re-anchored on its own branch
+     "    if stamp is None:\n        raise schema2.Refused(\"error\", _not_a_draft(",
+     "    if stamp is None:\n        return True\n        raise schema2.Refused(\"error\", _not_a_draft(", {DR_NO_STAMP}, TDR),
+    ("DR29 a seeded subject that quotes a marker is kept", DRAFT_PY,   # 4.2-5: re-anchored on `seeded_subjects`
+     "    return [subject for subject in (seed.subjects if seed else ()) if not block_markers(subject)]\n",
+     "    return list(seed.subjects if seed else ())\n",
+     {DR_SUBJECT} | _ids(DR_SEED_LINE, "harvests-fallback", "an-arcs-boundary"), TDR),
+    ("DR30 a failed amend's remedy stages it as a handoff", HANDOFF_CLI,   # 4.2-5: re-anchored
+     "draft.command_flags(arc, _staged_as_amend(run_dir), where)", "draft.command_flags(arc, False, where)",
+     DR_AMEND_REMEDY, TDR),
+    ("DR31 an amend's draft as written is told the entry's slots", DRAFT_PY,   # 4.2-5: re-anchored on the kind
+     "    if stamp.kind == AMEND:\n        return (\" — this is the draft as `st-handoff --draft --amend` wrote it",
+     "    if False:\n        return (\" — this is the draft as `st-handoff --draft --amend` wrote it",
+     DR_AMEND_REMEDY, TDR),
+    # ---- step 4.2, the review's mends (agent 4.2-5): one row per decision; sets predicted before the first run ----
+    ("DR32 an id an open line only mentions is offered (A1)", TASKS_PY,
+     "    own = {ids[0] for task in book for line in task_lines(text_of(task.file), marks=\" \")\n"
+     "           for ids in [task_ids_on(line.group(), TASK_ID_SHAPE)] if ids}\n",
+     "    own = {task_id for task in book for line in task_lines(text_of(task.file), marks=\" \")\n"
+     "           for task_id in task_ids_on(line.group(), TASK_ID_SHAPE)}\n", DR_OWN_IDS, TDR),
+    ("DR33 a draft staged as the other kind is not refused (A5, K14)", DRAFT_PY,
+     "    if stamp is None or (stamp.kind == AMEND) == amend or is_an_amend(text) == amend:\n",   # 4.2-10
+     "    if True:\n", {DR_KIND_FULL, DR_KIND_AMEND}, TDR),
+    ("DR34 the stamp records every draft as a handoff's (A5)", DRAFT_PY,
+     "{AMEND if request.amend else FULL} draft, ", "{FULL} draft, ", {DR_KIND_AMEND} | DR_AMEND_REMEDY, TDR),
+    # ^ re-derived by 4.2-10 after its run: − DR_AMEND — the payload's shape agrees with --amend, so it stages (a4)
+    ("DR35 an arc's draft ends with the shared task block (VD1, K15)", DRAFT_PY,
+     "    scope = \"arc\" if target.arc else \"shared\"\n", "    scope = \"shared\"\n",
+     {DR_BLOCK_THERE, f"{DR_TASK_BLOCK}[an-arcs-block-missing]"}, TDR),
+    ("DR36 a task block its file lacks refuses the draft (A3)", DRAFT_PY,
+     "    except _NotThere as exc:\n        return None, [f\"the task block of role",
+     "    except _NotThere as exc:\n        raise schema2.Refused(\"payload_error\", str(exc), 1) from exc\n"
+     "        return None, [f\"the task block of role", DR_BLOCK_MISSING, TDR),
+    ("DR37 a next id is offered with no task block to take it (K15)", DRAFT_PY,
+     "{ids.key: ids.next_id} if made.draft.task_role else {}", "{ids.key: ids.next_id}", DR_BLOCK_MISSING, TDR),
+    ("DR38 a handoff's own commit counts as one the seed lacks (A4)", DRAFT_PY,   # re-anchored by 4.2-10, 4.2-12
+     # re-derived after its first run: the subject filter (DR86) also keeps A4's handoff out — the drift takes both
+     "        seed = harvest.seed_for(roots, register, arc, after=head)\n    except (harvest.SeedFailed, "
+     "harvest.GitError, subprocess.CalledProcessError) as exc:\n        raise schema2.StoreError(on_one_line(getattr("
+     "exc, \"stderr\", None) or str(exc))) from exc\n    if seed.by_files:\n        return list(seed.subjects)\n"
+     "    return [subject for subject in seed.subjects if not subject.startswith(harvest.HANDOFF_PREFIX)]\n",
+     "        subjects = harvest.list_since(roots.project, head, lambda name: False)\n    except (harvest.SeedFailed, "
+     "harvest.GitError, subprocess.CalledProcessError) as exc:\n        raise schema2.StoreError(on_one_line(getattr("
+     "exc, \"stderr\", None) or str(exc))) from exc\n    return list(subjects)\n", {DR_COUNTED}, TDR),
+    ("DR39 two roles overlap only on the very same span (M15)", DRAFT_PY,
+     "    return (first.start, first.end) == (second.start, second.end) or (\n"
+     "        first.start < second.end and second.start < first.end)\n",
+     "    return (first.start, first.end) == (second.start, second.end)\n",
+     _ids(DR_OVERLAPS, "nested", "partial"), TDR),
+    ("DR40 a tracking file that is not UTF-8 is a traceback (A8)", DRAFT_PY,
+     "    except UnicodeDecodeError as exc:\n        raise schema2.Refused(\"tracking_error\", (",
+     "    except ZeroDivisionError as exc:\n        raise schema2.Refused(\"tracking_error\", (", DR_NOT_UTF8, TDR),
+    ("DR41 a folder at the draft's path is read as a draft (C5)", DRAFT_PY,
+     "    if path.is_dir():\n        raise schema2.Refused(\"error\", _not_a_draft(path, \"it is a folder\"), 1)\n", "",
+     {f"{DR_REFUSED}[a-folder-at-the-drafts-path]"}, TDR),
+    ("DR42 a draft-path file that is not UTF-8 is a traceback (C5)", DRAFT_PY,
+     "    except UnicodeDecodeError as exc:\n        raise schema2.Refused(\"error\", _not_a_draft(",
+     "    except ZeroDivisionError as exc:\n        raise schema2.Refused(\"error\", _not_a_draft(",
+     {f"{DR_REFUSED}[a-file-not-utf8-at-the-drafts-path]"}, TDR),
+    ("DR43 a `local` that is a file is not asked about first (C5)", DRAFT_PY,
+     "    _refuse_a_local_that_is_no_folder(request.roots.local)\n", "", {f"{DR_REFUSED}[local-a-file]"}, TDR),
+    ("DR44 every refusal of a stamped payload says the register changed (C2)", DRAFT_PY,
+     " or not roles_the_register_refuses(text, register):\n", ":\n",
+     {"test_a_draft_refused_after_its_register_changed_says_to_draft_again[a-comment-and-no-title]"}, TDR),
+    ("DR45 T-217's sentence names no waiting run (C3)", HANDOFF_CLI,
+     "_not_a_file(path, pending_handles(roots), args, roots, where)", "_not_a_file(path, [], args, roots, where)",
+     {DR_WAITING}, TDR),   # re-anchored by 4.2-10
+    ("DR46 T-217's draft drops the arc (C3)", DRAFT_PY,   # re-anchored by 4.2-10: the sentence is draft.py's now
+     "    return f\"`st-handoff --draft{command_flags(arc, amend, where)}` writes a new draft.\"\n",
+     "    return f\"`st-handoff --draft{command_flags(None, amend, where)}` writes a new draft.\"\n", {DR_WAITING}, TDR),
+    ("DR47 the uncommitted paths are named by their file names alone (C4)", SCHEMA2,
+     "tuple(porcelain_names(lines)))", "tuple(name.rstrip(\"/\").rsplit(\"/\", 1)[-1] for name in porcelain_names(lines)))",
+     _ids("test_an_uncommitted_tracking_file_warns_the_draft_and_refuses_the_stage_by_name", "in-repo", "arc")
+     | DR_GIT_ADD, TDR),
+    ("DR48 the seed's line counts harvest's subjects, not the bullets (C7)", DRAFT_PY,
+     "{len(seeded_subjects(seed))} commit(s)", "{len(seed.subjects)} commit(s)",
+     _ids(DR_SEED_LINE, "harvests-fallback", "an-arcs-boundary"), TDR),
+    ("DR49 the seed's line names plain st-harvest on an arc (C7)", DRAFT_PY,
+     "    command = f\"`st-harvest{f' --arc {arc}' if arc else ''}`\"\n", "    command = \"`st-harvest`\"\n",
+     {f"{DR_SEED_LINE}[an-arcs-boundary]"}, TDR),
+    ("DR50 a run's own input.md is removed by its restage (C8)", HANDOFF_CLI,
+     "    if not _in_the_runs_folder(payload_path, roots):", "    if True:", {DR_KEPT_INPUT}, TDR),
+    ("DR51 a marker refusal numbers the block's lines (C9)", SCHEMA2,
+     "    lines = [(line_in_payload(raw, role, at), text) for at,", "    lines = [(at, text) for at,",   # 4.2-10
+     {DR_MARKER_LINE}, TDR),
+    ("DR52 a round-trip refusal numbers the region's lines (C9)", DRAFT_PY,
+     "f\"line {region.line + number - 1} of {region.file}, {line!r}, would come back",   # re-anchored by 4.2-10
+     "f\"line {number} of {region.file}, {line!r}, would come back",
+     _ids(DR_SHAPES, *DR_SHAPES_REFUSED) | {DR_ROUND_TRIP_LINE}, TDR),
+    ("DR53 the malformed-base fetch drops the arc (V-C1)", PAYLOAD,
+     "line `{_fetch_command(register, role, arc)}` prints", "line `st-resume --region {role}` prints", {DR_MALFORMED},
+     TDR),
+    ("DR54 a printed command drops --repo-root and --registry (K2)", DRAFT_PY,
+     " + (\" --amend\" if amend else \"\") + where.flags()\n", " + (\" --amend\" if amend else \"\")\n", {DR_FLAGS}, TDR),
+    # ---- step 4.2, contract 2 (agent 4.2-3): `st-resume --out` — sets predicted before their first run ----
+    ("RO1 --out answers and writes no file", RESUME_CLI,
+     "        fileio.write_text(path, summary.text)\n", "", RO_STORY | RO_COPIES | RO_HANDOFF, TRO),
+    ("RO2 the file is written with CRLF line ends", RESUME_CLI,
+     "fileio.write_text(path, summary.text)", "fileio.write_text(path, summary.text.replace(\"\\n\", \"\\r\\n\"))",
+     RO_STORY, TRO),
+    ("RO3 the size in bytes is the count of characters", RESUME_CLI,
+     "{len(text.encode(fileio.ENCODING))} bytes", "{len(text)} bytes", RO_STORY, TRO),
+    ("RO4 the line count is one more than the LF", RESUME_CLI,
+     "{text.count(chr(10))} lines", "{len(text.split(chr(10)))} lines", RO_STORY, TRO),
+    ("RO5 the ! lines are not repeated", RESUME_CLI,
+     "[str(path), size, *rows, *marked]", "[str(path), size, *rows]", RO_COPIES | {RO_BANG}, TRO),   # 4.2-5: + RO_BANG
+    ("RO6 the sections are numbered from 0", RESUME_CLI,
+     "    rows, first = [], 1\n", "    rows, first = [], 0\n", RO_STORY | {RO_ROWS}, TRO),
+    ("RO7 an empty section is listed", RESUME_CLI, "        if count:\n", "        if True:\n", RO_STORY | {RO_ROWS}, TRO),
+    ("RO8 a titled section is named by its kind", RESUME_CLI,
+     "    if step.title and lines[:1] == [step.title]:\n", "    if False:\n", {RO_ROWS}, TRO),
+    ("RO9 a step's title names its section though the step did not print it", RESUME_CLI,
+     "    if step.title and lines[:1] == [step.title]:\n", "    if step.title:\n",
+     {RO_ROWS, "test_out_writes_what_the_summary_prints_and_says_where_each_part_is[schema-1]"}, TRO),
+    ("RO10 --out beside --region is not refused", RESUME_CLI,
+     "    if args.out and args.region is not None:\n", "    if False:\n", {RO_REGION}, TRO),
+    ("RO11 an arc's summary is written to resume.md", RESUME_CLI,
+     "(\"resume.md\" if summary.arc is None else f\"resume-{summary.arc}.md\")", "\"resume.md\"",
+     RO_STORY_ON_AN_ARC | RO_COPIES | RO_HANDOFF_ON_AN_ARC, TRO),
+    ("RO12 the file is written in the tracking root itself, not in local/", RESUME_CLI,
+     "    return summary.roots.local / (", "    return summary.roots.tracking / (",
+     RO_STORY | RO_COPIES | RO_HANDOFF | {RO_NO_ROOT}, TRO),
+    ("RO13 --out makes a tracking root that is not there", RESUME_CLI,
+     "        path.parent.mkdir(exist_ok=True)\n", "        path.parent.mkdir(parents=True, exist_ok=True)\n",
+     {RO_NO_ROOT}, TRO),
+    ("RO14 a file that cannot be written is a traceback", RESUME_CLI,
+     "    except OSError as error:\n        raise OutRefusal(", "    except ValueError as error:\n        raise OutRefusal(",
+     {RO_NO_ROOT}, TRO),
+    ("RO15 --out prints the summary instead of writing it", RESUME_CLI,
+     "    return _written_out(summary) if args.out else summary.text\n", "    return summary.text\n",
+     RO_STORY | RO_COPIES | RO_HANDOFF | {RO_NO_ROOT, RO_ROWS, RO_BANG}, TRO),   # 4.2-10: + RO_BANG (4.2-9)
+    # ---- step 4.2, contract 2 (agent 4.2-3): a project that is not tracked — sets predicted before their first run ----
+    # re-anchored by 4.2-3m (ruling 2: the disk first, `check_tracked(project, setting)`); NT1 gains st-rotate (ruling 4)
+    ("NT1 a project that is not tracked is never said to be", ROOTS,
+     "    if _an_in_repo_register_may_be_there(Path(project)) or setting() is not None:\n        return\n",
+     "    if True:\n        return\n",
+     _nt(*NT_COMMANDS) | NT_REMEDIES | {NT_RESUME_YAML}, TNT),
+    ("NT2 a setting does not make a project tracked", ROOTS,
+     " or setting() is not None:\n", " or False:\n",
+     # not `st-arc list`: its load's refusal under a store that cannot be used is the store's (`StoreUnusable`), and
+     # st-arc asks whether the project is tracked after a REGISTER's refusal alone (re-derived after its first run).
+     # 4.2-3m, re-derived: + a relative setting (never asked, it cannot raise) and the init remedy (an external store is
+     # tracked by its setting alone — the disk-first check does not count the store's register)
+     _ids(NT_CONTROL, "unusable-store-summary", "unusable-store-abort", "unusable-store-harvest",
+          "relative-setting-harvest") | _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed",
+                                             "init"), TNT),
+    ("NT3 a register that cannot be told there counts as none", ROOTS,
+     "        return _is_a_file(registry)\n    except OSError:\n        return True\n",
+     "        return _is_a_file(registry)\n    except OSError:\n        return False\n",
+     _ids(NT_CONTROL, "unreadable-register-summary"), TNT),
+    ("NT4 the summary does not ask", RESUME_CLI,
+     "    roots = _tracked_roots(args)\n    return roots, Path(args.config or roots.resume_config)\n",
+     "    roots = resolve_roots(_project(args))\n    return roots, Path(args.config or roots.resume_config)\n",
+     _nt("summary", "arc-summary", "out") | NT_REMEDIES | {NT_RESUME_YAML}, TNT),
+    ("NT5 --region does not ask", RESUME_CLI,
+     "say so).\"\"\"\n    roots = _tracked_roots(args)\n", "say so).\"\"\"\n    roots = resolve_roots(_project(args))\n",
+     _nt("region"), TNT),
+    ("NT6 st-resume asks though --registry names the register", RESUME_CLI,
+     "    roots = resolve_roots(_project(args))\n    if not args.registry:\n        check_tracked(roots.project, lambda: roots.source)\n",
+     "    roots = resolve_roots(_project(args))\n    check_tracked(roots.project, lambda: roots.source)\n",
+     _ids(NT_CONTROL, "named-register-region"), TNT),
+    ("NT7 st-handoff does not ask", HANDOFF_CLI,
+     "        roots = _tracked_roots(args, repo_root)\n", "        roots = resolve_roots(repo_root)\n",
+     _nt("draft", "stage", "promote", "abort"), TNT),
+    ("NT8 st-handoff asks though --registry names the register", HANDOFF_CLI,
+     "    roots = resolve_roots(repo_root)\n    if not args.registry:\n        check_tracked(roots.project, lambda: roots.source)\n",
+     "    roots = resolve_roots(repo_root)\n    check_tracked(roots.project, lambda: roots.source)\n",
+     _ids(NT_CONTROL, "named-register-abort"), TNT),
+    ("NT9 st-arc does not answer it", ARC_CLI,
+     "        check_tracked(project, lambda: resolve_roots(project).source)\n", "",
+     _nt("list", "start", "adopt", "bind", "close"), TNT),
+    ("NT10 st-harvest does not ask", HARVEST_PY,
+     "else _not_tracked(repo_root, err)", "else None", _nt("harvest"), TNT),
+    ("NT11 st-harvest --arc does not ask", HARVEST_PY,
+     "    roots = resolve_roots(project)\n    check_tracked(project, lambda: roots.source)\n",
+     "    roots = resolve_roots(project)\n",
+     _nt("arc-harvest"), TNT),
+    ("RO16 a line holding a line break counts as one line of the file", RESUME_CLI,
+     "        count = sum(1 + line.count(\"\\n\") for line in section.lines)\n", "        count = len(section.lines)\n",
+     {RO_ROWS, "test_out_writes_what_the_summary_prints_and_says_where_each_part_is[schema-1]"}, TRO),
+    ("RO17 --out repeats every line that starts with ! (C11)", RESUME_CLI,   # 4.2-5, mend 13; predicted before its run
+     "    marked = [line for section in summary.sections for line in section.lines if isinstance(line, EngineWarning)]\n",
+     "    marked = [line for line in text.split(\"\\n\") if line.startswith(\"!\")]\n", {RO_BANG}, TRO),  # 4.2-10
+    # the reversed tests of other files, each with the row that reddens it (they left B12, XU19, XU22)
+    ("NT13 --region does not ask (a missing register says File not found)", RESUME_CLI,
+     "say so).\"\"\"\n    roots = _tracked_roots(args)\n", "say so).\"\"\"\n    roots = resolve_roots(_project(args))\n",
+     {"test_a_missing_register_is_refused"}, "test_region_fetch.py"),
+    ("NT14 the summary does not ask (a `.claude` that is a symlink loop says File not found)", RESUME_CLI,
+     "    roots = _tracked_roots(args)\n    return roots, Path(args.config or roots.resume_config)\n",
+     "    roots = resolve_roots(_project(args))\n    return roots, Path(args.config or roots.resume_config)\n",
+     _ids(XU_LOOP_IN_REPO, "summary"), TXU),
+    ("NT15 --region does not ask (a `.claude` that is a symlink loop says File not found)", RESUME_CLI,
+     "say so).\"\"\"\n    roots = _tracked_roots(args)\n", "say so).\"\"\"\n    roots = resolve_roots(_project(args))\n",
+     _ids(XU_LOOP_IN_REPO, "region"), TXU),
+    # re-derived by 4.2-3m: with the disk asked first, a `.tracking/` that cannot be opened is tracked and the roots are
+    # never resolved — the control that reaches the drift is now a relative setting (no register, roots that raise)
+    ("NT12 st-harvest stops where the roots cannot be resolved", HARVEST_PY,
+     "    except RootError:\n        return None\n    return None\n", "    except RootError:\n        raise\n    return None\n",
+     _ids(NT_CONTROL, "relative-setting-harvest"), TNT),
+    # ---- 4.2-3m, the main session's rulings of 2026-12-17 — sets predicted before their first run ----
+    ("NT16 st-rotate does not ask (ruling 4)", ROTATE_PY,
+     "    check_tracked(roots.project, lambda: roots.source)\n", "", _nt("rotate"), TNT),   # 4.2-5: re-anchored
+    ("NT17 the setting is asked before the disk (ruling 2)", ROOTS,
+     "    if _an_in_repo_register_may_be_there(Path(project)) or setting() is not None:\n",
+     "    if setting() is not None or _an_in_repo_register_may_be_there(Path(project)):\n",
+     {"test_in_repo_harvest_without_arc_starts_the_git_processes_it_started_before"}, THS),
+    # ---- step 4.2, the last mends (agent 4.2-10): one row per decision; every set written before its first run ----
+    # mend 1: what the stage says of the commits since a draft
+    ("DR55 an amend's draft is told the commits since by its shape alone", DRAFT_PY,
+     " or stamp.kind == AMEND or is_an_amend(text):\n", " or is_an_amend(text):\n",
+     _ids(DM_NOT_SEEDED, "an-amends-draft-made-a-handoff"), TDM),
+    ("DR56 a handoff's draft cut down to an amend is told the commits since", DRAFT_PY,
+     " or stamp.kind == AMEND or is_an_amend(text):\n", " or stamp.kind == AMEND:\n",
+     _ids(DM_NOT_SEEDED, "a-handoffs-draft-cut-down"), TDM),
+    ("DR57 the stage does not ask whether the drafted HEAD is still an ancestor", DRAFT_PY,
+     "    if not harvest.is_ancestor(roots.project, stamp.head):\n", "    if False:\n",
+     DM_REWRITES | {DM_HARVEST_FLAGS}, TDM),
+    ("DR58 the st-harvest a rewrite's sentence prints drops the arc", DRAFT_PY,
+     "command_flags(arc, False, Where(where.repo_root))", "command_flags(None, False, Where(where.repo_root))",
+     DM_REWRITES_ON_AN_ARC, TDM),
+    ("DR59 the st-harvest a rewrite's sentence prints carries --registry too", DRAFT_PY,
+     "command_flags(arc, False, Where(where.repo_root))", "command_flags(arc, False, where)", {DM_HARVEST_FLAGS}, TDM),
+    ("DR60 the stage asks by files whatever rule made the seed (a2, c2, 8vc V1)", DRAFT_PY,   # re-anchored by 4.2-12
+     # re-derived by 4.2-12: the drift's seed is not marked by files, so the subject filter drops 11a-1's commit too
+     "        seed = harvest.seed_for(roots, register, arc, after=head)\n",
+     "        seed = harvest.Seed(tuple(harvest.list_since(roots.project, head, harvest.written_by_a_handoff(roots, "
+     "register))), head)\n",
+     _ids(DM_SINCE, *(f"another-handoff-credited-it-{layout}" for layout in DM_LAYOUTS))
+     | _ids(DM_HAND, "outside-an-arc", "on-an-arc-whose-record-is-orphaned") | DM_LOOKS_BY_FILES, TDM),
+    ("DR61 git failing at the stage's question is a traceback", DRAFT_PY,
+     "    except (harvest.SeedFailed, harvest.GitError, subprocess.CalledProcessError) as exc:\n",
+     "    except ZeroDivisionError as exc:\n", DM_LOG, TDM),
+    ("DR62 the stage leaves nothing the draft credited out (harvest)", HARVEST_PY,
+     '    return [] if after is None else ["HEAD", f"^{after}"]\n', "    return []\n",
+     _ids(DM_SINCE, *(f"{move}-{layout}" for move in ("nothing", "a-code-commit") for layout in DM_LAYOUTS))
+     | _ids(DM_HAND, "outside-an-arc", "on-an-arc", "on-an-arc-whose-record-is-orphaned")
+     | DM_LOOKS_BY_FILES, TDM),   # re-derived by 4.2-12: by files, the draft's own commit is named beside 11a-1's
+    ("DR63 a fallback listing leaves out what the draft credited with no HEAD to list from (harvest)", HARVEST_PY,
+     '    return [] if after is None else ["HEAD", f"^{after}"]\n', '    return [] if after is None else [f"^{after}"]\n',
+     _ids(DM_SINCE, "a-code-commit-in-repo"), TDM),   # re-derived after its first run: external is on an arc
+    ("DR64 an arc's record lists what the draft credited (harvest)", HARVEST_PY,
+     'f"{sha}..HEAD", *_not_held_by(after))', 'f"{sha}..HEAD")',
+     _ids(DM_SINCE, "nothing-arc", "a-code-commit-arc", "nothing-external", "a-code-commit-external")
+     | _ids(DM_HAND, "on-an-arc") | DM_LOOKS_BY_FILES, TDM),   # re-derived by 4.2-12 (DR62's reason)
+    ("DR65 the legacy boundary lists what the draft credited (harvest)", HARVEST_PY,
+     "    boundary = replace(find_boundary(repo_root), after=after)\n", "    boundary = find_boundary(repo_root)\n",
+     _ids(DM_SINCE, "nothing-in-repo", "a-code-commit-in-repo")
+     | _ids(DM_HAND, "outside-an-arc", "on-an-arc-whose-record-is-orphaned"), TDM),
+    ("DR66 seed_for's fallback forgets the draft's HEAD (harvest)", HARVEST_PY,
+     "    return legacy_seed(roots.project, notes, after)\n", "    return legacy_seed(roots.project, notes)\n",
+     _ids(DM_SINCE, "nothing-in-repo", "a-code-commit-in-repo")   # re-derived after its first run: no-arc too
+     | _ids(DM_HAND, "outside-an-arc", "on-an-arc-whose-record-is-orphaned"), TDM),
+    ("DR67 seed_for's record forgets the draft's HEAD (harvest)", HARVEST_PY,
+     "        seed, note = recorded_seed(roots, register, arc, after)\n",
+     "        seed, note = recorded_seed(roots, register, arc)\n",
+     _ids(DM_SINCE, "nothing-arc", "a-code-commit-arc", "nothing-external", "a-code-commit-external")
+     | _ids(DM_HAND, "on-an-arc") | DM_LOOKS_BY_FILES, TDM),   # re-derived by 4.2-12 (DR62's reason)
+    # mend 4: a payload that is not there
+    ("DR68 a draft is offered beside a waiting run", HANDOFF_CLI,
+     '            f"abandons it.")\n', '            f"abandons it; else `st-handoff --draft` writes a new draft.")\n',
+     DM_WAITING, TDM),
+    ("DR69 a waiting run is offered no abort", HANDOFF_CLI,
+     '                        for flag in ("--id", "--abort"))\n', '                        for flag in ("--id", "--id"))\n',
+     DM_WAITING, TDM),
+    ("DR70 what lies at the draft's path is not looked at", DRAFT_PY,
+     "        _refuse_an_edited_draft(draft_path(roots, arc), arc, where)\n", "",
+     DM_EDITED | _ids(DM_NEW_DRAFT, "a-file-no-draft-wrote"), TDM),
+    ("DR71 a file where the drafts' folder goes is not looked at", DRAFT_PY,
+     "        _refuse_a_local_that_is_no_folder(roots.local)\n        _refuse_an_edited",
+     "        _refuse_an_edited", _ids(DM_NEW_DRAFT, "a-file-where-the-folder-goes"), TDM),
+    # mend 5: an amend's draft with no task block
+    ("DR72 an amend's draft with no block is checked with nothing to tick", DRAFT_PY,
+     '    checkoffs = f"[{ids.open_ids[0]}]" if amend and not draft.task_role else "[]"\n', '    checkoffs = "[]"\n',
+     DM_NO_BLOCK | {DM_SHARED_OPEN} | DM_NEITHER, TDM),
+    ("DR73 an amend with neither a block nor an id to tick is not refused first", DRAFT_PY,
+     "    if not request.amend or made.draft.task_role or made.ids.open_ids:\n        return\n",
+     "    if True:\n        return\n", DM_NEITHER, TDM),
+    ("DR74 an amend's draft as written is offered a task block it does not hold", DRAFT_PY,
+     "if sections(text) else ''", "if True else ''", DM_NO_BLOCK | {DM_SHARED_OPEN}, TDM),
+    # mend 6: git cannot answer `status`
+    ("DR75 git failing at the clean question is a traceback, or a bug report", SCHEMA2,
+     "    except subprocess.CalledProcessError as exc:\n        raise StoreError(f\"git status",
+     "    except ZeroDivisionError as exc:\n        raise StoreError(f\"git status", DM_INDEX, TDM),
+    # mend 7: the sentences that were untrue
+    ("DR76 a draft cut down to an amend is refused as the other kind (a4)", DRAFT_PY,
+     " or is_an_amend(text) == amend:\n", ":\n",
+     DM_CUT | _ids(DM_NOT_SEEDED, "a-handoffs-draft-cut-down", "an-amends-draft-made-a-handoff"), TDM),
+    ("DR77 an edited draft's stage goes by its stamp, not its shape (a4)", DRAFT_PY,
+     "command_flags(arc, is_an_amend(text), where)", "command_flags(arc, stamp.kind == AMEND, where)", DM_CUT, TDM),
+    ("DR78 a refusal for a changed register says to fill the draft too (a6)", HANDOFF_CLI,
+     "            or draft.as_written(text, args.arc))\n", "            + draft.as_written(text, args.arc))\n",
+     {DM_ALONE}, TDM),
+    ("DR79 a line the parser reads as a header is numbered as the region's (b4, c1)", DRAFT_PY,
+     "    return (f\"line {region.line + number - 1} of {region.file}, {line!r}, would be read",
+     "    return (f\"line {number} of {region.file}, {line!r}, would be read", DM_HEADERS, TDM),
+    ("DR80 the file to mend is named from the tracking root (b6)", DRAFT_PY,
+     "            f\"in {base / region.file} and commit it", "            f\"in {region.file} and commit it",
+     DM_REGION, TDM),
+    ("DR81 a file that is not UTF-8 is named from the tracking root (b6)", DRAFT_PY,
+     "            f\"{base / rel} is not UTF-8 text", "            f\"{rel} is not UTF-8 text", {DM_UTF8}, TDM),
+    ("DR82 a marker's line is counted as the parser splits lines (b7)", SCHEMA2,
+     "    return \"\".join(pieces[:at]).count(\"\\n\") + 1\n", "    return at + 1\n",
+     _ids(DM_MARKER, "below-a-form-feed", "below-a-line-separator", "below-a-next-line"), TDM),
+    ("DR83 a marker on several lines is reported by its first (b7)", SCHEMA2,
+     "             if any(marker in text for marker in gained)]\n",
+     "             if any(marker in text for marker in gained)][:1]\n",
+     _ids(DM_MARKER, "beside-the-copy-a-nested-block-holds"), TDM),
+    ("DR84 the JSON counts harvest's subjects, not the bullets (b8)", DRAFT_PY,
+     "\"count\": len(seeded_subjects(seed)),", "\"count\": len(seed.subjects),", {DM_COUNT}, TDM),
+    ("DR85 a name with a space is printed bare (a8)", SCHEMA2,
+     "        shown = [f'\"{name}\"' if \" \" in name else name for name in self.names]\n",
+     "        shown = list(self.names)\n", {DM_SPACE}, TDM),
+    ("DR86 a handoff's own commit counts as one the seed lacks, merged beside a newer one (A4)", DRAFT_PY,
+     "    return [subject for subject in seed.subjects if not subject.startswith(harvest.HANDOFF_PREFIX)]\n",
+     "    return list(seed.subjects)\n", {DM_OWN}, TDM),   # re-anchored by 4.2-12
+    # 4.2-12, mend 3 (11a-1): the subject filter belongs to the listing by subject
+    ("DR87 a seed by files is filtered by subject too", DRAFT_PY,
+     "    if seed.by_files:\n        return list(seed.subjects)\n", "", DM_LOOKS_BY_FILES, TDM),
+    ("DR88 an arc's record does not say its seed is by files (harvest)", HARVEST_PY,
+     "                by_files=True), \"\"\n", "                ), \"\"\n", DM_LOOKS_BY_FILES, TDM),
+    # mend 2: `--out` repeats every `!` line the engine makes, marked where it is made
+    ("RO18 the arc's header warns unmarked", ARCWHERE,
+     "            lines.append(EngineWarning(\n", "            lines.append(str(\n", _ids(RW, "header", "header-external"),
+     TRW),
+    ("RO19 an unreadable record's line is unmarked", ARCVIEWS,
+     "    return EngineWarning(f\"! {item.name}: its record", "    return str(f\"! {item.name}: its record",
+     _ids(RW, "open-arcs-unreadable", "open-arcs-unreadable-external"), TRW),
+    ("RO20 a disagreement's line is unmarked", ARCVIEWS,
+     "    return [EngineWarning(\n        f\"! {row.shown.name}: refs disagree", "    return [str(\n        f\"! {row.shown.name}: refs disagree",
+     _ids(RW, "open-arcs-disagree"), TRW),
+    ("RO21 an unreadable entry's line is unmarked", ARCVIEWS,
+     "            unreadable.append(EngineWarning(f\"! {shown}", "            unreadable.append(str(f\"! {shown}",
+     _ids(RW, "recent-sessions", "recent-sessions-external"), TRW),
+    ("RO22 a view's mark is lost in the step's presentation", STEPS,
+     "EngineWarning(line) if at in marked else line", "line",
+     _ids(RW, "recent-sessions", "recent-sessions-external", "open-arcs-unreadable", "open-arcs-unreadable-external",
+          "open-arcs-disagree") | {RW_ONE_OFF}, TRW),
+    ("RO23 a view's every line that starts with ! is marked", STEPS,
+     "if at in marked else line", "if line.startswith(\"!\") else line", {RW_ONE_OFF}, TRW),
+    ("RO24 the open-arc list hands a text, its marks lost", STEPS,
+     "    return open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo,\n"
+     "                          refs_hold_arcs=ctx.refs_hold_arcs)\n",
+     "    return \"\\n\".join(open_arc_lines(ctx.repo_root, ctx.files_root / ctx.register.layout.arcs, ctx.memo,\n"
+     "                          refs_hold_arcs=ctx.refs_hold_arcs))\n",
+     _ids(RW, "open-arcs-unreadable", "open-arcs-unreadable-external", "open-arcs-disagree"), TRW),
+    ("RO25 recent sessions hand a text, its marks lost", STEPS,
+     "    return recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register, step.count or DEFAULT_RECENT,\n"
+     "                                ctx.memo, refs_hold_arcs=ctx.refs_hold_arcs)\n",
+     "    return \"\\n\".join(recent_session_lines(ctx.repo_root, ctx.files_root, ctx.loaded_register,\n"
+     "                                step.count or DEFAULT_RECENT, ctx.memo, refs_hold_arcs=ctx.refs_hold_arcs))\n",
+     _ids(RW, "recent-sessions", "recent-sessions-external"), TRW),
+    ("RO26 the store's line is unmarked", RESUME_CLI,
+     "[EngineWarning(WARNING_LEAD_IN + on_one_line(finding.reason))]", "[WARNING_LEAD_IN + on_one_line(finding.reason)]",
+     _ids(RW, "store"), TRW),
+    ("RO27 a copy's line is unmarked", RESUME_CLI,
+     "    return [EngineWarning(on_one_line(line))\n", "    return [str(on_one_line(line))\n", _ids(RW, "copies"), TRW),
+    ("RO28 the unread register's line is unmarked", RESUME_CLI,
+     "    return [EngineWarning(f\"! {warning}\") for warning", "    return [f\"! {warning}\" for warning",
+     _ids(RW, "two-registers"), TRW),
+    ("RO29 --out repeats every line that starts with ! (C11), over every place", RESUME_CLI,
+     "    marked = [line for section in summary.sections for line in section.lines if isinstance(line, EngineWarning)]\n",
+     "    marked = [line for line in text.split(\"\\n\") if line.startswith(\"!\")]\n", RW_ALL, TRW),
+    # mend 3: a project in no repository; an old branch
+    ("NT18 a folder in no repository is told the other sentence", ROOTS,   # re-anchored, re-derived by 4.2-12
+     "    if not _in_a_work_tree(project):\n", "    if False:\n", NM_OUTSIDE | NM_NO_WORK_TREE | {NM_WAY}, TNM),
+    ("NT19 git's failing is taken for no repository", ROOTS,   # re-derived by 4.2-12: git takes a bare repository
+     "    return any(os.path.lexists(folder / \".git\") for folder in (start, *start.parents))\n",
+     "    return subprocess.run([\"git\", \"rev-parse\", \"--git-dir\"], cwd=start, capture_output=True,\n"
+     "                          env=git_environment()).returncode == 0\n",
+     _ids("test_where_a_repository_lies_the_register_is_what_is_missing", "a-broken-git")
+     | _ids("test_where_no_work_tree_is_the_cause_is_said_whatever_names_the_folder", "a-bare-repository"), TNM),
+    ("NT20 an old branch is not told where the newer one is (the user's ruling of 2026-12-21)", ROOTS,
+     "— if this is an old branch of a project that is already \"\n            f\"tracked, merge the newer branch into it; "
+     "to start",
+     "— \"\n            f\"to start", NM_WHERE | NM_OLD, TNM),   # re-anchored by 4.2-12, by 4.2-14
+    # 4.2-12, mend 2 (11b F3, F5)
+    ("NT21 an old branch is told to switch, which git refuses in a linked work tree", ROOTS,   # re-anchored by 4.2-14
+     "tracked, merge the newer branch into it; to start",
+     "tracked, switch to a newer one; to start", NM_WHERE | NM_OLD, TNM),
+    # 4.2-14, mend 2 (4.2-13 K3)
+    ("NT23 an old branch is told of the checkout that holds the newer one, which one checkout lacks", ROOTS,
+     "tracked, merge the newer branch into it; to start",
+     "tracked, merge the newer branch into it, or work in the checkout that holds it; to start", NM_WHERE | NM_OLD, TNM),
+    ("NT22 a folder in no work tree is told it lies in no repository, to be run inside one", ROOTS,
+     "it is in no git work tree, and tracking needs one — run the command in a \"\n"
+     "                f\"repository's work tree, or name one with `--repo-root`.\")",
+     "it lies in no git repository, and tracking needs one — run the command \"\n"
+     "                f\"inside a repository.\")", NM_OUTSIDE | NM_NO_WORK_TREE | {NM_WAY}, TNM),
+    # mend 8: init asks every work tree of the clone (the user's ruling of 2026-12-21)
+    ("XS46 another work tree's register is not asked about", STORE_INIT,   # re-derived by 4.2-12, by 4.2-14
+     "    _refuse_another_work_tree_that_tracks_in_repo(clone, external, pointer)\n", "",
+     XW_REFUSED | XW_REMOVED | XW_GIT_KEEPS | {XW_MAIN} | XW_CLEARED, TXW),
+    ("XS47 another work tree is asked about though the pointer is set already", STORE_INIT,   # re-anchored by 4.2-12
+     "    if pointer != POINTER_SET:\n        return\n", "",
+     {XW_RERUN, XW_MOVED, XW_MAIN} | XW_CLEARED, TXW),   # re-derived by 4.2-14: the pointer set by hand is asked again
+    ("XS48 another work tree is asked about its .tracking alone", STORE_INIT,   # re-anchored by 4.2-12
+     "in_repo_roots(tree).registry) for tree", "Roots(tree, tree / \".tracking\").registry) for tree",
+     _ids("test_a_register_in_another_work_tree_refuses_init_and_is_named", "main-.claude", "linked-.claude"), TXW),
+    ("XS49 this work tree is asked again as another", STORE_INIT,
+     " if not same_folder(tree, clone.top))", ")", {XW_SHUT}, TXW),
+    ("XS50 another work tree refuses whether or not its register is there", STORE_INIT,   # re-anchored by 4.2-12
+     "    tree, registry = next(((tree, found) for tree, found in others if found.is_file()), (None, None))\n",
+     "    tree, registry = next(others, (None, None))\n",
+     XW_GOES_ON | {XW_SHUT, XW_RERUN, XW_MOVED} | XW_CLEARED   # re-derived after its first run: the re-run's first init
+     | _ids("test_removing_the_work_tree_the_refusal_names_lets_init_run_again", "a-creation-to-finish"), TXW),
+    # 4.2-12, mend 1 (11b F1, F2, F6)
+    ("XS51 another work tree is asked about again where the pointer is repointed", STORE_INIT,
+     "    if pointer != POINTER_SET:\n", "    if pointer == POINTER_UNCHANGED:\n", {XW_MOVED}, TXW),
+    ("XS52 the main work tree's removal is offered", STORE_INIT,
+     "    if clone.main is not None and same_folder(tree, clone.main):\n", "    if False:\n", {XW_MAIN}, TXW),
+    ("XS53 the removal is printed without the repository git is to run in", STORE_INIT,
+     "`git -C \\\"{clone.top}\\\" worktree remove", "`git worktree remove",
+     XW_REMOVED | XW_GIT_KEEPS | XW_CLEARED, TXW),   # re-derived by 4.2-14
+    ("XS54 the clone's main work tree is taken for the one init runs in", STORE_INIT,
+     ", listed[0] if listed else root)", ", root)", {XW_MAIN}, TXW),
+    # 4.2-14, mend 1 (4.2-13 K1): the pointer set by hand, a way on from every work tree
+    ("XS55 the pointer set by hand is not offered", STORE_INIT,
+     "    return (f\"{removal} To put", "    return removal or (f\"{removal} To put", {XW_MAIN} | XW_CLEARED, TXW),
+    ("XS56 the pointer is printed without the repository git is to run in", STORE_INIT,
+     "`git -C \\\"{clone.top}\\\" config --local", "`git config --local", {XW_MAIN} | XW_CLEARED, TXW),
+    ("XS57 the main work tree's refusal says the repository keeps its tracking in-repo", STORE_INIT,
+     "which git does not remove.\"", "which git does not remove: the repository keeps its tracking in-repo.\"",
+     {XW_MAIN}, TXW),
+    ("XS58 the removal's caveat leaves out a locked work tree", STORE_INIT,
+     "changes not \"\n                   f\"committed or is locked", "changes not \"\n                   f\"committed",
+     XW_REMOVED | XW_GIT_KEEPS | XW_CLEARED, TXW),
 ]
 
 

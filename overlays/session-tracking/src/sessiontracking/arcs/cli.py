@@ -49,7 +49,9 @@ from sessiontracking.arcs.listing import HEADS, arc_rows, as_json, as_table
 from sessiontracking.arcs.scaffold import ScaffoldRefusal
 from sessiontracking.console import use_utf8_output
 from sessiontracking.register import RegistryError
-from sessiontracking.roots import NotInAWorkTree, RootError, git_work_tree_top, work_tree_top
+from sessiontracking.roots import (
+    NotInAWorkTree, RootError, check_tracked, git_work_tree_top, resolve_roots, work_tree_top,
+)
 
 
 class NotARepository(Exception):
@@ -224,11 +226,25 @@ def _unwound(exc: Unwound) -> Tuple[dict, int]:
     return {"status": status, "rolled_back": True, "reason": reason}, code
 
 
+def _run(args) -> Tuple[object, int]:
+    """The subcommand's answer. Its first load is the register's (``lifecycle.open_checkout``, before anything is
+    changed): a load refused in a project that is not tracked is answered in ``roots.check_tracked``'s sentence
+    instead (AB-D37 (5)). The check looks on the disk first; the roots are resolved again — one git process more, the
+    setting's — only after a refused load AND when neither in-repo folder holds a register: asked before the load, every
+    ``st-arc`` command under an external store would start it (``lifecycle`` resolves its own roots)."""
+    project = _project_root(args.repo_root)
+    try:
+        return _COMMANDS[args.command](args, project)
+    except RegistryError:
+        check_tracked(project, lambda: resolve_roots(project).source)
+        raise
+
+
 def main(argv=None) -> int:
     use_utf8_output()
     args = _parse_args(argv)
     try:
-        output, code = _COMMANDS[args.command](args, _project_root(args.repo_root))
+        output, code = _run(args)
     except Exception as exc:
         output, code = _refused(exc)
     sys.stdout.write(output if isinstance(output, str) else json.dumps(output) + "\n")

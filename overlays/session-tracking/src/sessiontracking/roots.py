@@ -46,6 +46,16 @@ end in white space.
 
 **The folder a command is given decides which repository git answers for (T-177, ruled 2026-12-12):** every process
 the engine starts runs without the environment variables that name another one (``gitenv.git_environment``).
+
+**A project that is not tracked (step 4.2; AB-D37 (5)):** no setting names its tracking root and neither in-repo
+folder holds a register. ``check_tracked`` is the ONE answer, in ONE sentence that names what was looked for, the
+newer branch an old one may lack, and the two commands that start tracking — or, for a project in no git work tree,
+that alone, and no command: there the first would write into the home folder and track nothing, and the second is
+refused (4.2-10, mend 3; 4.2-12). Every command that reads tracking asks it first. It looks on the DISK first — a
+register in either in-repo folder means tracked, and no setting is read (no git process) — and asks the setting only
+when there is none: a command that has resolved its roots hands over ``Roots.source``, one that has not (plain
+``st-harvest``) resolves them then (one ``git config`` process, only there). A setting that names a store that cannot
+be used is tracked: that store's own sentence stands.
 """
 
 from __future__ import annotations
@@ -66,6 +76,9 @@ DEFAULT_DIRNAME = ".claude"
 #: The in-repo folder a checkout tracks in when it holds a register there (AB-D26) — looked for before
 #: ``DEFAULT_DIRNAME``.
 TRACKING_DIRNAME = ".tracking"
+#: The in-repo folders the lookup looks in, in its order: the first that holds a register is the root, else the
+#: last — the default (``in_repo_roots``). ONE list: "not tracked" asks the same folders (``check_tracked``).
+IN_REPO_DIRNAMES = (TRACKING_DIRNAME, DEFAULT_DIRNAME)
 #: Where a register lies below its tracking root, as a sentence spells it (``Roots.registry`` is the path).
 REGISTER = "handoff/registry.yaml"
 #: The two settings a tracking root can come from, as every message names them.
@@ -119,10 +132,17 @@ class Roots:
         return self.tracking / "archive"
 
     @property
+    def local(self) -> Path:
+        """``<root>/local/`` — the tracking root's folder git ignores (the install's and init's ``local/`` line):
+        ``st-handoff --draft`` writes its draft here (AB-D37 (2)), in-repo and under an external store alike. The
+        caller makes it when it is missing."""
+        return self.tracking / "local"
+
+    @property
     def handoff_runs(self) -> Path:
         """The run directories' folder under the tracking root — where an IN-REPO root keeps them.
         Where THIS clone's are is ``runlog.runs_folder`` (an external root keeps them elsewhere)."""
-        return self.tracking / "local" / "handoff-runs"
+        return self.local / "handoff-runs"
 
 
 # ---- which folder is the project, and are two paths one folder (T-190) ----------------------------------
@@ -312,8 +332,68 @@ def in_repo_roots(project: Path) -> Roots:
     ``handoff/registry.yaml`` is a file — whether it parses, or git tracks it, is the commands' to say — else
     ``<project>/.claude``. THE answer to "which in-repo folder does this checkout use"; no git process. Raises
     ``RootError`` when that cannot be told (``_holds_a_register``)."""
-    found = Roots(Path(project), Path(project) / TRACKING_DIRNAME)
-    return found if _holds_a_register(found) else Roots.in_repo_default(project)
+    looked = (Roots(Path(project), Path(project) / name) for name in IN_REPO_DIRNAMES[:-1])
+    return next((found for found in looked if _holds_a_register(found)), Roots.in_repo_default(project))
+
+
+class NotTracked(RootError):
+    """The project is not tracked: ``check_tracked``'s sentence."""
+
+
+def check_tracked(project: Path, setting: Callable[[], Optional[str]]) -> None:
+    """Refuse a project that is not tracked (AB-D37 (5)), asking the DISK first: a register in either folder the lookup
+    looks in (``in_repo_roots``: ``.tracking``, ``.claude``) means tracked, and ``setting`` is never called — no git
+    process. Only when neither holds one is ``setting()`` asked: the setting that named the tracking root
+    (``Roots.source``), ``None`` when none did — then ``NotTracked``, naming what was looked for and how to start
+    tracking. A caller that holds its roots passes ``lambda: roots.source``; one that does not, the lookup itself (what
+    it raises is raised). A register that cannot be told there or not counts as there: the command's own load then
+    says what is wrong, as before."""
+    if _an_in_repo_register_may_be_there(Path(project)) or setting() is not None:
+        return
+    raise NotTracked(_not_tracked(project))
+
+
+def _an_in_repo_register_may_be_there(project: Path) -> bool:
+    """Whether a folder the lookup looks in (``IN_REPO_DIRNAMES``) holds a register file, or cannot be told to hold
+    none."""
+    return any(_a_register_may_be_there(Roots(project, project / name).registry) for name in IN_REPO_DIRNAMES)
+
+
+def _a_register_may_be_there(registry: Path) -> bool:
+    """Whether ``registry`` is a file, or cannot be told to be none."""
+    try:
+        return _is_a_file(registry)
+    except OSError:
+        return True
+
+
+def _not_tracked(project: Path) -> str:
+    """The one sentence of a project that is not tracked: what the lookup looked for, the branch to look on (the
+    user's ruling of 2026-12-21) — in words that run in one checkout and in a linked work tree alike, where git will not
+    switch to a branch another checkout holds (4.2-12), and a single checkout has no other checkout (4.2-14) — and the
+    two ways to start — each runs as printed, or says in words what to add
+    (C12); what ``init --external`` points is the CLONE's setting, which every work tree of it reads (measured in a
+    linked work tree, 4.2-5). Where there is no work tree, that is the cause, and nothing else is said (b5): a folder
+    in no repository, a bare repository, a ``--repo-root`` naming such a folder (4.2-12)."""
+    if not _in_a_work_tree(project):
+        return (f"{project} is not tracked: it is in no git work tree, and tracking needs one — run the command in a "
+                f"repository's work tree, or name one with `--repo-root`.")
+    registers = " or ".join(f"{name}/{REGISTER}" for name in IN_REPO_DIRNAMES)
+    return (f"{project} is not tracked: it holds no register ({registers}) and no setting names a tracking root for it "
+            f"(${ENV_VAR}, git config {GIT_CONFIG_KEY}) — if this is an old branch of a project that is already "
+            f"tracked, merge the newer branch into it; to start tracking it, run "
+            f"`st-tracking install` in it (with more than one "
+            f"harness installed, it names them to choose from), or `st-tracking init --external` "
+            f"followed by a folder you choose, to keep the tracking files of this clone — every work tree of it — "
+            f"in that folder.")
+
+
+def _in_a_work_tree(project: Path) -> bool:
+    """Whether a ``.git`` — a folder, or a linked work tree's file — lies at or above ``project``: asked of the disk,
+    as ``st-tracking install`` asks it (``install.repository``), and never by git's failing, which also means a
+    repository of another owner or a broken ``.git``. A bare repository holds none. No process."""
+    start = Path(project).absolute()
+    return any(os.path.lexists(folder / ".git") for folder in (start, *start.parents))
 
 
 def _holds_a_register(found: Roots) -> bool:

@@ -38,14 +38,26 @@ without those lines. ``--region`` refuses a copy of the fetched role's own file
 the summary's FIRST line says so (``_unread_register_lines``), before the store's and the copies' lines; ``--region``
 does not (the user's ruling). The config messages name the register loaded and the resume.yaml read
 (``steps.LoadedFiles``, carried on the ``Context`` from ``_render``; T-161).
+
+**``--out`` (step 4.2; AB-D37 (2)).** The summary is a ``Summary`` of ``Section``s — the ``!`` lines, the arc's header,
+then one per step of resume.yaml, as ``_render_all`` composes them; printed, they are what the command always printed.
+``--out`` writes those very bytes to ``<root>/local/resume.md`` (``resume-<arc>.md`` for an arc) through ``fileio`` —
+UTF-8 and LF on every platform — and prints the file's path, its size, each section's first and last line and its
+title, then every ``!`` line the ENGINE made, whole — the unread register's, the store's and the copies', the arc's
+header's, the generated views' (``EngineWarning``) — and never an author's line that starts with ``!``. ``--out`` beside
+``--region`` is refused before anything is read.
+
+**A project that is not tracked (AB-D37 (5)).** Before anything loads — the summary, ``--region`` and ``--out`` alike —
+``roots.check_tracked`` refuses a project with no register where the lookup looks and no setting, in its one sentence;
+``--registry`` naming the register to read is not that.
 """
 
 import argparse
 import datetime
 import sys
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from sessiontracking.console import on_one_line, use_utf8_output
 from sessiontracking import fileio
@@ -56,7 +68,8 @@ from sessiontracking.conflicts import (
     warnings_of,
 )
 from sessiontracking.roots import (
-    Roots, RootError, check_v1_register_fits, register_root, resolve_roots, unread_register_warnings, work_tree_top,
+    Roots, RootError, check_tracked, check_v1_register_fits, register_root, resolve_roots, unread_register_warnings,
+    work_tree_top,
 )
 from sessiontracking.register import (
     RegistryError, arc_metadata_file, arc_sessions_folder, instantiate, load_register, shared_sessions_folder,
@@ -66,6 +79,7 @@ from sessiontracking.store.usable import StoreFinding, StoreUnusable, store_find
 from .arcref import ArcRefRefusal, arc_on_a_ref
 from .arcwhere import where_lines
 from .config import ResumeConfigError, load_resume_config
+from .engine_warning import EngineWarning
 from .region import FETCH_SCHEMAS, RegionFetchError, fetch_region
 from .steps import Context, LoadedFiles, StepError, render
 
@@ -104,12 +118,25 @@ def _parse_args(argv):
                         help="print ONE register role's region: a `base: <hash>` line, then its content")
     parser.add_argument("--arc", metavar="NAME",
                         help="the same as ARC; with --region, the arc an arc-scoped role is read from")
+    parser.add_argument("--out", action="store_true",
+                        help="write the summary to <tracking-root>/local/resume.md (resume-<arc>.md for an arc) and "
+                             "print where each section of it is")
     return parser.parse_args(argv)
 
 
 def _resolve_paths(args) -> tuple[Roots, Path]:
-    roots = resolve_roots(_project(args))
+    roots = _tracked_roots(args)
     return roots, Path(args.config or roots.resume_config)
+
+
+def _tracked_roots(args) -> Roots:
+    """The project's roots (``resolve_roots``) — refused, before anything loads, when the project is not tracked
+    (``roots.check_tracked``; AB-D37 (5)), unless ``--registry`` names the register to read. The setting it hands the
+    check is the one these roots were resolved by: no process more."""
+    roots = resolve_roots(_project(args))
+    if not args.registry:
+        check_tracked(roots.project, lambda: roots.source)
+    return roots
 
 
 def _resolve_registry(args, roots: Roots, config) -> Path:
@@ -185,16 +212,48 @@ def _record(read, arc_file: Path, shown: str, arc: str):
         raise ArcSummaryRefusal(f"arc {arc!r}: its record cannot be read — {exc}") from exc
 
 
-def _render_all(config, ctx: Context, *, warning: list) -> str:
-    """The summary's lines — ``warning`` (``_unread_register_lines``, ``_warning_lines``, ``_copy_lines``) FIRST, before
-    the arc's header and every step."""
+@dataclass(frozen=True)
+class Section:
+    """One part of the summary, as ``_render_all`` composes it: what ``--out``'s answer calls it, and its lines as
+    printed (none when the part is empty) — a ``!`` line the engine made among them is an ``EngineWarning``."""
+    title: str
+    lines: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Summary:
+    """One command's summary: its sections in order, and the roots and the arc (as its folder spells it, or ``None``)
+    it was made for — what ``--out`` needs to know where to write it."""
+    roots: Roots
+    arc: Optional[str]
+    sections: Tuple[Section, ...]
+
+    @property
+    def text(self) -> str:
+        """What ``st-resume`` prints: every section's lines joined with LF, and one LF after the last."""
+        return "\n".join(line for section in self.sections for line in section.lines) + "\n"
+
+
+#: What ``--out``'s answer calls the two parts of the summary that are no step of resume.yaml.
+WARNING_SECTION, HEADER_SECTION = "(the ! lines)", "(the arc, and where this checkout stands)"
+
+
+def _render_all(config, ctx: Context, *, warning: list) -> Tuple[Section, ...]:
+    """The summary's sections — ``warning`` (``_unread_register_lines``, ``_warning_lines``, ``_copy_lines``) FIRST,
+    then the arc's header, then one per step of resume.yaml (``render``)."""
     lines = list(ctx.header)
     if ctx.arc_on_ref is not None:
         lines.append(f"(arc {ctx.arc!r} is not in this checkout: read from {ctx.arc_on_ref.ref}, as that ref "
                      f"is — nothing was fetched)")
-    for step in config.steps:
-        lines.extend(render(step, ctx))
-    return "\n".join([*warning, *lines])
+    steps = tuple(_step_section(step, render(step, ctx)) for step in config.steps)
+    return (Section(WARNING_SECTION, tuple(warning)), Section(HEADER_SECTION, tuple(lines)), *steps)
+
+
+def _step_section(step, lines: List[str]) -> Section:
+    """A step's section, titled by the heading it printed — else by its kind, and its role when it names one."""
+    if step.title and lines[:1] == [step.title]:
+        return Section(step.title, tuple(lines))
+    return Section(f"({step.kind} {step.role})" if step.role else f"({step.kind})", tuple(lines))
 
 
 # ---- whether the store can be used (step 3.2): ONE finding per command, read here ----------------------
@@ -243,7 +302,7 @@ def _refuse_another_work_trees_root(finding: Optional[StoreFinding]) -> None:
 def _warning_lines(finding: Optional[StoreFinding]) -> list:
     """The ``!`` line a summary prints over a store a handoff would refuse — ONE line, the reason folded onto it
     (``console.on_one_line``); none without a finding."""
-    return [] if finding is None else [WARNING_LEAD_IN + on_one_line(finding.reason)]
+    return [] if finding is None else [EngineWarning(WARNING_LEAD_IN + on_one_line(finding.reason))]
 
 
 def _copy_lines(ctx: Context, finding: Optional[StoreFinding]) -> list:
@@ -256,7 +315,8 @@ def _copy_lines(ctx: Context, finding: Optional[StoreFinding]) -> list:
     owners = owners_a_handoff_uses(ctx.arc, copies, ctx.files_root, ctx.loaded_register)
     refusing, others = partition(copies, owners=owners)
     said = [WARNING_LEAD_IN + refusal_sentence(refusing)] if refusing else []
-    return [on_one_line(line) for line in [*said, *(f"! {warning}" for warning in warnings_of(others))]]
+    return [EngineWarning(on_one_line(line))
+            for line in [*said, *(f"! {warning}" for warning in warnings_of(others))]]
 
 
 def _copies_for_a_reader(ctx: Context) -> List[ConflictedCopy]:
@@ -303,14 +363,14 @@ def _fetch(args) -> str:
     """`--region`: the handoff's register (`--registry`, else the tracking root's) — never
     resume.yaml's `registry:`, or the base handed out here could be one the handoff cannot reproduce.
     The command line is read before the store refuses anything (as before step 3.2: two arcs named say so)."""
-    roots = resolve_roots(_project(args))
+    roots = _tracked_roots(args)
     registry_path = Path(args.registry) if args.registry else roots.registry
     arc = _arc_named(args)
     _refuse_a_fetch_under(_store_finding_for_a_reader(roots), roots=roots, registry_path=registry_path)
     return fetch_region(roots, registry_path, args.region, arc).render()
 
 
-def _render(args) -> str:
+def _render(args) -> Summary:
     roots, config_path = _resolve_paths(args)
     finding = _store_finding_for_a_reader(roots)  # ONCE per command, before anything loads (step 3.2)
     config = _load_resume_config(config_path, finding=finding)
@@ -319,13 +379,73 @@ def _render(args) -> str:
     ctx = _build_context(args, roots, loaded, _arc_named(args), finding=finding)
     unread = _unread_register_lines(roots, ctx.loaded_register)
     warning = [*unread, *_warning_lines(finding), *_copy_lines(ctx, finding)]
-    return _render_all(config, ctx, warning=warning) + "\n"
+    return Summary(roots, ctx.arc, _render_all(config, ctx, warning=warning))
+
+
+# ---- `--out` (step 4.2; AB-D37 (2)): the summary in a file, and where each part of it is --------------------
+
+#: ``--out`` beside ``--region``: refused before anything is read.
+OUT_WITH_REGION = "--out writes the summary to a file and --region prints one region: give one of them"
+
+
+class OutRefusal(Exception):
+    """``--out`` cannot do what the command line asks; the message says why."""
+
+
+def _out_file(summary: Summary) -> Path:
+    """Where ``--out`` writes ``summary``: ``<root>/local/resume.md``, ``resume-<arc>.md`` for an arc."""
+    return summary.roots.local / ("resume.md" if summary.arc is None else f"resume-{summary.arc}.md")
+
+
+def _written_out(summary: Summary) -> str:
+    """``--out``: ``summary`` written to its file — the very text the command prints without ``--out``, UTF-8 with LF
+    line ends on every platform (``fileio``), ``local/`` made when missing (never the tracking root itself) — and the
+    answer (``_out_answer``). A file that cannot be written is refused (``OutRefusal``), naming it."""
+    path = _out_file(summary)
+    try:
+        path.parent.mkdir(exist_ok=True)
+        fileio.write_text(path, summary.text)
+    except OSError as error:
+        raise OutRefusal(f"the summary could not be written to {path}: {error.strerror or error}") from error
+    return _out_answer(path, summary)
+
+
+def _out_answer(path: Path, summary: Summary) -> str:
+    """The file's path; its size in bytes and characters and its line count; each section's lines in the file and
+    its title; then the ``!`` lines the engine made, in the summary's order, repeated whole (``EngineWarning``;
+    C11: a region's line that starts with ``!`` is the author's text)."""
+    text = summary.text
+    size = f"{len(text.encode(fileio.ENCODING))} bytes, {len(text)} characters, {text.count(chr(10))} lines"
+    marked = [line for section in summary.sections for line in section.lines if isinstance(line, EngineWarning)]
+    rows = ["sections (their first and last line in the file, then the title):", *_section_rows(summary.sections)]
+    return "\n".join([str(path), size, *rows, *marked]) + "\n"
+
+
+def _section_rows(sections: Tuple[Section, ...]) -> List[str]:
+    """``first-last title`` for each section that holds a line, numbered as the file's lines are (from 1)."""
+    rows, first = [], 1
+    for section in sections:
+        count = sum(1 + line.count("\n") for line in section.lines)
+        if count:
+            rows.append(f"{first}-{first + count - 1} {section.title}")
+        first += count
+    return rows
+
+
+def _answer(args) -> str:
+    """What the command prints: one region (``--region``), the summary, or where ``--out`` wrote it."""
+    if args.out and args.region is not None:
+        raise OutRefusal(OUT_WITH_REGION)
+    if args.region is not None:
+        return _fetch(args)
+    summary = _render(args)
+    return _written_out(summary) if args.out else summary.text
 
 
 def _unread_register_lines(roots: Roots, register) -> list:
     """The ``!`` line of a register this checkout holds and does not read (``roots.unread_register_warnings``;
     AB-D33 (1)) — the summary's first; none when there is no such register."""
-    return [f"! {warning}" for warning in unread_register_warnings(roots, register)]
+    return [EngineWarning(f"! {warning}") for warning in unread_register_warnings(roots, register)]
 
 
 def main(argv=None) -> int:
@@ -333,9 +453,9 @@ def main(argv=None) -> int:
     args = _parse_args(argv)
     try:
         # write, not print: after its first line a fetch is the region byte for byte.
-        sys.stdout.write(_fetch(args) if args.region is not None else _render(args))
+        sys.stdout.write(_answer(args))
     except (RegistryError, ResumeConfigError, StepError, RootError, RegionFetchError, ArcSummaryRefusal,
-            ArcRefRefusal) as e:
+            ArcRefRefusal, OutRefusal) as e:
         print(f"st-resume: {e}", file=sys.stderr)
         return 2
     return 0

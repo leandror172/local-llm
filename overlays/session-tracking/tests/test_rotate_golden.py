@@ -4,7 +4,8 @@
 #
 # Every test asserts the WHOLE observable result with exact equality: exit code, stdout,
 # stderr, and the byte content of every file and directory under `.claude/` afterwards
-# (`tools/` excluded — it only holds the script under test). `test_rotate.py` keeps the older
+# (`tools/` excluded — it only holds the script under test; `handoff/` too — since step 4.2 it holds the register
+# that makes the fixture a tracked project, which `st-rotate` asks first). `test_rotate.py` keeps the older
 # substring contract tests; these goldens are what a port must reproduce.
 #
 # Implementation seam: `rotate` is parametrized over IMPLEMENTATIONS — the in-process Python port
@@ -48,11 +49,12 @@ class Outcome:
 
 
 def _snapshot(claude_dir: Path) -> Tree:
-    """Every path under .claude/ except tools/: files map to bytes, directories to DIR."""
+    """Every path under .claude/ except tools/ and handoff/ (the register that makes the project tracked, step 4.2):
+    files map to bytes, directories to DIR."""
     tree: Tree = {}
     for path in sorted(claude_dir.rglob("*")):
         rel = path.relative_to(claude_dir).as_posix()
-        if rel.split("/")[0] == "tools":
+        if rel.split("/")[0] in ("tools", "handoff"):
             continue
         tree[rel + "/" if path.is_dir() else rel] = DIR if path.is_dir() else path.read_bytes()
     return tree
@@ -98,10 +100,13 @@ def rotate(request, st_engine):
 
 
 def _layout(root: Path, log: bytes, archive: Optional[Tree] = None) -> None:
-    """Write .claude/session-log.md; create archive/ (with files) only when given."""
+    """Write .claude/session-log.md and the register; create archive/ (with files) only when given."""
     claude = root / ".claude"
     claude.mkdir()
     (claude / "session-log.md").write_bytes(log)
+    # a TRACKED project (step 4.2, AB-D37 (5), ruled 2026-12-17): st-rotate refuses one that holds no register
+    (claude / "handoff").mkdir()
+    shutil.copy(SCRIPT.parent / "registry.yaml", claude / "handoff" / "registry.yaml")
     if archive is not None:
         (claude / "archive").mkdir()
         for name, content in archive.items():

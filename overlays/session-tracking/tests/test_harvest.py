@@ -40,7 +40,15 @@ def _setup(tmp_path: Path) -> Path:
     script_path = tools_dir / "handoff-harvest.sh"
     shutil.copy(SCRIPT_SOURCE, script_path)
     script_path.chmod(0o755)
+    _track(tmp_path)
     return script_path
+
+
+def _track(tmp_path: Path) -> None:
+    """A TRACKED project (step 4.2, AB-D37 (5)): st-harvest refuses one that holds no register, though it reads none
+    without --arc. The overlay's own register, untracked by git: no commit holds it."""
+    (tmp_path / ".claude" / "handoff").mkdir(parents=True)
+    shutil.copy(SCRIPT_SOURCE.parent / "registry.yaml", tmp_path / ".claude" / "handoff" / "registry.yaml")
 
 
 def _git(tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -232,6 +240,7 @@ def test_port_writes_gits_stderr_verbatim_and_returns_its_code(tmp_path, monkeyp
     monkeypatch.setattr(harvest, "find_boundary", lambda repo_root: harvest.SubjectBoundary("abc123"))
     monkeypatch.setattr(harvest, "list_subjects", failing_list)
     out, err = io.StringIO(), io.StringIO()
+    _track(tmp_path)
 
     assert harvest.main(["--repo-root", str(tmp_path)], out=out, err=err) == 128
     assert (out.getvalue(), err.getvalue()) == ("", "fatal: x\n")

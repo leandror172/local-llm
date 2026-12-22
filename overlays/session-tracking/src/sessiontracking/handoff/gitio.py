@@ -152,10 +152,17 @@ class SubprocessGit:
         (parts,) = self._parts_below([path])
         return PurePosixPath(*self._as_git_holds(parts)).as_posix()
 
+    def uncommitted_lines(self, paths: Iterable) -> List[str]:
+        """``git status --porcelain``'s lines for the given ABSOLUTE paths — ONE process, git handed them as every
+        pathspec call hands them (``_pathspec_call``; AB-D29, AB-D31): one line per change git holds uncommitted at
+        or below one of them, untracked files included. Empty when none has any. A caller names the paths from these
+        lines (``paths_listed``)."""
+        result = self._run(self._pathspec_call(["status", "--porcelain"], paths))
+        return [line for line in result.stdout.split("\n") if line]
+
     def is_clean(self, paths: Iterable) -> bool:
         """True if none of the given absolute paths have uncommitted changes."""
-        result = self._run(self._pathspec_call(["status", "--porcelain"], paths))
-        return result.stdout.strip() == ""
+        return not self.uncommitted_lines(paths)
 
     def add(self, paths: Iterable) -> None:
         self._run(self._pathspec_call(["add"], paths))
@@ -365,6 +372,51 @@ class SubprocessGit:
 def _as_no_pattern(name: str) -> str:
     """``name`` as a git glob that matches that name alone (``glob.escape`` leaves the backslash, git's own escape)."""
     return glob.escape(name.replace("\\", "\\\\"))
+
+
+def porcelain_names(lines: Iterable[str]) -> List[str]:
+    """Every path ``git status --porcelain`` (v1) names in ``lines``, from the repository's top, as git spells it:
+    a line's ``XY <path>``, and both sides of a rename's or copy's ``<from> -> <to>``; a name git quoted unquoted
+    (``_unquoted``). A folder git lists whole keeps its ``/``."""
+    names: List[str] = []
+    for line in lines:
+        both = line[3:].split(" -> ") if {"R", "C"} & set(line[:2]) else [line[3:]]
+        names.extend(_unquoted(name) for name in both)
+    return names
+
+
+def _unquoted(name: str) -> str:
+    """``name`` as git printed it, its C-style quoting undone: git quotes a name holding a ``"``, a backslash, a
+    control character or (under ``core.quotePath``) a byte outside ASCII, the bytes as octal escapes."""
+    if not (len(name) > 1 and name[0] == name[-1] == '"'):
+        return name
+    escaped = name[1:-1].encode("utf-8").decode("unicode_escape")
+    return escaped.encode("latin-1").decode("utf-8", errors="surrogateescape")
+
+
+def paths_listed(paths: Sequence[Path], lines: Sequence[str], top: Path) -> List[Path]:
+    """Those of the ABSOLUTE ``paths`` — each at or below the repository's top ``top`` — that the lines of ONE
+    ``git status --porcelain`` over them all (``SubprocessGit.uncommitted_lines``) name, in ``paths``' order: a name
+    that IS the path, lies below it, or is a folder git lists whole above it — compared part by part, and in lower
+    case on a disk that ignores letter case (git spells a name as its index or the disk holds it).
+
+    Should the lines name none of them, git's own names, from ``top``: a change git listed is never named as none."""
+    fold = str.lower if ignores_letter_case(top) else str
+    names = [name.rstrip("/") for name in porcelain_names(lines)]
+    listed = [_folded(name.split("/"), fold) for name in names]
+    named = [path for path in paths
+             if any(_one_holds_the_other(_folded(relative_parts(path, top), fold), name) for name in listed)]
+    return named or [top / name for name in names]
+
+
+def _folded(parts: Iterable[str], fold) -> Tuple[str, ...]:
+    return tuple(fold(part) for part in parts)
+
+
+def _one_holds_the_other(one: Tuple[str, ...], other: Tuple[str, ...]) -> bool:
+    """Whether one path's parts begin the other's — the same path, or a folder and something below it."""
+    shorter = min(len(one), len(other))
+    return one[:shorter] == other[:shorter]
 
 
 def _listed_otherwise(files: Set[Path], listed: Sequence[Path]) -> Set[Path]:

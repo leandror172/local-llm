@@ -22,6 +22,13 @@ What a folder is decides what init does (``layout.classify_folder``):
 - anything else (a file, a repository with its git data inside, a non-empty folder that is no store,
   a ``.git`` file that is no pointer) → refused.
 
+**The setting is the whole clone's** (the user's ruling of 2026-12-21): init refuses a clone that tracks in-repo — this
+work tree's register, or, where the clone has no pointer yet, one ANOTHER work tree of the clone holds
+(``clone.worktrees``, already in hand: no branch is scanned and no process more). A pointer that is set already is read
+by every work tree, so a re-run, an adoption or a repoint asks nothing new (4.2-12). The refusal names the ways on,
+each the user's choice: removing that work tree, where git will, and setting the pointer by hand, which leaves the
+question unasked from any work tree (4.2-14).
+
 **Every refusal runs before the first change** (``plan``); then the steps run (``carry_out``) and
 **nothing is undone**: a step that fails reports what exists and the same command completes it — the
 steps converge, because a run stopped part-way leaves a state the next run reads as "a store with no
@@ -119,10 +126,11 @@ class InitFailed(Exception):
 @dataclass(frozen=True)
 class Clone:
     """The project: the work tree init runs for, its clone's common git dir, and every work tree of
-    the clone (main and linked)."""
+    the clone (main and linked); ``main`` is the one git lists first, which ``git worktree remove`` refuses."""
     top: Path
     common_dir: Path
     worktrees: Tuple[Path, ...]
+    main: Optional[Path] = None
 
     @property
     def name(self) -> str:
@@ -145,7 +153,7 @@ def find_clone(start: Path) -> Clone:
     common = (root / path_git_printed(_git(root, "rev-parse", "--git-common-dir"))).resolve()
     listed = [Path(line[len("worktree "):]) for line in _git(root, "worktree", "list", "--porcelain").splitlines()
               if line.startswith("worktree ")]
-    return Clone(root, common, tuple(dict.fromkeys([root, *listed])))
+    return Clone(root, common, tuple(dict.fromkeys([root, *listed])), listed[0] if listed else root)
 
 
 # ---- the plan: every refusal, before anything changes --------------------------------------------------
@@ -176,6 +184,7 @@ def plan(clone: Clone, external: Path, *, git_data: Optional[Path], fresh_histor
         _refuse_git_data_that_exists(external, decision.git_data)
     _refuse_a_clone_that_tracks_in_repo(clone, external, environ)
     pointer, old, warnings = _plan_pointer(clone, external)
+    _refuse_another_work_tree_that_tracks_in_repo(clone, external, pointer)
     return Plan(decision.action, external, decision.git_data, decision.runs_git_init, decision.first_commit,
                 decision.replaces, pointer, old, tuple(warnings + _environment_warnings(environ, external)),
                 decision.starter)
@@ -361,13 +370,46 @@ def _bytes_of(path: Path) -> Optional[bytes]:
 
 
 def _refuse_a_clone_that_tracks_in_repo(clone: Clone, external: Path, environ: Mapping[str, str]) -> None:
-    """Claude's choice, not yet ruled by the user (AB-D25): one function, so it is easy to revisit. In-repo is
-    either folder the lookup takes (``roots.in_repo_roots``; AB-D33): the register named is the one in use."""
+    """Ruled by the user, 2026-12-21 (Claude's choice since AB-D25). In-repo is either folder the lookup takes
+    (``roots.in_repo_roots``; AB-D33): the register named is the one in use."""
     registry = _register_in_repo(clone, environ)
     if registry.is_file():
         raise PointerRefusal(
             f"this clone tracks in-repo: {registry} exists. A pointer to {external} would send every st-* "
             f"command of this clone to a folder with no register; init does not move a repository's tracking.")
+
+
+def _refuse_another_work_tree_that_tracks_in_repo(clone: Clone, external: Path, pointer: str) -> None:
+    """The pointer is one setting for every work tree of the clone (the user's ruling of 2026-12-21): run from a work
+    tree older than the register, init would take the others' tracking from them. Asked only where the clone has NO
+    pointer yet: one that is set is already read by every work tree, so changing it takes nothing from them (4.2-12).
+    A work tree whose folder is gone holds nothing; one whose folder cannot be opened is refused in
+    ``roots.in_repo_roots``' words."""
+    if pointer != POINTER_SET:
+        return
+    others = ((tree, in_repo_roots(tree).registry) for tree in clone.worktrees if not same_folder(tree, clone.top))
+    tree, registry = next(((tree, found) for tree, found in others if found.is_file()), (None, None))
+    if registry is not None:
+        raise PointerRefusal(
+            f"another work tree of this clone tracks in-repo: {registry} exists. The pointer (git config "
+            f"{GIT_CONFIG_KEY}) is the whole clone's setting: naming {external}, it would send that work tree's st-* "
+            f"commands there too; init does not move a repository's tracking. {_the_ways_on(clone, tree, external)}")
+
+
+def _the_ways_on(clone: Clone, tree: Path, external: Path) -> str:
+    """What the user may do, each as their choice (4.2-14): remove ``tree`` — git keeps the main one, and a tree that
+    holds changes not committed or is locked — then run init again; and, whichever tree it is, set the pointer to
+    ``external`` by hand, then run init again: a pointer that names ``external`` already leaves the question above
+    unasked, so the second way runs from every work tree, the main one included."""
+    if clone.main is not None and same_folder(tree, clone.main):
+        removal = "That work tree is the clone's main one, which git does not remove."
+    else:
+        removal = (f"If that work tree is no longer needed, removing it is your choice — "
+                   f"`git -C \"{clone.top}\" worktree remove \"{tree}\"`, which git refuses while it holds changes not "
+                   f"committed or is locked — then run init again.")
+    return (f"{removal} To put the whole clone on {external} anyway, setting the pointer by hand is your choice — "
+            f"`git -C \"{clone.top}\" config --local {GIT_CONFIG_KEY} \"{external}\"` — then run init again; that "
+            f"work tree's st-* commands then read {external} too.")
 
 
 def _register_in_repo(clone: Clone, environ: Mapping[str, str]) -> Path:

@@ -373,7 +373,12 @@ def test_a_missing_file_is_refused_and_named(tmp_path, capsys):
 
 
 def test_a_missing_register_is_refused(tmp_path, capsys):
+    # Reversed by step 4.2 (AB-D37 (5)): no register where the lookup looks and no setting is a project that is NOT
+    # TRACKED, and the fetch says so — it said "File not found: <project>/.claude/handoff/registry.yaml". This folder
+    # lies in no git work tree, which is then the cause named (4.2-10, mend 3; 4.2-12).
     project = tmp_path / "project"
     project.mkdir()
     message = _refused(capsys, project, "--region", "current-status")
-    assert f"File not found: {project / '.claude' / 'handoff' / 'registry.yaml'}" in message
+    assert message == (
+        f"st-resume: {project} is not tracked: it is in no git work tree, and tracking needs one — run the command in "
+        f"a repository's work tree, or name one with `--repo-root`.\n")

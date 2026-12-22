@@ -129,9 +129,13 @@ class FakeGit:
         self.committed = None
         self.restored = None
 
+    def uncommitted_lines(self, paths):
+        """What `SubprocessGit.uncommitted_lines` answers: none when clean, else one modified line per path."""
+        paths = _absolute_only(paths)
+        return [] if self._clean else [f" M {path}" for path in paths]
+
     def is_clean(self, paths):
-        _absolute_only(paths)
-        return self._clean
+        return not self.uncommitted_lines(paths)
 
     def add(self, paths):
         self.added = _absolute_only(paths)
