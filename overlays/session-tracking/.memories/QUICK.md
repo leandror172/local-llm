@@ -277,9 +277,10 @@ state here since November. A compaction is owed; until then the newest bullets a
   ref, or in a staged run), T-222. `tests/test_tracking_folder_found.py` (140 tests, about 17 s), rows LF1–LF55. The
   kept probe: `.claude/local/session-arcs-phase3/tools/layout-probe.sh --part A|B|C|D --base <src> --crude <src>
   [--rows …]` — the same sequence under both folders, and which folder wins.
-- **`st-tracking install` (steps 4.1 + 4.6, slice M1; AB-D34, AB-D35) — LANDED 2026-12-17 (`5fbd461`), and NOT to be run on a real project before 4.2 and
-  4.3: the rules text and the `session-resume` skill it places are STAND-INS** (`assets/rules/`, `assets/skills/`), and the launcher of
-  this machine runs the checkout. `src/sessiontracking/install/`: `command` (the order of the questions, the exit table in its doc),
+- **`st-tracking install` (steps 4.1 + 4.6, slice M1; AB-D34, AB-D35) — LANDED 2026-12-17 (`5fbd461`), and still NOT to be run on a real project before 4.3,
+  nor at user level on this machine before 5.2: the rules text it places is a STAND-IN** (`assets/rules/`), and a user-level install
+  would replace the schema-1 `session-handoff` skill llm hands off with until 5.2 (it keeps a `.bak`); the two skills are the real
+  texts since 2026-12-23 (`assets/skills/`, AB-D40). The launcher of this machine runs the checkout. `src/sessiontracking/install/`: `command` (the order of the questions, the exit table in its doc),
   `harnesses` (THE table of paths, files and limits), `reads` (which files a harness READS; the rules placements, `recorded`, the check and
   the warnings all start from it), `placements`, `steps` (one comparison for check and install: what a check calls `same` an install
   leaves), `rules` (the block, imports, one reading of Markdown's code), `repository` (what git is asked; `next` names per file what is not
@@ -357,6 +358,13 @@ state here since November. A compaction is owed; until then the newest bullets a
   --external` refusing another work tree's in-repo register when the clone has no pointer yet (AB-D39). The engine's `!` lines are
   `resume/engine_warning.EngineWarning`. Tests the review asked for and nobody wrote are a task before 5.2. Suite 3531 / 23 skipped;
   table 1525 of 1525.
+- **Step 4.2's two texts PLACED 2026-12-23 (`67c8809`; AB-D40):** `assets/skills/session-handoff/SKILL.md` and
+  `session-resume/SKILL.md` are the real texts (frontmatter `name` and `description` alone). Before placing, each draft sentence was
+  FOLLOWED as worded against the landed engine (`.claude/local/session-arcs-phase3/reports/4.2-18-draft-texts-check.md`):
+  the stage takes the `--arc` and the `--amend` its draft was made with; an uncommitted tracking file only warns at the draft; the
+  entry needs `session_title`, `summary` and, outside an arc, `next`; a project file already in the index rides into an in-repo
+  handoff's commit (T-150). The texts are opaque bytes to the engine and to every test: no test reads their words.
+  Suite 3531 passed, 23 skipped, equal file by file to a base copy's; mutation table 1524 of 1525 in the whole run at ten workers — XU12 showed one test red beyond its set, once, and was caught by exactly its set in four re-runs on the candidate (three alone, one ten-wide with the 25 other rows of its test file) and one on the base copy; the cause was not found, a row's log keeping no pytest output.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).
