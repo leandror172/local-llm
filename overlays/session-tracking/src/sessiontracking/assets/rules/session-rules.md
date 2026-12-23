@@ -1,11 +1,7 @@
-## Resuming Multi-Session Work
+## Sessions across days
 
-**On session start:** run `.claude/tools/resume.sh` — outputs current status, last session's Next, the pre-session reading guide, key files, active decisions, and recent commits in ~80-100 lines.
-**What it prints is config, not code.** Edit `.claude/resume.yaml` to reorder, retitle, filter, or add sections. A `region:` step names a role in the handoff register, so renaming a `ref:KEY` updates both what resume reads and what the handoff writes, in one edit. Use a `run:` step for anything the overlay does not model.
-For deeper context: `ref-lookup.sh current-status` | `ref-lookup.sh active-decisions` | `ref-lookup.sh quick-pointers` | `ref-lookup.sh user-prefs`
-**Knowledge index:** `.claude/index.md` maps every topic to its file location. [ref:resume-steps]
+Session-tracking keeps a project's work across sessions, through the `st-*` commands and two skills.
 
-## Workflow Rules (HARD REQUIREMENTS)
-
-1. **DO NOT proceed to the next phase automatically** — Always wait for explicit user permission
-2. **Step-by-step configuration** — Build config files incrementally, explaining each setting
+- When the user asks to resume, continue or pick up earlier work, or names an arc (a named line of work), use the `session-resume` skill. When they wrap up, use `session-handoff`.
+- When you reach for one of them and the skill is not installed, an `st-*` command is not found, or it says the project is not tracked: tell the user and go on without it. Do not install anything or start tracking unless they ask.
+- Record a session's work with `session-handoff`, not by editing the tracking files. `resume.yaml` and `handoff/registry.yaml` are configuration: edit them when the user asks. A tracking file changed by hand must be committed before the next handoff: tell the user.

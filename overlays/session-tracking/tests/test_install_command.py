@@ -770,8 +770,14 @@ def and_a_skill_in_crlf(world: World) -> None:
 
 
 def and_the_block_edited(world: World) -> None:
+    """One word changed in the MIDDLE of the installed block, taken from the rules text and standing once in the block
+    (so in no marker): a check that compares the block's first lines alone, or its last ones, is caught."""
     installed_in_a_new_repository(world)
-    renamed(world, "AGENTS.md", "resume.sh", "resume.SH")
+    words = [word for word in RULES_TEXT.split() if word.isalpha() and BLOCK.count(word) == 1]
+    assert words, "the rules text holds no word that stands once in its block"
+    word, lines = words[len(words) // 2], RULES_TEXT.strip().splitlines()
+    assert word not in f"{lines[0]}\n{lines[-1]}", f"no line between the rules text's first and last holds {word!r}"
+    renamed(world, "AGENTS.md", word, f"{word}-edited")
 
 
 def and_a_shared_block_renamed_away(world: World) -> None:
