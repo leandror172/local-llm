@@ -277,10 +277,10 @@ state here since November. A compaction is owed; until then the newest bullets a
   ref, or in a staged run), T-222. `tests/test_tracking_folder_found.py` (140 tests, about 17 s), rows LF1–LF55. The
   kept probe: `.claude/local/session-arcs-phase3/tools/layout-probe.sh --part A|B|C|D --base <src> --crude <src>
   [--rows …]` — the same sequence under both folders, and which folder wins.
-- **`st-tracking install` (steps 4.1 + 4.6, slice M1; AB-D34, AB-D35) — LANDED 2026-12-17 (`5fbd461`), and still NOT to be run on a real project before 4.3,
-  nor at user level on this machine before 5.2: the rules text it places is a STAND-IN** (`assets/rules/`), and a user-level install
-  would replace the schema-1 `session-handoff` skill llm hands off with until 5.2 (it keeps a `.bak`); the two skills are the real
-  texts since 2026-12-23 (`assets/skills/`, AB-D40). The launcher of this machine runs the checkout. `src/sessiontracking/install/`: `command` (the order of the questions, the exit table in its doc),
+- **`st-tracking install` (steps 4.1 + 4.6, slice M1; AB-D34, AB-D35) — LANDED 2026-12-17 (`5fbd461`), and still NOT to be run at user level on this machine
+  before 5.2: a user-level install would replace the schema-1 `session-handoff` skill llm hands off with until then** (it keeps a
+  `.bak`). The rules text and the two skills are the real texts since 2026-12-23 (`assets/rules/`, `assets/skills/`; AB-D40,
+  AB-D41). The launcher of this machine runs the checkout. `src/sessiontracking/install/`: `command` (the order of the questions, the exit table in its doc),
   `harnesses` (THE table of paths, files and limits), `reads` (which files a harness READS; the rules placements, `recorded`, the check and
   the warnings all start from it), `placements`, `steps` (one comparison for check and install: what a check calls `same` an install
   leaves), `rules` (the block, imports, one reading of Markdown's code), `repository` (what git is asked; `next` names per file what is not
@@ -359,12 +359,24 @@ state here since November. A compaction is owed; until then the newest bullets a
   `resume/engine_warning.EngineWarning`. Tests the review asked for and nobody wrote are a task before 5.2. Suite 3531 / 23 skipped;
   table 1525 of 1525.
 - **Step 4.2's two texts PLACED 2026-12-23 (`67c8809`; AB-D40):** `assets/skills/session-handoff/SKILL.md` and
-  `session-resume/SKILL.md` are the real texts (frontmatter `name` and `description` alone). Before placing, each draft sentence was
+  `session-resume/SKILL.md` are the real texts (frontmatter `name` and `description` alone). The handoff text gained one sentence
+  the same day (AB-D41 (2)): a project that is not tracked — say so and stop, start no tracking unasked. Before placing, each draft sentence was
   FOLLOWED as worded against the landed engine (`.claude/local/session-arcs-phase3/reports/4.2-18-draft-texts-check.md`):
   the stage takes the `--arc` and the `--amend` its draft was made with; an uncommitted tracking file only warns at the draft; the
   entry needs `session_title`, `summary` and, outside an arc, `next`; a project file already in the index rides into an in-repo
   handoff's commit (T-150). The texts are opaque bytes to the engine and to every test: no test reads their words.
   Suite 3531 passed, 23 skipped, equal file by file to a base copy's; mutation table 1524 of 1525 in the whole run at ten workers — XU12 showed one test red beyond its set, once, and was caught by exactly its set in four re-runs on the candidate (three alone, one ten-wide with the 25 other rows of its test file) and one on the base copy; the cause was not found, a row's log keeping no pytest output.
+- **Step 4.3's rules text PLACED 2026-12-23 (`b1fa62f`; AB-D41), reworded after its draft was measured by running, by reading,
+  and cross-checked** (`.claude/local/session-arcs-phase3/reports/4.3-0-crosscheck.md` § 5 = the facts; `4.3-0-run-report.md`, `4.3-0-read-report.md`). The DRAFT was false as
+  worded on who writes the tracking files and on the skills it names, in a clone under another home; incomplete on where the files are.
+  The handoff skill HAD no "not tracked" sentence (it has one now, AB-D41 (2)): followed literally, the refusal's advice installed
+  tracking in a repository nobody asked to track. An older block, the stand-in's or v11's, is replaced where it stands and the bytes around it stay.
+  **The rules text was NOT opaque to the tests as the two skills are:** `test_install_command.py`'s `and_the_block_edited` renamed
+  the literal `resume.sh`, so a text without that word reddened `the-block-by-its-whole-text` (run: 3530 passed, 1 failed on a crude
+  copy) and drifted the rows of that file whose set lacks it — MENDED with the landing: `and_the_block_edited` takes its word from
+  the text it is given, the middle one of those that stand once in the block, so **no test names a word of the rules text any
+  more**. A rewording that puts that word on the text's first or last line (one very long last line) fails the case, in a
+  sentence that says so. Suite 3531 passed, 23 skipped, equal file by file to a base copy's; mutation table 1525 of 1525, run whole after the last change.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).

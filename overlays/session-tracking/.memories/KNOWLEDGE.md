@@ -598,6 +598,16 @@ adopted verbatim from the LTG split: flip from editable path install to a publis
 only when (a) working from a machine without this checkout, or (b) the first external
 adopter appears. G/H remain long-term targets.
 
+**Where the rules paragraph and the skills are read is not one answer** (step 4.3's measurement, 2026-12-23: Codex run with
+`codex debug prompt-input`, twice by one agent and rebuilt by a second; Claude Code READ from `install/reads.py` and the saved
+pages, never run). In-repo at user level — `--level`'s default — the paragraph is in the project's rules file and the skills at
+home: in every other folder of that home the skills are listed WITHOUT the paragraph, and a clone under another home gets the
+paragraph and neither skill. In-repo at project level both travel together. Zero-footprint: both, in every folder of the home,
+tracked or not; an in-repo project of such a home reads the paragraph twice. Installed for `codex` alone, Claude Code reads the
+paragraph through `AGENTS.md` and has no skill (read). A branch from before the install and the store's OWN folder answer "not
+tracked" though the project is tracked. Ruled 2026-12-23 (AB-D41 (2)): a sentence a reader needs where a project
+is not tracked belongs in the SKILL's text, not only in the paragraph — the handoff skill has it now, as the resume skill had. (`.claude/local/session-arcs-phase3/reports/4.3-0-run-report.md` § 2, `4.3-0-crosscheck.md` § 2.1, § 2.10.)
+
 Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.md`;
 `overlays/session-tracking/README.md`.
 <!-- /ref:session-tracking-distribution -->
@@ -1044,6 +1054,11 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   Codex reads an `AGENTS.override.md` INSTEAD of `AGENTS.md` in the same folder, and cuts project docs past 32 KiB; with `CODEX_HOME` set
   it reads only `$CODEX_HOME/AGENTS.md`, and does not start when that folder is missing. Documented, not run: Claude Code reads a
   project's `AGENTS.md` only while no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is there — making one silences it.
+  The 32 KiB cap counts PROJECT docs alone (4.3-0, run twice by one agent with two controls): a user-level `AGENTS.md` of 40,000
+  bytes arrives whole and takes nothing from the project's share; a project file of 40,000 is cut at the cap with or without it,
+  and nothing is printed. Documented on the pages saved 2026-12-16, not run: Claude Code strips block-level HTML comments from a
+  rules file before the text reaches its model, so the overlay's two marker lines are invisible to it and plain text to Codex's;
+  home skills are not read in cloud sessions, so an in-repo block there names skills the session lacks.
 - **git that gives no answer is not "no repository"** (same): `rev-parse` also fails with git off `PATH`, on a repository of another owner,
   an unknown format, a broken `.git`. Ask the DISK whether a `.git` lies at or above, and refuse in git's own words.
 - **A sentence about the repository is asked of git, not remembered from the run** (same): a `next` built from what THIS run wrote forgets
@@ -1100,6 +1115,28 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   is set, every work tree reads through it, so a repoint moves nothing away from one that tracks in-repo (4.2-11b, measured).
 - **Mends that look free one at a time move each other's rows** (T-171): all of `src/` first, then all the tests, then
   every set derived again — and a late change of `src/` means the whole table once more.
+- **Eight commands beside `st-handoff` write below the tracking root** (4.3-0, each run and the root's bytes compared before and
+  after): `st-tracking install` and `init` (the first five files), `st-arc start` / `adopt` / `bind` / `close`, `st-resume --out`
+  (`local/`), `st-rotate` (schema 1 only). `sessions/` is `st-handoff`'s alone; no command writes `resume.yaml` or the register
+  once made, and both open with "This file is yours". A hand edit is accepted once committed; uncommitted, it stops the stage only
+  when the payload writes that file. A sentence that says "written by `st-handoff`, not by hand" is false.
+- **`git config sessiontracking.root` is not the engine's question** (4.3-0): the engine reads the clone's setting with `--local`.
+  A value in the user's global git config is printed by the bare command and ignored by the engine ("is not tracked"). In a text
+  or a message write `git config --local sessiontracking.root`, or name `st-resume --out`, which prints the place it used.
+- **A replaced rules block takes with it what a user wrote inside it** (4.3-0, read and re-read): `with_block` replaces everything
+  between the two markers, a rules file gets no `.bak` (only a skill does), and the answer says `replace_block` and nothing of what
+  was there. latent-topic-graph's v11 block holds a third rule of the user's (its refresh never chained with a commit): the
+  canonical statement is in that repository's `.memories/KNOWLEDGE.md`, but the block's copy is the one every session loads.
+  Compare each v11 block with the v11 section before step 5.2 and 5.4, and stop where they differ.
+- **A test that is red with no mutation drifts every row of its file, not one** (4.3-0; rows IN13 and IN12 run): the table
+  compares whole red sets and makes no run without a mutation first, so a row whose set lacks that test prints DRIFT and one
+  whose set holds it still prints "caught", for the wrong reason. Before placing a changed asset: grep the tests for its words,
+  and run the suite on a crude copy — the grep alone was read past once (`resume.sh` in `test_install_command.py`).
+- **A fixture that edits "somewhere in a text" says WHERE, or a mend moves what the test sees** (step 4.3's build): when
+  `the-block-by-its-whole-text` took its word from the text instead of a literal, the FIRST word left it green under a check that
+  compares the block's first lines alone, and the LAST one is blind to a check of its last line alone; the literal had caught
+  both, and the middle word does too. The sampled mutation rows were caught under all three. When a fixture's input is
+  re-derived, try the partial drifts the test's NAME claims to catch, from both ends, on the old fixture and on the new one.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
