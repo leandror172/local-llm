@@ -461,6 +461,22 @@ five repositories against a two-run and two changed-engine controls, but for arg
 whole table runs only after the LAST change of `src/` — a run of 599 rows on the copy before was stopped and restarted; a queue of one
 job per row and per test file, slowest first, ran 1525 rows in 86 minutes. Next: step 4.2's two texts (the skills), on the user's word.
 
+Session 167 (2026-12-22 → 2026-12-23): **Session-arcs — steps 4.2 and 4.3 BUILT and pushed: the two skill texts (`67c8809`; AB-D40)
+and the rules text (`b1fa62f`; AB-D41)**, on `feat/session-arcs`. Each draft was FOLLOWED as worded against the landed engine before
+it was placed. The skills' drafts, by the main session in six scratch worlds: of 30 sentences 3 were false as worded (the stage needs
+the `--arc` and `--amend` its draft was made with; a project file already in the index rides into the handoff's commit) and 5
+incomplete or misleading. The rules draft, by three Opus agents — one RAN it, one READ the code, a third checked them against each
+other: "written by `st-handoff`, not by hand" was false (eight other commands write below the tracking root), and **under the default
+install the paragraph and the skills are read apart** — so the handoff skill gained its own "not tracked: say so and stop" (followed
+literally, the refusal's advice had installed tracking in a repository nobody asked to track). A fourth agent built 4.3; none was
+stopped. Suite 3531 passed, 23 skipped; mutation table 1524 of 1525 for 4.2 (XU12 drifted once under ten workers and was clean on
+every re-run: T-235) and 1525 of 1525 for 4.3. **Carried:** a text is checked by following it, then in the other direction (what the
+old text said that nothing says now); a stop rule told to the user binds when it fires, so it is asked for BEFORE the long run
+(AB-D41 (4)); a crude suite run named the one fixture a grep had printed and I had read past; a fixture re-derived from a text is
+tried under the partial drifts its test's name claims to catch, from both ends. **Do not run `st-tracking install` at user level on
+this machine before 5.2** — it would replace the handoff skill llm hands off with. Next: the `--verify` part of slice M2, on the
+user's word; then 5.1, 5.2. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
