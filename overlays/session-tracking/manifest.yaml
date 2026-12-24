@@ -89,6 +89,15 @@ merge_sections:
     file: sections/claude-md-session-rules.md
     merge_hint: "insert near the top of the file, after any ref-indexing overlay section if present, before project-specific rules"
 
+# This overlay's own code serves the v11 layout alone: a schema-1 register in `.claude/`, or v11
+# tracking files and no register. In any other checkout (`.tracking/`, a store a setting names, a
+# schema-2 register, a new repository) `--verify` prints this command's own `--check` as report
+# rows, and an install, `--dry-run`, `--stage` and `--apply-plan` are refused, writing nothing and
+# naming the command (AB-D34 (4), AB-D42). Without this key an overlay is installed anywhere, and
+# the package is never imported for the question. Not part of what is installed: `version:` stays.
+other_layouts:
+  served_by: st-tracking install
+
 agent_targets:
   claude-code:
     tools_dir: .claude/tools

@@ -740,8 +740,9 @@ def _verify_locators(manifest: dict, overlay_dir: Path, target_root: Path) -> in
 
     api = _load_register_api(overlay_dir)
     if api is None:
-        record("SKIP", spec["register"], "locator contract unchecked — register package not importable")
-        return 0
+        # A contract nobody checked is not one that holds: it gates (AB-D42 (7)).
+        record("BROKEN", spec["register"], "locator contract unchecked — register package not importable")
+        return 1
     load_register, locate, LocatorError = api
 
     try:
