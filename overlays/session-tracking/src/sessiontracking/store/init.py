@@ -578,9 +578,11 @@ def _copies_to_leave_out(folder: Path) -> Tuple[Sequence[ConflictedCopy], Tuple[
 
 def _commit_everything_but(copies: Sequence[ConflictedCopy], folder: Path) -> int:
     """Stage every file the folder holds that is not ignored, ``copies`` aside, and commit them — the fresh
-    history; how many they are. (``icase``: the register may spell a folder in another letter case than the disk.)"""
+    history; how many they are. (``icase``: the register may spell a folder in another letter case than the disk.
+    ``--no-literal-pathspecs``: under an inherited ``GIT_LITERAL_PATHSPECS=1`` git reads the exclude as a file's
+    NAME and the ``add`` dies — cloud review U4.)"""
     left_out = [f":(top,exclude,icase,literal){copy.path.relative_to(folder).as_posix()}" for copy in copies]
-    _git(folder, "add", "--all", "--", ".", *left_out)
+    _git(folder, "--no-literal-pathspecs", "add", "--all", "--", ".", *left_out)
     count = len([name for name in _git(folder, "ls-files", "-z").split("\0") if name])
     _git(folder, "commit", "-q", "-m", FRESH_SUBJECT.format(count=count))
     return count

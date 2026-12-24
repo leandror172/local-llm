@@ -109,7 +109,8 @@ def run_handoff(
         staged = True
         git.commit(_commit_message(session_number, payload, amend=amend))
     except Exception as exc:
-        # Only a STAGED archive is known to git; naming an untracked one aborts the whole restore.
+        # The archive is among commit_paths only while it holds a file (`_holds_a_file`), and only once
+        # STAGED is it known to git: naming a folder git does not know aborts the whole restore.
         undo = commit_paths if staged else _absolute(repo_root, touched)
         undo_failure = _roll_back(git, undo, roots.archive, archived_before)
         if undo_failure:
@@ -329,9 +330,18 @@ def _roll_back(git, paths: List[Path], archive: Path, archived_before: set) -> s
 
 def _commit_paths(repo_root: Path, roots: Roots, touched: List[str]) -> List[Path]:
     paths = _absolute(repo_root, touched)
-    if roots.archive.exists():
+    if _holds_a_file(roots.archive):
         paths.append(roots.archive)   # follows the TRACKING root; the adapter roots it at the store
     return paths
+
+
+def _holds_a_file(folder: Path) -> bool:
+    """Whether ``folder`` holds a file, at any depth — the one case in which it is named to git (cloud
+    review U1). Rotation makes the archive folder before it knows whether anything rotates, and an EMPTY
+    folder is a path git does not know: ``git add`` dies on it where the path carries letter-case magic
+    (the handoff failed there), and a restore to HEAD aborts whole where it does not. Asked of the DISK,
+    not of git: a folder whose only file git ignores still answers yes, and that handoff fails as it did."""
+    return any(each.is_file() for each in folder.rglob("*"))
 
 
 def _commit_message(session_number: int, payload: HandoffPayload, *, amend: bool = False) -> str:

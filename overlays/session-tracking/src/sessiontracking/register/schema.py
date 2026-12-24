@@ -62,8 +62,10 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 SUPPORTED_REGISTER_SCHEMAS = (1, 2)
 SCOPES = ("shared", "arc")
 ARC_SEGMENT = "{arc}"
-#: Characters one folder name may not contain: path separators, a drive colon, template braces.
-_NOT_IN_ARC_NAME = frozenset("/\\:{}")
+#: Characters one folder name may not contain: path separators, a drive colon, template braces — and the
+#: three git reads as a PATTERN in a path it is handed (``*``, ``?``, ``[``): an arc named ``w?rk`` reached
+#: the files of ``w0rk`` beside it (cloud review U3). ``*`` and ``?`` are no file name on a Windows disk either.
+_NOT_IN_ARC_NAME = frozenset("/\\:{}*?[")
 #: An arc's metadata file, directly inside its folder.
 ARC_FILE = "arc.yaml"
 #: Schema-1 roles schema 2 has no use for: each session is an entry file, and there is no log header.
@@ -157,7 +159,7 @@ def parse_layout(raw: object, *, source: str) -> Layout:
         if not _is_one_folder_name(value):
             raise RegistryError(
                 f"{where}: {key} must be one folder name (text; not empty, no surrounding spaces, "
-                f"not '.' or '..', and none of / \\ : {{ }}), got {type(value).__name__} {value!r} — "
+                f"not '.' or '..', and none of / \\ : {{ }} * ? [), got {type(value).__name__} {value!r} — "
                 f"quote it if YAML read it as something else")
     layout = Layout(**raw)
     if layout.arcs.casefold() == layout.sessions.casefold():
@@ -430,5 +432,5 @@ def _require_arc_name(arc: object) -> None:
     if not _is_one_folder_name(arc):
         raise RegistryError(
             f"arc name {arc!r} must be one folder name: not empty, no surrounding spaces, not '.' "
-            f"or '..', and none of / \\ : {{ }} or control characters"
+            f"or '..', and none of / \\ : {{ }} * ? [ or control characters"
         )

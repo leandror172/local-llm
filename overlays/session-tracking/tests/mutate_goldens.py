@@ -1616,6 +1616,79 @@ DM_LOOKS = "test_a_code_commit_whose_subject_looks_like_a_handoffs_is_named_exac
 DM_LOOKS_BY_FILES = _ids(DM_LOOKS, "on-an-arc", "external")
 
 
+# ---- T-232, ground A (agent T-232-1A): tests/test_handoff_draft_pins.py, tests/test_gitio_names.py ----
+PA_PINS, PA_NAMES = "test_handoff_draft_pins.py", "test_gitio_names.py"
+PA_BULLETS = "test_what_was_done_lists_every_commit_harvest_credits_the_newest_first"
+PA_NOTES = "test_the_json_carries_what_harvest_said_beside_its_list"
+PA_AFTER = "test_after_a_handoff_the_seed_starts_at_its_commit"
+PA_UNBORN = "test_a_branch_with_no_commit_still_gets_its_draft_with_gits_own_words"
+PA_NO_SEED = "test_an_amends_draft_names_no_seed"
+PA_ORDER = "test_on_an_arc_the_arcs_own_regions_come_before_the_shared_ones"
+PA_SPANS = "test_each_section_spans_from_its_role_line_to_the_line_before_the_next"
+PA_BYTES = "test_the_json_counts_the_drafts_bytes_not_its_characters"
+PA_NEXT_ID = "test_the_next_task_id_is_one_past_the_highest_not_the_first_free"
+PA_SIDE_BY_SIDE = "test_an_arcs_draft_and_one_outside_any_arc_lie_side_by_side"
+PA_CLEAN = _ids("test_a_draft_of_a_clean_world_and_its_stage_warn_of_nothing", *DR_LAYOUTS)
+PA_ALONE = "test_a_draft_warns_of_an_uncommitted_session_or_record_though_no_region_lives_there"
+PA_FILE_GONE = "test_each_region_whose_file_is_gone_is_left_out_by_its_role_and_its_file"
+PA_LEADS_OUT = "test_a_tracking_path_that_leads_out_of_the_repository_is_said_by_the_draft"
+PA_ONE_EDIT = "test_an_edited_draft_is_refused_for_its_edit_and_for_nothing_else"
+PA_SPACES = _ids("test_a_task_block_of_spaces_alone_is_left_out", "in-repo", "arc")
+PA_LAST = "test_an_untouched_last_region_counts_as_left_as_it_was_only_past_two_blank_lines"
+PA_SECOND = "test_the_second_of_two_sessions_on_one_arc_is_told_the_fetch_takes_the_arc"
+PA_RUN_FOLDER = "test_a_stage_refused_over_an_uncommitted_file_leaves_its_whole_reason_and_the_whole_payload"
+PA_NO_RUN_FOLDER = "test_a_payload_refused_by_its_own_text_leaves_no_run_folder_in_the_clone_of_a_store"
+PA_NO_TRACE = "test_a_draft_refused_off_its_arcs_branch_leaves_no_file_and_no_folder"
+PA_UNQUOTED = _ids("test_a_name_git_quoted_is_read_as_the_disk_spells_it", "a-letter-outside-ascii", "a-double-quote",
+                   "a-tab")
+PA_NEVER_NONE = "test_a_change_git_listed_is_never_named_as_none"
+PA_INSIDE = _ids("test_a_name_inside_a_path_asked_or_around_it_is_that_paths", "a-file-below-the-folder-asked",
+                 "a-folder-git-lists-whole-above-the-file-asked")
+PA_CASE = "test_a_name_in_another_case_is_the_path_asked_only_where_the_disk_says_so"
+#: The rows-only decisions: existing tests that see one, by the cases that do.
+PA_SINCE_ALL = _ids(DM_SINCE, "another-branch-in-repo", *(
+    f"{move}-{layout}" for layout in DM_LAYOUTS
+    for move in ("nothing", "a-code-commit", "the-last-commit-amended", "a-rebase", "a-reset", "another-handoff-credited-it")))
+PA_HAND_ALL = _ids(DM_HAND, "outside-an-arc", "on-an-arc", "on-an-arc-whose-record-is-orphaned")
+PA_LOOKS_ALL = _ids(DM_LOOKS, "on-an-arc", "external", "outside-an-arc", "on-an-arc-whose-record-is-orphaned")
+PA_NOT_LISTED = "test_a_history_git_cannot_list_is_a_warning_and_the_run_is_staged"
+PA_UNEDITED_IN_REPO = _ids("test_a_draft_staged_unedited_is_refused_and_filled_commits_leaving_every_region_file_as_it_was",
+                           "in-repo", "arc")
+PA_TASK_FILE_GONE = _ids("test_an_amend_with_no_task_block_is_drafted_while_a_task_can_be_checked_off", "the-file-gone-arc",
+                         "the-file-gone-external")
+PA_REPLACED = "test_a_second_draft_over_an_untouched_one_replaces_it_and_says_so"
+PA_TWO_NAMES = "test_the_two_draft_names_are_never_taken_for_a_conflicted_copy_while_a_planted_one_is"
+PA_OTHER_KIND = "test_a_draft_staged_as_the_other_kind_is_refused_in_one_sentence_whose_stage_runs_as_printed"
+PA_EDITED_ON_AN_ARC = _ids("test_with_an_edited_draft_there_a_missing_payload_names_that_file_and_its_stage", "arc", "external")
+PA_CUT_ON_AN_ARC = _ids("test_a_handoffs_draft_cut_down_to_its_task_block_is_staged_as_the_amend_it_is", "arc", "external")
+
+
+# ---- the cloud review's mends (slice A of PR 95; 2026-12-24) — test_cloud_review_mends.py -------------------------
+CR_TESTS = "test_cloud_review_mends.py"
+CR_ORCHESTRATOR = "src/sessiontracking/handoff/orchestrator.py"
+CR_GITIO = "src/sessiontracking/handoff/gitio.py"
+CR_INIT = "src/sessiontracking/store/init.py"
+CR_SCHEMA = "src/sessiontracking/register/schema.py"
+CR_KEYS = "src/sessiontracking/arcs/keys.py"
+CR_FIRST = _ids("test_a_first_handoff_commits_whatever_its_archive_folder_holds", "no-archive-folder",
+                "an-empty-archive-folder", "an-archive-holding-an-empty-folder")
+CR_ROTATES = _ids("test_a_handoff_that_rotates_into_an_archive_with_no_file_commits_what_it_rotated",
+                  "ignores-letter-case", "tells-letter-case-apart")
+CR_REFUSED = _ids("test_a_commit_refused_over_an_empty_archive_leaves_the_tracking_files_as_they_were",
+                  "ignores-letter-case", "tells-letter-case-apart")
+CR_KEY = "test_a_key_the_tracked_text_spells_is_refused_whatever_the_session_inherits"
+CR_FRESH = "test_a_fresh_history_leaves_a_conflicted_copy_out_whatever_the_session_inherits"
+CR_INHERITS = ("with-literal-pathspecs-inherited", "with-nothing-inherited")
+CR_ARC = "test_an_arc_is_not_named_with_a_character_git_reads_as_a_pattern"
+CR_LAYOUT = "test_a_registers_layout_names_no_folder_with_a_character_git_reads_as_a_pattern"
+CR_BRACKET_ALONE = {"test_a_closing_bracket_alone_is_still_a_name"}
+
+
+def _cr_named(character: str) -> set:
+    """The tests that name a folder with ``character`` (`a-star`, `a-question-mark`, `a-bracket`)."""
+    return _ids(CR_ARC, f"start-{character}", f"adopt-{character}") | _ids(CR_LAYOUT, character)
+
+
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -2965,9 +3038,9 @@ MUTATIONS = [
     ("AK16 a file beside the arc folders is read as one", GITIO,
      " if mode == _TREE_MODE]", "]", {KR_FOLDERS}, KT),
     ("AK17 binary files are grepped", GITIO,
-     '"git", "grep", "-z", "-n", "--no-column", "-I", ', '"git", "grep", "-z", "-n", "--no-column", ', {K_SCAN, K_GPT}, KT),
+     '"grep", "-z", "-n", "--no-column", "-I", ', '"grep", "-z", "-n", "--no-column", ', {K_SCAN, K_GPT}, KT),   # re-anchored by the U4 mend (a flag stands before `grep`)
     ("AK18 untracked files are grepped", GITIO,
-     '             "--", ":/"],', '             "--untracked", "--", ":/"],', {K_SCAN, K_GPT}, KT),
+     'pattern, "--", ":/"],', 'pattern, "--untracked", "--", ":/"],', {K_SCAN, K_GPT}, KT),   # re-anchored by the U4 mend (the line was reflowed)
     ("AK19 an ambiguous object is read as a header", GITIO,
      "        if header.rsplit(\" \", 1)[-1] in _NOT_FOUND:\n", '        if header.endswith(" missing"):\n',
      {"test_a_missing_or_ambiguous_object_is_none_and_keeps_its_place"}, KT),
@@ -5033,7 +5106,8 @@ MUTATIONS = [
      _ids(CF_SEARCH_REFUSES, "not-utf-8"), TCC),
     # ---- T-201: a fresh history leaves conflicted copies out (test_fresh_history_copies.py) ----
     ("FH1 a fresh history commits the copies too", STORE_INIT,
-     '    _git(folder, "add", "--all", "--", ".", *left_out)\n', '    _git(folder, "add", "--all")\n',
+     '    _git(folder, "--no-literal-pathspecs", "add", "--all", "--", ".", *left_out)\n',
+     '    _git(folder, "--no-literal-pathspecs", "add", "--all")\n',   # re-anchored by the U4 mend
      FH_LEFT_OUT | {FH_STILL_SAID, FH_AGAIN, FH_LETTER_CASE}, TFH),
     ("FH2 the copies are left out without a word", STORE_INIT,
      "planned.warnings + made.warnings, ", "planned.warnings, ",   # re-anchored by row 4.7 (`made`)
@@ -7225,6 +7299,321 @@ MUTATIONS = [
     ("XS58 the removal's caveat leaves out a locked work tree", STORE_INIT,
      "changes not \"\n                   f\"committed or is locked", "changes not \"\n                   f\"committed",
      XW_REMOVED | XW_GIT_KEEPS | XW_CLEARED, TXW),
+    # ---- agent T-232-1A: the draft's ground of the 4.2 review's gaps (T-232, ground A) ----
+    # a decision no test saw: a test of ours, then its row
+    ("PA1 the bullets are not newest first (D2 b)", DRAFT_PY,
+     "    subjects = seeded_subjects(seed)\n",
+     "    subjects = seeded_subjects(seed)[::-1]\n",
+     {PA_BULLETS}, PA_PINS),
+    ("PA2 the draft credits the newest commit alone (D2 c)", DRAFT_PY,
+     "    subjects = seeded_subjects(seed)\n",
+     "    subjects = seeded_subjects(seed)[:1]\n",
+     {PA_BULLETS}, PA_PINS),
+    ("PA3 the JSON leaves out what harvest said (D2 e)", DRAFT_PY,
+     "\"notes\": list(seed.notes)",
+     "\"notes\": []",
+     {PA_NOTES, PA_UNBORN}, PA_PINS),
+    ("PA4 the JSON names no boundary outside an arc (D2 d)", DRAFT_PY,
+     "{\"boundary\": seed.boundary, ",
+     "{\"boundary\": None, ",
+     {PA_AFTER}, PA_PINS),
+    ("PA5 the shared regions come before the arc's (D3 a)", DRAFT_PY,
+     "key=lambda item: item[1].get(\"scope\") != \"arc\")",
+     "key=lambda item: item[1].get(\"scope\") == \"arc\")",
+     {PA_ORDER}, PA_PINS),
+    ("PA6 a section's lines are counted from 0 (D3 b)", DRAFT_PY,
+     "enumerate(lines, start=1) if ROLE_LINE.match(line)]",
+     "enumerate(lines, start=0) if ROLE_LINE.match(line)]",
+     {PA_SPANS}, PA_PINS),
+    ("PA7 a section ends on the next one's first line (D3 c)", DRAFT_PY,
+     "    ends = [at - 1 for at, _ in starts[1:]] + [len(lines)]\n",
+     "    ends = [at for at, _ in starts[1:]] + [len(lines)]\n",
+     {PA_SPANS}, PA_PINS),
+    ("PA8 bytes counts characters (D3 d)", DRAFT_PY,
+     "\"bytes\": len(text.encode(\"utf-8\"))",
+     "\"bytes\": len(text)",
+     {PA_BYTES}, PA_PINS),
+    ("PA9 the next id is the first free one (D3 f)", TASKS_PY,
+     "    number = max(taken, default=0) + 1\n",
+     "    number = 1\n",
+     {PA_NEXT_ID}, PA_PINS),
+    ("PA10 an arc's draft takes the place of the one outside any arc (D4)", DRAFT_PY,
+     "f\"{DRAFT_STEM}-{arc}.md\" if arc else f\"{DRAFT_STEM}.md\"",
+     "f\"{DRAFT_STEM}.md\"",
+     {PA_SIDE_BY_SIDE}, PA_PINS),
+    ("PA11 a register that did not change is said to have (D6 b)", DRAFT_PY,
+     "stamp.register == register_hash(registry) or not roles",
+     "not roles",
+     _ids(PA_ONE_EDIT, "a-role-nobody-knows"), PA_PINS),
+    ("PA12 an edited draft is called the draft as written (D6 c)", DRAFT_PY,
+     "    if stamp is None or stamp.body != fingerprint(text):\n",
+     "    if stamp is None:\n",
+     _ids(PA_ONE_EDIT, "the-title-taken-out"), PA_PINS),
+    ("PA13 a clean world's draft warns of uncommitted changes (D6 d)", DRAFT_PY,
+     "    if not dirty.paths:\n"
+     "        return []\n",
+     "    if False:\n"
+     "        return []\n",
+     PA_CLEAN | {PA_FILE_GONE, PA_SIDE_BY_SIDE}, PA_PINS),
+    ("PA14 a task block of spaces is no empty one (D7 M13)", SCHEMA2,
+     "        return not content.strip()\n",
+     "        return not content\n",
+     PA_SPACES, PA_PINS),
+    ("PA15 the draft does not look at the sessions folder (D7 M21)", SCHEMA2,
+     "sorted(files)), target.sessions]\n"
+     "    return paths + ([target.arc_file]",
+     "sorted(files))]\n"
+     "    return paths + ([target.arc_file]",
+     _ids(PA_ALONE, "a-session-in-repo", "a-session-arc", "a-session-external")
+     | _ids(PA_LEADS_OUT, "written-by-every-handoff"), PA_PINS),
+    ("PA16 the draft does not look at the arc's arc.yaml (D7 M21)", SCHEMA2,
+     "target.sessions]\n"
+     "    return paths + ([target.arc_file] if target.arc_file else [])\n",
+     "target.sessions]\n"
+     "    return paths\n",
+     _ids(PA_ALONE, "the-record-arc", "the-record-external"), PA_PINS),
+    ("PA17 a refused stage's report has no status (K3 b)", RUNLOG,
+     "**Status**: {status}\\n**Reason**",
+     "**Reason**",
+     {PA_RUN_FOLDER}, PA_PINS),
+    ("PA18 a marker's refusal alone leaves its reason (K3 c)", HANDOFF_CLI,
+     "    write_refusal(run_dir, status, reason)\n",
+     "    if isinstance(error, schema2.MarkerInNewText):\n"
+     "        write_refusal(run_dir, status, reason)\n",
+     {PA_RUN_FOLDER}, PA_PINS),
+    ("PA19 a refused run's input.md is emptied (K3 d)", HANDOFF_CLI,
+     "    write_refusal(run_dir, status, reason)\n",
+     "    write_refusal(run_dir, status, reason)\n"
+     "    write_input(run_dir, \"\")\n",
+     {PA_RUN_FOLDER}, PA_PINS),
+    ("PA20 a payload refused by its text leaves a run folder in the clone of a store (K3 e)", HANDOFF_CLI,
+     "        print(json.dumps(refused.answer()))\n"
+     "        return refused.exit_code\n"
+     "\n"
+     "    try:\n"
+     "        run_dir",
+     "        print(json.dumps(refused.answer()))\n"
+     "        mark_run_failed(_ingested(roots, \"\", args))\n"
+     "        return refused.exit_code\n"
+     "\n"
+     "    try:\n"
+     "        run_dir",
+     {PA_NO_RUN_FOLDER}, PA_PINS),
+    ("PA21 a refused draft has written a file into the store (K6 c)", DRAFT_PY,
+     "    target = _resolved(request)\n",
+     "    if request.roots.is_external:\n"
+     "        _write(request.roots.local / \"touched\", \"\")\n"
+     "    target = _resolved(request)\n",
+     _ids(PA_NO_TRACE, "external"), PA_PINS),
+    ("PA22 a refused draft has made its folder (K6 d)", DRAFT_PY,
+     "    path = draft_path(request.roots, request.arc)\n"
+     "    _refuse_a_local",
+     "    path = draft_path(request.roots, request.arc)\n"
+     "    request.roots.local.exists() or request.roots.local.mkdir(parents=True)\n"
+     "    _refuse_a_local",
+     _ids(PA_NO_TRACE, "arc", "external"), PA_PINS),
+    ("PA23 a tracking path that leads out stops the draft (K8 d)", DRAFT_PY,
+     "    except (schema2.StoreError, tasks.TaskFilesRefusal) as exc:\n",
+     "    except (schema2.StoreError, tasks.TaskFilesRefusal) as exc:\n"
+     "        if \"is outside the store\" in str(exc):\n"
+     "            raise\n",
+     _ids(PA_LEADS_OUT, "written-by-every-handoff", "written-by-no-block-of-this-one"), PA_PINS),
+    ("PA24 a last region is left out whatever ends it (K8 e)", SCHEMA2,
+     "and base is not None and _base_of(content) == base\n",
+     "and base is not None and base in (\n"
+     "        _base_of(content), _base_of(content + \"\\n\"))\n",
+     _ids(PA_LAST, "none", "one"), PA_PINS),
+    ("PA25 an amend's draft credits commits (X-V3)", DRAFT_PY,
+     "    if request.amend:\n"
+     "        return None\n",
+     "",
+     {PA_NO_SEED}, PA_PINS),
+    ("PA26 a history git cannot list stops the draft (X-V4)", DRAFT_PY,
+     "    except harvest.SeedFailed as failed:\n",
+     "    except ZeroDivisionError as failed:\n",
+     {PA_UNBORN}, PA_PINS),
+    ("PA27 a region's file that is gone stops the draft (X-V6)", DRAFT_PY,
+     "    if not (base / spec[\"file\"]).is_file():\n",
+     "    if False:\n",
+     {PA_FILE_GONE}, PA_PINS),
+    ("PA28 the second session's stale base does not say the fetch takes the arc (D1)", SCHEMA2,
+     "        if target.arc is None:\n"
+     "            raise\n",
+     "        if True:\n"
+     "            raise\n",
+     {PA_SECOND}, PA_PINS),
+    ("PA29 the escapes in a name git quoted are kept (D7 M18)", GITIO,
+     "    escaped = name[1:-1].encode(\"utf-8\").decode(\"unicode_escape\")\n"
+     "    return escaped.encode(\"latin-1\").decode(\"utf-8\", errors=\"surrogateescape\")\n",
+     "    return name[1:-1]\n",
+     PA_UNQUOTED, PA_NAMES),
+    ("PA30 a listed change nobody asked about is named as none (D7 M34)", GITIO,
+     "    return named or [top / name for name in names]\n",
+     "    return named\n",
+     {PA_NEVER_NONE} | _ids(PA_CASE, "two-files"), PA_NAMES),
+    ("PA31 a name below a folder asked is not that folder's (X-M35)", GITIO,
+     "    return one[:shorter] == other[:shorter]\n",
+     "    return one == other\n",
+     PA_INSIDE, PA_NAMES),
+    ("PA32 a name is compared by its case on a disk that ignores it (X-M36)", GITIO,
+     "    fold = str.lower if ignores_letter_case(top) else str\n",
+     "    fold = str\n",
+     _ids(PA_CASE, "one-file-whatever-its-case"), PA_NAMES),
+    ("PA33 a name is compared without its case on every disk (X-M36)", GITIO,
+     "    fold = str.lower if ignores_letter_case(top) else str\n",
+     "    fold = str.lower\n",
+     _ids(PA_CASE, "two-files"), PA_NAMES),
+    # a decision an existing test saw and no row recorded: the row alone, one per file that sees it
+    ("PA34 the draft carries no subject (D2 a)", DRAFT_PY,
+     "    subjects = seeded_subjects(seed)\n",
+     "    subjects = []\n",
+     PA_SINCE_ALL | PA_HAND_ALL | PA_LOOKS_ALL | DM_LOG | {DM_HARVEST_FLAGS, DM_COUNT}, TDM),
+    ("PA35 the JSON names no boundary on an arc (D2 d)", DRAFT_PY,
+     "{\"boundary\": seed.boundary, ",
+     "{\"boundary\": None, ",
+     _ids(DR_SEED_LINE, "an-arcs-boundary"), TDR),
+    ("PA36 the next id skips one (D3 e)", TASKS_PY,
+     "    number = max(taken, default=0) + 1\n",
+     "    number = max(taken, default=0) + 2\n",
+     _ids(DR_TASK_BLOCK, "an-arcs-block-there"), TDR),
+    ("PA37 the stamp names the store's HEAD (D5)", DRAFT_PY,
+     "    head = request.repos.project.head() or \"none\"\n",
+     "    head = request.repos.store.head() or \"none\"\n",
+     _ids(DM_SINCE, "nothing-external", "a-code-commit-external", "another-handoff-credited-it-external")
+     | _ids(DM_LOOKS, "external") | _ids(PA_NOT_LISTED, "external"), TDM),
+    ("PA38 no commit since is said as 0 commits (D6 a)", DRAFT_PY,
+     "for subject in since)}\"] if since else []\n",
+     "for subject in since)}\"]\n",
+     {DR_COUNTED}, TDR),
+    ("PA39 no commit since is said as 0 commits, over the commits' own families (D6 a)", DRAFT_PY,
+     "for subject in since)}\"] if since else []\n",
+     "for subject in since)}\"]\n",
+     _ids(DM_SINCE, *(f"{move}-{layout}" for move in ("nothing", "another-handoff-credited-it") for layout in DM_LAYOUTS))
+     | _ids(DM_HAND, "on-an-arc") | {DM_OWN}
+     | _ids(DM_LOOKS, "outside-an-arc", "on-an-arc-whose-record-is-orphaned"), TDM),
+    ("PA40 a name git quoted keeps its quotes (D7 M18)", GITIO,
+     "        names.extend(_unquoted(name) for name in both)\n",
+     "        names.extend(both)\n",
+     {DM_SPACE}, TDM),
+    ("PA41 an edited draft's stage is printed without its arc (D7 M29)", DRAFT_PY,
+     "{command_flags(arc, is_an_amend(text), where)}`), or move it away; ",
+     "{command_flags(None, is_an_amend(text), where)}`), or move it away; ",
+     PA_EDITED_ON_AN_ARC | PA_CUT_ON_AN_ARC, TDM),
+    ("PA42 an edited amend's stage is printed without --amend (D7 M29)", DRAFT_PY,
+     "{command_flags(arc, is_an_amend(text), where)}`), or move it away; ",
+     "{command_flags(arc, False, where)}`), or move it away; ",
+     DM_CUT, TDM),
+    ("PA43 an edited draft's stage is printed with no flag, the location's (D7 M29)", DRAFT_PY,
+     "{command_flags(arc, is_an_amend(text), where)}`), or move it away; ",
+     "`), or move it away; ",
+     {DR_FLAGS}, TDR),
+    ("PA44 an edited draft's stage is printed with no flag, the arc's and the amend's (D7 M29)", DRAFT_PY,
+     "{command_flags(arc, is_an_amend(text), where)}`), or move it away; ",
+     "`), or move it away; ",
+     PA_EDITED_ON_AN_ARC | DM_CUT, TDM),
+    ("PA45 a payload refused by its text leaves a run folder in the project (K3 e)", HANDOFF_CLI,
+     "        print(json.dumps(refused.answer()))\n"
+     "        return refused.exit_code\n"
+     "\n"
+     "    try:\n"
+     "        run_dir",
+     "        print(json.dumps(refused.answer()))\n"
+     "        mark_run_failed(_ingested(roots, \"\", args))\n"
+     "        return refused.exit_code\n"
+     "\n"
+     "    try:\n"
+     "        run_dir",
+     PA_UNEDITED_IN_REPO | {DR_NOT_A_FILE}, TDR),
+    ("PA46 a draft is written before the stage's check (K6 a)", DRAFT_PY,
+     "    found = _stage_check(request, rendered(",
+     "    _write(path, rendered(made.draft, request.amend))\n"
+     "    found = _stage_check(request, rendered(",
+     _ids(DR_REFUSED, "a-conflicted-copy", "an-amend-with-nothing-to-amend"), TDR),
+    ("PA47 a refused draft has written a file, on an arc (K6 b)", DRAFT_PY,
+     "    target = _resolved(request)\n",
+     "    if request.arc:\n"
+     "        _write(request.roots.local / \"touched\", \"\")\n"
+     "    target = _resolved(request)\n",
+     _ids(DR_REFUSED, "arc-context-not-utf8", "off-the-arcs-branch"), TDR),
+    ("PA48 the draft does not say git could not be asked (K8 c)", DRAFT_PY,
+     "        return [f\"whether the tracking files are committed could not be asked: {exc}\"]\n",
+     "        return []\n",
+     DM_INDEX, TDM),
+    ("PA49 a run that is over stops a draft (X-M12)", RUNLOG,
+     "                  if path.is_dir() and path.name.endswith(\"-pending\"))\n",
+     "                  if path.is_dir())\n",
+     DR_AMEND | DR_AMEND_REMEDY | _ids(PA_OTHER_KIND, "an-amends-draft-staged-without") | {DR_WAITING}, TDR),
+    ("PA50 a run that is over stops a draft, over the mends' stories (X-M12)", RUNLOG,
+     "                  if path.is_dir() and path.name.endswith(\"-pending\"))\n",
+     "                  if path.is_dir())\n",
+     PA_HAND_ALL | PA_LOOKS_ALL | DM_NO_BLOCK | DM_NEITHER | DM_CUT | {DM_OWN, DM_SHARED_OPEN, DM_SPACE}
+     | _ids(DM_NOT_SEEDED, "an-amends-draft", "a-handoffs-draft-cut-down", "an-amends-draft-made-a-handoff"), TDM),
+    ("PA51 an untouched draft is not replaced (X-M31)", DRAFT_PY,
+     "    if stamp.body == fingerprint(text):\n"
+     "        return True\n",
+     "    if False:\n"
+     "        return True\n",
+     _ids(PA_REPLACED, *DR_LAYOUTS) | {PA_TWO_NAMES}, TDR),
+    ("PA52 an untouched draft is not replaced, nor offered (X-M31)", DRAFT_PY,
+     "    if stamp.body == fingerprint(text):\n"
+     "        return True\n",
+     "    if False:\n"
+     "        return True\n",
+     _ids(DM_NEW_DRAFT, "an-untouched-draft"), TDM),
+    ("PA53 the stage guards every file a handoff could write (X-M32)", SCHEMA2,
+     "        dirty = uncommitted(git, _guarded(found.target, found.payload))\n",
+     "        dirty = uncommitted(git, writable_paths(found.target))\n",
+     DR_NOT_WRITTEN, TDR),
+    ("PA54 a task block's file that is gone stops the draft (X-V6)", DRAFT_PY,
+     "    if not (base / spec[\"file\"]).is_file():\n",
+     "    if False:\n",
+     PA_TASK_FILE_GONE, TDM),
+    # ---- the cloud review's mends (slice A of PR 95; 2026-12-24) — the main session's block, CR1 to CR13 ----------
+    # U1: the archive folder is named to git only while it holds a file
+    ("CR1 the archive folder is named whenever it exists (the answer before the mend)", CR_ORCHESTRATOR,
+     '    return any(each.is_file() for each in folder.rglob("*"))\n', "    return folder.exists()\n",
+     CR_FIRST | CR_REFUSED, CR_TESTS),
+    ("CR2 a folder that holds only a folder counts as holding a file", CR_ORCHESTRATOR,
+     '    return any(each.is_file() for each in folder.rglob("*"))\n',
+     '    return any(True for each in folder.rglob("*"))\n',
+     _ids("test_a_first_handoff_commits_whatever_its_archive_folder_holds", "an-archive-holding-an-empty-folder"), CR_TESTS),
+    ("CR3 the archive folder is never named, so what a handoff rotates is not committed", CR_ORCHESTRATOR,
+     "    if _holds_a_file(roots.archive):\n", "    if False:\n",
+     CR_ROTATES, CR_TESTS),
+    # U4: a call that hands git path magic says --no-literal-pathspecs itself
+    ("CR4 the key scan's grep leaves how its path is read to the environment", CR_GITIO,
+     '            ["git", "--no-literal-pathspecs", "grep",', '            ["git", "grep",',
+     _ids(CR_KEY, CR_INHERITS[0]), CR_TESTS),
+    ("CR5 the fresh history's add leaves how its exclude is read to the environment", CR_INIT,
+     '    _git(folder, "--no-literal-pathspecs", "add", "--all",', '    _git(folder, "add", "--all",',
+     _ids(CR_FRESH, CR_INHERITS[0]), CR_TESTS),
+    ("CR12 a key the tracked text spells is let through", CR_KEYS,
+     "    if not hits:\n        return\n", "    if True:\n        return\n",
+     _ids(CR_KEY, *CR_INHERITS), CR_TESTS),
+    ("CR13 the fresh history leaves no conflicted copy out", CR_INIT,
+     '    left_out = [f":(top,exclude,icase,literal){copy.path.relative_to(folder).as_posix()}" for copy in copies]\n',
+     "    left_out = []\n",
+     _ids(CR_FRESH, *CR_INHERITS), CR_TESTS),
+    # U3: a folder name holds no character git reads as a pattern (the user's ruling, 2026-12-24)
+    ("CR6 a star is a character of a folder name", CR_SCHEMA,
+     '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?[")', '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}?[")',
+     _cr_named("a-star"), CR_TESTS),
+    ("CR7 a question mark is a character of a folder name", CR_SCHEMA,
+     '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?[")', '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*[")',
+     _cr_named("a-question-mark"), CR_TESTS),
+    ("CR8 an opening bracket is a character of a folder name", CR_SCHEMA,
+     '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?[")', '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?")',
+     _cr_named("a-bracket"), CR_TESTS),
+    ("CR9 a closing bracket is refused too, though it opens no pattern", CR_SCHEMA,
+     '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?[")', '_NOT_IN_ARC_NAME = frozenset("/\\\\:{}*?[]")',
+     CR_BRACKET_ALONE, CR_TESTS),
+    ("CR10 the arc name's refusal does not list the three characters", CR_SCHEMA,
+     "and none of / \\\\ : {{ }} * ? [ or control characters", "and none of / \\\\ : {{ }} or control characters",
+     _ids(CR_ARC, "start-a-star", "start-a-question-mark", "start-a-bracket",
+          "adopt-a-star", "adopt-a-question-mark", "adopt-a-bracket"), CR_TESTS),
+    ("CR11 the layout's refusal does not list the three characters", CR_SCHEMA,
+     "and none of / \\\\ : {{ }} * ? [), got", "and none of / \\\\ : {{ }}), got",
+     _ids(CR_LAYOUT, "a-star", "a-question-mark", "a-bracket"), CR_TESTS),
 ]
 
 

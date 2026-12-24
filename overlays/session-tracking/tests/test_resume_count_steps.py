@@ -449,4 +449,4 @@ def test_the_tracked_files_are_searched_in_one_git_process(docs, monkeypatch):
     monkeypatch.setattr(subprocess, "run", counting)
 
     assert _keys(docs) == ["  2 ref keys available"]
-    assert [command[:2] for command in seen] == [["git", "grep"]]
+    assert [(command[0], "grep" in command) for command in seen] == [("git", True)]   # ONE process, the grep

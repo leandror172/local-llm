@@ -326,10 +326,12 @@ class SubprocessGit:
         """ONE ``git grep`` of the extended regex ``pattern`` over every tracked text file of this
         checkout, from the top of the repository, binary files skipped: ``(path, line number, line)``
         for each matching line, in git's order. The user's grep configuration (columns, colour, pattern
-        type) is overridden. A line that is not UTF-8 is decoded with replacement characters."""
+        type) is overridden, and the call says ``--no-literal-pathspecs`` itself: under an inherited
+        ``GIT_LITERAL_PATHSPECS=1`` git would grep a file NAMED ``:/``, find nothing, and the key scan would
+        pass any key (cloud review U4). A line that is not UTF-8 is decoded with replacement characters."""
         result = subprocess.run(
-            ["git", "grep", "-z", "-n", "--no-column", "-I", "--full-name", "--no-color", "-E", "-e", pattern,
-             "--", ":/"],
+            ["git", "--no-literal-pathspecs", "grep", "-z", "-n", "--no-column", "-I", "--full-name", "--no-color",
+             "-E", "-e", pattern, "--", ":/"],
             cwd=self.repo_root, capture_output=True, env=git_environment())
         if result.returncode == 1:  # no line matched
             return []
