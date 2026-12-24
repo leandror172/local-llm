@@ -490,6 +490,22 @@ remedy as worded; a comparison arm made from the code under test pins the switch
 register loader lets out six kinds of exception each caller must list); a finished agent resumed by a message does a small follow-up cheaply.
 Next: the user's cloud review, then 5.1 on the user's word. *(T-132 compaction still owed.)*
 
+Session 169 (2026-12-24): **Session-arcs — the cloud review of slice A run and triaged; its mends and T-232's ground A BUILT
+in one scratch candidate, measured whole, NOT landed; T-224 ruled for llm (AB-D43)**, on `feat/session-arcs`. Seven findings, each
+verified by RUNS on both engines before anything changed: U1 — the first schema-1 handoff of a repository whose archive folder holds
+no file fails on a disk that ignores letter case (schema 1 had moved; no real repository meets it, and schema 2 makes no archive);
+U3 — a pattern character in an arc's name reaches a sibling's files and can lose its edit; U4 — an inherited `GIT_LITERAL_PATHSPECS`
+silences the key scan. **The user chose a NAME RULE for U3 over a literal path:** the path fix had needed three spellings, each with
+a limit, and would have moved five existing tests, two of which pin the rule it gives up. Candidate: suite **3593** passed, 23
+skipped; mutation table **1592 of 1592**; it lands with T-261 after an independent check. **AB-D43:** this build's arc is made at
+5.2 by `st-arc adopt`, its key is `ARCS` — the rehearsal's key is refused by the key scan in llm — and no past session becomes an
+entry; **that key is never written followed by a hyphen and a digit in a tracked file.** **Four safeguards stops in one evening**
+(two builders, two read-only finders of a local review of slice B, which left 51 unverified candidates): no agent until the user
+says. **Carried:** a review that only READ the code names the mechanism, a run finds how far it goes; predictions written before a
+run made a design flaw cheap; run the stale-anchor scan before the long table run (the mend rewrote lines three older rows quote,
+and 3,552 green tests said nothing); when stops come at that rate, end the running agents gracefully and launch nothing before
+asking. Filed: T-261 to T-274. Next: the independent check, the landing, then 5.1 on the user's word. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
