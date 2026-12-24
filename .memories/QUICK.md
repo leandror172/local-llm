@@ -477,6 +477,19 @@ tried under the partial drifts its test's name claims to catch, from both ends. 
 this machine before 5.2** — it would replace the handoff skill llm hands off with. Next: the `--verify` part of slice M2, on the
 user's word; then 5.1, 5.2. *(T-132 compaction still owed.)*
 
+Session 168 (2026-12-23): **Session-arcs — slice M2's `--verify` part LANDED and pushed (`8b9fa67`; AB-D42): off the v11 layout the
+overlay installer hands the checkout to `st-tracking install`; PR #95 open**, on `feat/session-arcs`. Measured first: two checkers existed —
+the overlay's `--verify` (one register path, schema 1) and the package's `st-tracking install --check` (schema 2) — and where the package said
+`checked` the overlay exited 1; the plan row asked the old check to "learn schema 2", which the package already did. Seven rulings; built by one
+agent, reviewed by two split by question, mended, checked, two last mends checked again — none stopped. Installer suite 73 → **183**; the
+package 3533 passed, 21 skipped; the seven real repositories' `--verify` unchanged. **Live now:** a NEW repository's overlay install is refused
+and names `st-tracking install` — still not to be run at user level here before 5.2. **The cloud review** (`/code-review ultra`) refuses a
+change over 8,000 changed lines and PR #95 is about 70,000, so two local source-only slices were built (`review-slice-a`, `-b`; the report and
+the rebuild tool under `.claude/local/session-arcs-phase3/`); no run started, and the free runs are one-time. **Carried:** follow a printed
+remedy as worded; a comparison arm made from the code under test pins the switch, not the past; an open set is closed at its source (the
+register loader lets out six kinds of exception each caller must list); a finished agent resumed by a message does a small follow-up cheaply.
+Next: the user's cloud review, then 5.1 on the user's word. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
