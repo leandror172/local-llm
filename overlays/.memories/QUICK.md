@@ -30,10 +30,24 @@ concepts live in `KNOWLEDGE.md`, chronology in `git log -- overlays/`.*
   register role must resolve, write roles gate (`BROKEN`), read-only advise (`ABSENT`).
   Exits 0 on all five repos. It found the starter templates did not satisfy their own
   register — a fresh install's first handoff would have failed on four roles.
-- **Tests: 296 total** (verified 2026-07-21) via `make -C overlays test` —
+- **Who answers off the v11 layout (AB-D42; slice M2's `--verify` part, landed 2026-12-23, `8b9fa67`):** a manifest key,
+  `other_layouts: served_by:` (session-tracking alone), hands every checkout that is not v11 to the package.
+  `lib/layouts.py` asks once, before the header: v11 = the engine's default root with a schema-1 register, or with no
+  register and a v11 tracking file. There today's code runs byte for byte. Elsewhere `--verify` prints
+  `st-tracking install --check` as rows (exit 0 only for `checked`), and an install, `--dry-run`, `--stage`,
+  `--apply-plan` are REFUSED, exit 1, nothing written — **a NEW repository too: a fresh session-tracking install is
+  `st-tracking install` now.** Where the installer's own question fails (a register that does not load, a root that
+  cannot be told) it answers itself: one `BROKEN` row, or `REFUSED`, "mend it and run again". The installer CALLING the
+  package's install is the rest of M2, after 5.2. **Until 5.4, on this machine: no overlay install in a v11 repository
+  once llm has migrated, and no `st-tracking install` at user level before 5.2** — each replaces the one handoff skill
+  in the home folder. Tests: `test_other_layouts.py`. Kept probe, git-ignored, this machine:
+  `.claude/local/session-arcs-phase3/tools/m2v-probe.sh`.
+- **Tests: 296 total** (verified 2026-07-21; stale since 2026-12-23, when the installer suite alone grew
+  by 110) via `make -C overlays test` —
   `test-ref-indexing` (bash, 9) + `test-session-tracking` (pytest, 214) +
-  `test-installer` (pytest, 73: `test_verify.py` + `test_customizable.py` +
-  `test_signals.py` + `test_merge_stage_apply.py`). Bare `make` prints help;
+  `test-installer` (pytest, **183** on 2026-12-23, about 45 s: `test_other_layouts.py` 109, `test_verify.py` 25,
+  `test_customizable.py` 21, `test_merge_stage_apply.py` 13, `test_signals.py` 10, `test_backends.py` 5).
+  Bare `make` prints help;
   `ARGS='-k x'` filters one suite. Not a test: `test-merge-plan.py` (manual Ollama
   diagnostic, network).
 - **ref-indexing overlay:** v4 — hermetic overlay-shipped suite at `files/tests/`.

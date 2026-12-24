@@ -289,7 +289,9 @@ state here since November. A compaction is owed; until then the newest bullets a
   repository with no register, a new `.tracking/` git ignores, another branch that holds a register (merge it here), a later block, a
   marker inside quoted code; and, with the home folder already holding the rules, a run in an untracked repository that names no `--profile` (a
   second clone of a company repository would have been written to). Every install command it prints names `--repo-root`. A `CLAUDE.md` it makes beside an `AGENTS.md` starts with `@AGENTS.md`. Tests `tests/test_install_*.py` (four
-  files), rows IN1–IN192. Next: the overlay installer calls it (slice M2) and reads its JSON.
+  files), rows IN1–IN192. The overlay
+  installer calls its CHECK in its own process (`install.command.run`; AB-D42, `8b9fa67`); calling the install is the rest
+  of M2, after 5.2.
 - **The replay tools (step 3.4 slice C; kept, git-ignored, this machine only):**
   `.claude/local/session-arcs-phase3/tools/` — `resume-replay.sh <old-src> <new-src> [--date D]` (the
   five-repository `st-resume` comparison plan row 3.4 owes for any change under `resume/`),
@@ -349,8 +351,9 @@ state here since November. A compaction is owed; until then the newest bullets a
   `files/session-handoff/SKILL.md`.
 - **Gotcha (recurring):** never run the installer to "just refresh the engine" without
   `--dry-run` + diff-review — it also reconciles project-level files.
-- **Gotcha (SKILL shadow):** `SKILL.md` installs via `user_files` = skip-if-present, so a
-  **project-level copy shadows the global and silently stops updating**. llm's was three
+- **Gotcha (SKILL shadow):** a user-level install never touches a project-level `SKILL.md`, so a
+  **project-level copy shadows the global and silently stops updating** (`user_files` is NOT
+  skip-if-present: a differing copy at the level installed is overwritten, with a `.bak`). llm's was three
   versions stale (documented a `stage_failed` status the CLI never emits). Removed session
   111. Do not create one unless the repo genuinely needs a different skill.
 - **Step 4.2's engine slice LANDED 2026-12-22 (`5869561`):** `st-handoff --draft [--arc] [--amend]` (schema 2 only; schema 1

@@ -558,8 +558,9 @@ a project-root `context.md` silently). Four version facts, do not conflate: pack
 The overlay still installs at two levels:
 
 - **Shim + SKILL.md → follow `--install-level`** (default `user` → `~/.claude/`;
-  `project` → per-repo `.claude/`). Project-level copies SHADOW the global, so a repo
-  wanting its own SKILL must force-copy it (`user_files` is skip-if-present).
+  `project` → per-repo `.claude/`). Project-level copies SHADOW the global. `user_files` is
+  NOT skip-if-present: an install overwrites a differing copy at the level it installs to and
+  leaves a `.bak` (`lib/actions.py::_copy_file`; measured 2026-12-16 and 2026-12-23).
 - **Register → `manual_if_exists`** (see the register section).
 - **`resume.sh` → `customizable:`** (v10, T-61): the overlay owns the file *except* named
   `overlay-keep:<name>` regions, which are repo-owned. Region content installed on disk
@@ -585,7 +586,8 @@ It resolves the engine in order:
 
 In an uninstalled repo the guard makes the shim `exit 0` — user-level hooks stay safe.
 
-`SKILL.md` installs via `user_files` (skip-if-present), so a project-level copy SHADOWS the
+`SKILL.md` installs via `user_files`, which refreshes a differing copy and leaves a `.bak`; a
+user-level install never touches a project-level copy, so that one SHADOWS the
 global one and silently stops receiving updates. llm carried such a shadow, three overlay
 versions stale: it documented a `stage_failed` status the CLI never emits and omitted the
 `payload_error` / `internal_tool_bug` triage entirely. Removed (session 111). Do not create a
@@ -1137,6 +1139,36 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
   compares the block's first lines alone, and the LAST one is blind to a check of its last line alone; the literal had caught
   both, and the middle word does too. The sampled mutation rows were caught under all three. When a fixture's input is
   re-derived, try the partial drifts the test's NAME claims to catch, from both ends, on the old fixture and on the new one.
+- **One home, two installers of one skill** (measured 2026-12-23, `4.1-M2v-0`; holds until the last v11 repository migrates):
+  `~/.claude/skills/session-handoff/SKILL.md` is written by the overlay installer (`user_files`) AND by `st-tracking install`.
+  A user-level overlay install in ANY v11 repository puts the v11 skill back; a migrated repository's `st-tracking install
+  --check` then goes from `checked` to `differs`, and a session that follows the v11 skill there runs `run-handoff.sh`, which
+  exits 0 and prints nothing where `.claude/handoff/registry.yaml` is absent (its guard — read, not run end to end): a handoff
+  that writes nothing and says nothing. The other way round, a v11 repository's `--verify` cannot see the replacement when its
+  skill line was already `DIFF`: the line reads the same, word for word. Both programs back up to `SKILL.md.bak`, and the
+  second overwrites the first's.
+- **Calling the install's check from Python** (`4.1-M2v-0`): `install.command.run(Options(mode=CHECK, …), environ, ask=None)`
+  returns `(answer, exit code)` and prints nothing; every refusal is RAISED (`status_of(exc)` gives the status and the code,
+  `str(exc)` the reason), and a v11 repository and "v11 files, no register" raise the same class and status — only the sentence
+  tells them apart. With no harness named, recorded or found it raises BEFORE the register's contract is asked;
+  `the_checkout(…)` and `check.register_contract(roots)` need no harness. A caller composes `Options.command` with
+  `--repo-root`, as `store/cli` does, or the remedies it prints name no repository.
+- **The overlay installer restates two of the package's refusals** (AB-D42): `overlays/lib/layouts.py` decides "v11" by
+  `Roots.is_default`, `names_an_external_root`, a schema-1 load and `V11_TRACKING_FILES`;
+  `overlays/test_other_layouts.py` pins it to the refusals of `install/tracking.py` that name `OVERLAY_INSTALLER`. A
+  change of those two refusals, of the keys of `install.command.run`'s answer, or of `Options` reddens the INSTALLER's
+  suite, which `test-session-tracking.sh` does not run. The two part by design where the package stops before it looks
+  at the tracking: a target in no work tree, v11 files beside our rules block at home, a `.git` that gives no answer.
+- **What `load_register` raises for a damaged file is more than `RegistryError`** (measured 2026-12-23 over about 5,000
+  damaged registers, in three rounds that each found one more kind): `ValueError` (an impossible date; bytes that are
+  not UTF-8), `KeyError`, `IndexError` and `AttributeError` (a YAML tag on a value it does not fit: `!!bool maybe`,
+  `!!int ''`, `!!timestamp soon`), `RecursionError` (deep nesting), `OverflowError` (`"\UFFFFFFFF"`), `OSError`.
+  `resolve_roots` raises `RootError`, `UnicodeDecodeError` (a setting that is not UTF-8) and `OSError`; a link loop shows
+  in `Roots.is_default` (`RuntimeError`, Python < 3.13). The package's own CLI answers these with `internal_tool_bug`.
+  The mend belongs in the loader — wrap every parse failure in `RegistryError` — not in each caller's list.
+- **A kept probe builds its v11 world from a seeded `session-log.md`** (`installer_probe.build_v11`, since 2026-12-23): a
+  fresh overlay install into an empty project is refused since AB-D42. `build_a8` and world A1 still do that and are
+  refused.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).
