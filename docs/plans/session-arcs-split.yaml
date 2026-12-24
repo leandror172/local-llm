@@ -16,8 +16,8 @@ version: 1
 
 # ---- the arcs the dry run creates -----------------------------------------------------------
 # entries_from_sessions: the hand-written session digests of the status region that stand in for
-#   this arc's session entries (each digest becomes one entry's `summary:`). A stand-in: no
-#   entry exists before 5.2, and which digests become entries there is not ruled.
+#   this arc's session entries (each digest becomes one entry's `summary:`). A stand-in for the
+#   rehearsal alone: at 5.2 NO digest becomes an entry (AB-D43 (3), ruled 2026-12-24).
 # next_from_log: the "### Next" of today's session log becomes this arc's Next REGION, written by
 #   the arc's newest handoff. Not the entry's own Next: an arc keeps its Next in its context
 #   file, and the handoff refuses a `next` slot in an arc's entry (AB-D19; `handoff/payload.py`).
@@ -26,7 +26,7 @@ arcs:
     key: P3
     entries_from_sessions: [140]
   session-arcs:
-    key: SA
+    key: ARCS         # ruled 2026-12-24 (AB-D43 (2)); the rehearsal's first key, SA, is refused by the key scan in llm
     entries_from_sessions: [145, 146, 147, 148, 149]
     next_from_log: true
   any-other-arc:          # the Exit's "any other arc": it has no row of its own
