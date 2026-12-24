@@ -86,6 +86,13 @@ uv tool install --editable <llm-repo>/overlays/session-tracking
 ./overlays/install-overlay.py session-tracking --target /path/to/repo --mode ai --yes
 ```
 
+> **Which repositories these commands serve (2026-12-23):** a repository on the **v11 layout** — a
+> schema-1 register under `.claude/`, or v11 tracking files and no register. Anywhere else — a new
+> repository, one that tracks under `.tracking/`, a clone that points at an external store —
+> `--verify` prints the package's own check (`st-tracking install --check`) as rows, and an install,
+> `--dry-run`, `--stage` and `--apply-plan` are refused: they write nothing and name the command that
+> installs there, `st-tracking install --repo-root /path/to/repo`.
+
 > **`--mode ai` caveat (T-81):** `--dry-run` does **not** call the model — it only reports that
 > it would. There is currently no way to preview an AI merge before it rewrites `CLAUDE.md`,
 > and on a large file it may not finish. Prefer a hand-merge per `APPLY.md`; you can check it
