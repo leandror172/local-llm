@@ -380,6 +380,16 @@ state here since November. A compaction is owed; until then the newest bullets a
   the text it is given, the middle one of those that stand once in the block, so **no test names a word of the rules text any
   more**. A rewording that puts that word on the text's first or last line (one very long last line) fails the case, in a
   sentence that says so. Suite 3531 passed, 23 skipped, equal file by file to a base copy's; mutation table 1525 of 1525, run whole after the last change.
+- **The cloud review of slice A, its mends LANDED (2026-12-24, the session after 169; AB-D44).** U1: the archive folder
+  is named to git only while it holds a file (`orchestrator._holds_a_file`). U4: the key scan's `grep` and the fresh
+  history's `add` state `--no-literal-pathspecs`. U3, by the user's NAME RULE: `*`, `?`, `[` are no part of an arc's or a
+  layout's folder name. New: `tests/test_cloud_review_mends.py` (21 tests, rows CR1–CR13) and, T-232's ground A,
+  `tests/test_handoff_draft_pins.py` (33 cases, about 30 s) and `tests/test_gitio_names.py` (8), rows PA1–PA54. Suite 3593
+  passed, 23 skipped; mutation table 1592 of 1592 (the candidate, whole). Checked by an agent who had not written the
+  mends: no defect; **open from it:** one hand-made or older arc folder named with `*`, `?`, `[` stops every `st-resume`
+  summary, and `install --check` then answers `internal_tool_bug` (owed as a task; whether before step 5.2 is the
+  user's to rule); the tracking root's own folder name is under no name rule; three tests check less than their names
+  and three sentences are not true as worded (owed, not yet filed). Ground B of T-232 is owed (T-262).
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).

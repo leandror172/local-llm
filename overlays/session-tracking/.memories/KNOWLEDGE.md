@@ -399,8 +399,10 @@ Break any of these and the failure is silent or near-silent. Each was paid for o
   **The rollback restores HEAD, not the index (AB-D12):** `restore_head` =
   `checkout --no-overlay HEAD --` — the handoff stages its own edits before committing, so a plain
   `checkout --` "restored" the NEW content after a rejected commit (v11 shipped that way). Name
-  `archive/` only once it is STAGED: an untracked-only path in the pathspec aborts git's WHOLE
-  restore. The precondition covers `archive/` too, which is what makes removing a part-way
+  `archive/` only while it holds a file (`orchestrator._holds_a_file`, asked of the disk; cloud
+  review U1, 2026-12-24): rotation makes the folder first, and git does not know an empty one —
+  `add` dies on it under letter-case magic, `checkout HEAD --` aborts the WHOLE restore. Known
+  limit: only an ignored file (T-268). The precondition covers `archive/` too, which is what makes removing a part-way
   rotation's untracked leftover safe. A failing rollback is reported (`failed — NOT rolled back`).
 
 Source / more detail: `.claude/archive/session-tracking-handoff-history.md`
@@ -1169,6 +1171,47 @@ Source / more detail: `manifest.yaml`; `docs/plans/overlay-customizable-regions.
 - **A kept probe builds its v11 world from a seeded `session-log.md`** (`installer_probe.build_v11`, since 2026-12-23): a
   fresh overlay install into an empty project is refused since AB-D42. `build_a8` and world A1 still do that and are
   refused.
+- **A pattern in a path git is handed reaches different files from one git command to the next** (cloud review U3,
+  2026-12-24; git 2.34.1). `git add` and `status` reach every file it matches; `commit --`, `rm --cached` and the
+  work-tree half of `checkout HEAD --` only those that sort, in the index, before the file spelled exactly like it. So an
+  arc `w*` beside `work` staged `work`'s edit and committed nothing of it, while `w?rk` beside `w0rk` (`0` sorts before
+  `?`) committed it — and a refused handoff's undo destroyed it. **Closed by a name rule (AB-D44):** `*`, `?`, `[` are no
+  part of an arc's or a `layout:` folder's name (`schema._NOT_IN_ARC_NAME`). Still handed to git as a pattern on a disk
+  that tells letter case apart: a register's `file:` path, and **the tracking root's own folder name** — a configured
+  in-repo root `tr?ck` beside `tr0ck` commits the neighbour's edit, and loses it when the commit is refused (the check's
+  K-2, re-run by the main session). Test a pattern with one sibling that sorts before it and one after.
+- **Narrowing what a name may be makes every reader that meets an old name a refusal** (the check's K-1, 2026-12-24,
+  re-run by the main session). One arc folder named with `*`, `?` or `[` — made by hand, or on any ref read — stops every
+  `st-resume` summary (exit 2, through `arcviews._sources`) where `resume.yaml` holds `recent_sessions`; the engine before
+  the rule printed the summary. When a name rule tightens, run each READER over a hand-made old name, in the tree and on
+  a ref.
+- **An empty folder is a path git does not know** (U1): `git add -- <empty folder>` is a silent no-op, `git add --
+  :(top,icase,literal)<empty folder>` dies (rc 128), and `checkout HEAD -- <empty folder>` aborts the whole restore.
+- **`init --fresh-history` leaves out, without a word, a file the lost history tracked and a `.gitignore` rule names**
+  (`git add --all`; U5, 2026-12-24): `status` then calls it clean, and `st-arc close` ends in `rollback_failed` (T-264,
+  T-265).
+- **How git reads a path can be inherited, and a call that hands git path magic says so itself.** Under
+  `GIT_LITERAL_PATHSPECS=1`, `git grep -- :/` finds nothing (exit 1 — a silent wrong answer: the key scan passed any key)
+  and `git add -- . ':(top,exclude,…)x'` dies (rc 128); both calls state `--no-literal-pathspecs` since AB-D44.
+  `--literal-pathspecs` dies (rc 128) beside an inherited `GIT_ICASE_PATHSPECS` or `GIT_GLOB_PATHSPECS` and works beside
+  `GIT_NOGLOB_PATHSPECS` (T-267: `install/repository.py`, `resume/arcref.py`, `arcs/elsewhere.py`);
+  `--no-literal-pathspecs` with `:(top,literal)<path>` works beside all four, for `status`, `add`, `commit --`,
+  `checkout HEAD --`, `rm --cached` and `log`. Two limits of that spelling: `:(top,…)` is read from the work tree's TOP,
+  not from the folder git runs in — an adapter rooted below it gets an empty `status`, exit 0, so a changed file reads
+  clean (`:(literal)<path>` is read from the folder git runs in) — and `gitio.pathspec_for`'s plain answer goes beside
+  `--literal-pathspecs` (`install/repository._status_of_a_link`): magic put into it would be read there as a file's name.
+- **`Uncommitted.paths` is read for emptiness alone** (T-232, 2026-12-24): since the sentence prints git's own names
+  (step 4.2, C4), how `gitio.paths_listed` matches a path — part by part, the letter case folded — can change without
+  any command answering otherwise. `tests/test_gitio_names.py` asks the function itself.
+- **"The world as it was" is a claim about what the helper lists** (T-232): `test_handoff_draft.the_world_as_it_is`
+  lists files, so an empty `local/` left by a refused `--draft` is unseen, and under a store the run folders are in the
+  clone's git folder, which it does not list. `test_handoff_draft_pins.everything_there_is` lists folders and those too.
+- **The last block of a payload counts as left as it was only with two blank lines after it** (T-232, 2026-12-24): the
+  parser drops the text's last line feed and one more, so an untouched region written LAST by hand reads as edited — it
+  commits the same bytes and is named in `regions`. A draft is safe: its regions are followed by another role's header.
+  Pinned by `test_handoff_draft_pins.py`, row PA24.
+- **A wait loop that greps a run's output for `Traceback` ends early** when a drift's own failure line quotes one: wait
+  for the runner's last line alone.
 
 Source / more detail: `docs/plans/overlay-v10-propagation.md`;
 `docs/plans/overlay-customizable-regions.md` (`ref:overlay-customizable-acceptance`).

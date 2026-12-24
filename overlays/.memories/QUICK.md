@@ -71,6 +71,9 @@ concepts live in `KNOWLEDGE.md`, chronology in `git log -- overlays/`.*
   and reports success. And `--target` must be the real repo root (`expenses/code`, not
   `expenses/`). Both: KNOWLEDGE.md § "Merge Markers for Versioning" (`ref:overlay-merge-markers`).
 
+- **Drift copies on `/mnt` are bound by the disk, not the CPU** (2026-12-24): fourteen test files side by side took twice
+  their time with the CPU 70% idle — size a side-by-side run by the disk.
+
 ## Deeper Memory → KNOWLEDGE.md
 
 Concept-organized semantic memory: system rationale, merge markers, AI merge mode, manifest
