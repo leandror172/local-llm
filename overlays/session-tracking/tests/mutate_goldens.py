@@ -1689,6 +1689,56 @@ def _cr_named(character: str) -> set:
     return _ids(CR_ARC, f"start-{character}", f"adopt-{character}") | _ids(CR_LAYOUT, character)
 
 
+# ---- T-262, family NT (agent T-262-rows): the measured decisions of a project that is not tracked, and had no row ----
+PBN_LOOKED = "(Roots(project, project / name).registry) for name in IN_REPO_DIRNAMES)"
+PBN_WHOLE_SENTENCE = _nt(*NT_COMMANDS) | {NT_RESUME_YAML}
+PBN_SCHEMA_1 = _ids(E_SCHEMA1, "start", "start-worktree", "adopt", "bind", "close", "list", "list-json")
+PBN_ROTATE_REFUSED = '        print(f"st-rotate: {exc}", file=sys.stderr)\n        return 2\n'
+PBN_ROTATE_EXIT_1 = '        print(f"st-rotate: {exc}", file=sys.stderr)\n        return 1\n'
+
+
+# ---- T-262, family O (agent T-262-rows): `st-resume --out` — decisions that tests already see, now with rows ----
+PBO_REFUSED = {RO_REGION, RO_NO_ROOT, "test_a_summary_that_is_refused_is_refused_alike_with_out_and_writes_nothing"}
+PBO_PLAIN = "test_a_schema_1_summary_still_reads_role_files_from_the_project_root"
+PBO_SETTING = _ids(NT_CONTROL, "unusable-store-summary") \
+    | _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed", "init")
+
+
+# ---- T-262, family HA (agent T-262-rows): harvest's own decisions, seen by a test and by no row ----
+PBH_ARC, PBH_PORT = "test_harvest_arc.py", "test_harvest.py"
+PBH_GIT_FAILS = "test_port_writes_gits_stderr_verbatim_and_returns_its_code"
+PBH_NO_ANCESTOR = "test_a_boundary_that_is_no_longer_an_ancestor_falls_back_and_says_so"
+#: What `--arc` says before it falls back, in each of the ways a record cannot be used.
+PBH_FALLS_BACK = {PBH_NO_ANCESTOR, "test_with_no_legacy_boundary_either_it_is_the_last_twenty_and_both_notes",
+                  "test_a_recorded_commit_this_clone_does_not_have_falls_back_the_same_way",
+                  "test_an_arc_that_has_never_handed_off_uses_the_legacy_boundary_and_says_so", HA_FALLBACK}
+#: The arc's listings that hold more than one subject.
+PBH_IN_ORDER = {"test_an_arcs_harvest_is_the_work_since_its_last_handoff_newest_first",
+                "test_only_a_commit_that_touches_nothing_else_is_dropped",
+                "test_only_what_a_handoff_writes_is_dropped_not_everything_under_the_tracking_root",
+                "test_what_a_merge_brought_in_is_not_the_arcs_work"}
+
+
+# ---- T-262, family HB (agent T-262-rows): the harvest's exit codes, its notes, its order, its setting ----
+PBK_ARC = "test_harvest_arc.py"
+PBK_NOT_AN_ARC = {"test_an_arc_under_schema_1_is_refused"} | _ids("test_an_arc_that_is_not_there_is_refused_and_named",
+                                                                  "unknown", "two-segments")
+PBK_BOTH_NOTES = "test_with_no_legacy_boundary_either_it_is_the_last_twenty_and_both_notes"
+PBK_NEVER = "test_an_arc_that_has_never_handed_off_uses_the_legacy_boundary_and_says_so"
+PBK_LAST_20 = _both("test_no_handoff_falls_back_to_exactly_the_last_20") \
+    | _both("test_fallback_lists_first_parent_non_merges")
+#: The stories whose store or register cannot be used: `st-harvest --arc` refuses before it looks for the arc.
+PBK_REFUSED = HS_NOTHING | {HS_PARSE, HS_PARSE_CONTROL, HS_T185, HS_SCHEMA_1, HS_SCHEMA_1_T185, HS_LOOP}
+#: The stories a setting alone makes tracked: the register lies in a store, none in the project.
+PBK_BY_ITS_SETTING = (HS_NOTHING | HS_STILL | HS_SAME_LINE | HS_OWN_ALL
+                      | {HS_PARSE, HS_PARSE_CONTROL, HS_T185_WORDS, HS_NO_SUCH, HS_NO_HANDOFF, HS_SCHEMA_1, HS_LOOP,
+                         HS_EXTERNAL_GIT, HS_FOLD, HS_SWALLOW}
+                      | _ids("test_a_usable_store_and_an_in_repo_root_list_the_work_since_the_handoff_and_nothing_else",
+                             "external")
+                      | _ids(HS_ONCE, "usable-with-arc", "the-load-succeeds-with-arc", "the-load-fails-with-arc"))
+#: What only the arc's own record tells a draft and its stage: the subject rule answers otherwise there.
+PBK_BY_THE_RECORD = _ids(DM_SINCE, "another-handoff-credited-it-external") | _ids(DM_HAND, "on-an-arc") \
+    | DM_LOOKS_BY_FILES | {DM_COUNT}
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -7614,6 +7664,173 @@ MUTATIONS = [
     ("CR11 the layout's refusal does not list the three characters", CR_SCHEMA,
      "and none of / \\\\ : {{ }} * ? [), got", "and none of / \\\\ : {{ }}), got",
      _ids(CR_LAYOUT, "a-star", "a-question-mark", "a-bracket"), CR_TESTS),
+    # ---- agent T-262-rows, family NT: decisions a test saw and no row recorded, one row per file that sees one ----
+    ("PBN1 a register in .claude alone is not looked for (r1)", ROOTS,
+     PBN_LOOKED, "(Roots(project, project / name).registry) for name in IN_REPO_DIRNAMES[:1])",
+     _ids(NT_CONTROL, "v11-summary", "v11-harvest", "v11-rotate", "unreadable-register-summary"), TNT),
+    ("PBN2 a register in .tracking alone is not looked for (r2)", ROOTS,
+     PBN_LOOKED, "(Roots(project, project / name).registry) for name in IN_REPO_DIRNAMES[1:])",
+     _ids(NT_CONTROL, "schema-2-summary", "schema-2-harvest")
+     | _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed", "install"), TNT),
+    ("PBN3 a register in .tracking alone is not looked for, over the ways the sentence names (r2)", ROOTS,
+     PBN_LOOKED, "(Roots(project, project / name).registry) for name in IN_REPO_DIRNAMES[1:])",
+     NM_OLD | {NM_WAY}, TNM),
+    ("PBN4 the sentence does not name the two registers looked for (r4)", ROOTS,
+     "it holds no register ({registers}) and", "it holds no register and",
+     PBN_WHOLE_SENTENCE, TNT),
+    ("PBN5 a .git that is a file is no work tree's (r5)", ROOTS,
+     'any(os.path.lexists(folder / ".git") for folder in', 'any(os.path.isdir(folder / ".git") for folder in',
+     _ids("test_where_a_repository_lies_the_register_is_what_is_missing", "a-broken-git")
+     | _ids("test_an_old_branch_of_a_tracked_project_is_told_the_way_that_runs_there", "linked"), TNM),
+    ("PBN6 the sentence does not name the two settings (r8)", ROOTS,
+     "f\"(${ENV_VAR}, git config {GIT_CONFIG_KEY}) — if this", "f\"— if this",
+     PBN_WHOLE_SENTENCE, TNT),
+    ("PBN7 a tracked project's refused load loses its own words (a2)", ARC_CLI,
+     "        check_tracked(project, lambda: resolve_roots(project).source)\n        raise\n",
+     "        check_tracked(project, lambda: resolve_roots(project).source)\n"
+     "        raise RegistryError(\"the register cannot be read\")\n",
+     PBN_SCHEMA_1, "test_arc_engine.py"),
+    ("PBN8 a tracked project's refused load loses its own words, where no .tracking is found (a2)", ARC_CLI,
+     "        check_tracked(project, lambda: resolve_roots(project).source)\n        raise\n",
+     "        check_tracked(project, lambda: resolve_roots(project).source)\n"
+     "        raise RegistryError(\"the register cannot be read\")\n",
+     _ids(LF_AS_BEFORE, "v11-list"), TLF),
+    ("PBN9 the handoff does not hand its setting, so a project tracked by it alone is called untracked (t1)", HANDOFF_CLI,
+     "        check_tracked(roots.project, lambda: roots.source)\n    return roots\n",
+     "        check_tracked(roots.project, lambda: None)\n    return roots\n",
+     _ids(NT_CONTROL, "unusable-store-abort"), TNT),
+    ("PBN10 st-rotate refuses a project that is not tracked with 1 (t3)", ROTATE_PY,
+     PBN_ROTATE_REFUSED, PBN_ROTATE_EXIT_1, _nt("rotate"), TNT),
+    ("PBN11 st-rotate refuses a folder outside any repository with 1 (t3)", ROTATE_PY,
+     PBN_ROTATE_REFUSED, PBN_ROTATE_EXIT_1,
+     _ids("test_outside_any_repository_the_cause_is_said_and_no_command_is_offered", "rotate"), TNM),
+    ("PBN12 st-rotate refuses a register it does not run, or cannot read, with 1 (t3)", ROTATE_PY,
+     PBN_ROTATE_REFUSED, PBN_ROTATE_EXIT_1,
+     _ids("test_rotation_is_schema_1s_and_refuses_a_schema_2_repository", "schema-2")
+     | {"test_rotation_refuses_a_register_it_cannot_read"}, "test_handoff_v2.py"),
+    # ---- T-262, family O (agent T-262-rows): what `st-resume --out` decides — rows over tests that were there ----
+    ("PBO1 a second --out is refused, for the local/ the first one made", RESUME_CLI,
+     "        path.parent.mkdir(exist_ok=True)\n", "        path.parent.mkdir()\n", RO_COPIES, TRO),
+    ("PBO2 the size in characters is the count of bytes", RESUME_CLI,
+     "{len(text)} characters", "{len(text.encode(fileio.ENCODING))} characters", RO_STORY, TRO),
+    ("PBO3 the rows' heading no longer says what the two numbers are", RESUME_CLI,
+     '["sections (their first and last line in the file, then the title):", ', '["sections:", ',
+     RO_STORY | {RO_ROWS}, TRO),
+    ("PBO4 a section's last line is given as the next section's first", RESUME_CLI,
+     "{first + count - 1} {section.title}", "{first + count} {section.title}", RO_STORY | {RO_ROWS}, TRO),
+    ("PBO5 an untitled section is named by its kind alone, its role left out", RESUME_CLI,
+     'return Section(f"({step.kind} {step.role})" if step.role else f"({step.kind})", ',
+     'return Section(f"({step.kind})", ', {RO_ROWS}, TRO),
+    ("PBO6 the file --out writes does not end with a line break", RESUME_CLI,
+     'for line in section.lines) + "\\n"', "for line in section.lines)", RO_STORY, TRO),
+    ("PBO7 the summary printed does not end with a line break", RESUME_CLI,
+     'for line in section.lines) + "\\n"', "for line in section.lines)", {PBO_PLAIN}, TR),
+    ("PBO8 a refusal exits 1, not 2, when --out was given", RESUME_CLI,
+     '        print(f"st-resume: {e}", file=sys.stderr)\n        return 2\n',
+     '        print(f"st-resume: {e}", file=sys.stderr)\n        return 1 if args.out else 2\n', PBO_REFUSED, TRO),
+    ("PBO9 a file that cannot be written is refused without the system's reason", RESUME_CLI,
+     'could not be written to {path}: {error.strerror or error}")', 'could not be written to {path}")',
+     {RO_NO_ROOT}, TRO),
+    ("PBO10 the summary does not hand its setting, so a project a store tracks is said to be untracked", RESUME_CLI,
+     "check_tracked(roots.project, lambda: roots.source)", "check_tracked(roots.project, lambda: None)",
+     PBO_SETTING, TNT),
+    # ---- agent T-262-rows, family HA: harvest's seed, its notes and git's failure — a row for each decision seen ----
+    ("PBH1 the last-twenty note is said though a handoff commit was found (h4)", HARVEST_PY,
+     "    notes = notes if boundary.sha else (*notes, FALLBACK_NOTE)\n",
+     "    notes = (*notes, FALLBACK_NOTE)\n",
+     {PBH_NO_ANCESTOR, HA_NO_ARC, "test_without_an_arc_a_schema_2_repository_harvests_as_every_repository_does"}, PBH_ARC),
+    ("PBH2 a seed from an arc's record names no boundary (h5)", HARVEST_PY,
+     "written_by_a_handoff(roots, register), after)), sha,\n",
+     "written_by_a_handoff(roots, register), after)), None,\n",
+     _ids(DR_SEED_LINE, "an-arcs-boundary"), TDR),
+    ("PBH3 a seed by subject names no boundary though it starts at a handoff (h6)", HARVEST_PY,
+     "list_subjects(repo_root, boundary)), boundary.sha, notes)",
+     "list_subjects(repo_root, boundary)), None, notes)",
+     {PA_AFTER}, PA_PINS),
+    # git cannot list: one test sees the three
+    ("PBH4 git's failure exits 1, not with git's own code (h9)", HARVEST_PY,
+     "        return failed.error.returncode\n",
+     "        return 1\n",
+     {PBH_GIT_FAILS}, PBH_PORT),
+    ("PBH5 git's failure exits without git's words (h10)", HARVEST_PY,
+     "        err.write(failed.error.stderr)\n",
+     "",
+     {PBH_GIT_FAILS}, PBH_PORT),
+    ("PBH6 git's failure to list ends in a traceback (h11)", HARVEST_PY,
+     "    except GitError as exc:\n"
+     "        raise SeedFailed(notes, exc) from exc\n",
+     "    except ZeroDivisionError as exc:\n"
+     "        raise SeedFailed(notes, exc) from exc\n",
+     {PBH_GIT_FAILS}, PBH_PORT),
+    ("PBH7 a seed that does not say its rule is taken for one by files (h13)", HARVEST_PY,
+     "    by_files: bool = False\n",
+     "    by_files: bool = True\n",
+     {DM_OWN}, TDM),
+    ("PBH8 --arc falls back without saying why (h14)", HARVEST_PY,
+     "        print(note, file=err)\n"
+     "        return None\n",
+     "        return None\n",
+     PBH_FALLS_BACK, PBH_ARC),
+    ("PBH9 --arc falls back without saying why, over a store (h14)", HARVEST_PY,
+     "        print(note, file=err)\n"
+     "        return None\n",
+     "        return None\n",
+     {HS_NO_HANDOFF, HS_FOLD}, THS),
+    ("PBH10 an arc's work is listed oldest first (h15)", HARVEST_PY,
+     "    for subject in seed.subjects:\n",
+     "    for subject in seed.subjects[::-1]:\n",
+     PBH_IN_ORDER, PBH_ARC),
+    ("PBH11 an arc's work is listed oldest first, over a store and in-repo (h15)", HARVEST_PY,
+     "    for subject in seed.subjects:\n",
+     "    for subject in seed.subjects[::-1]:\n",
+     HS_LISTS, THS),
+    # ---- T-262, family HB (agent T-262-rows; 2026-12-24) — decisions of the harvest that had no row ----------------
+    # every set measured on the drift alone, then written down before its row's first run
+    ("PBK1 an arc that cannot be found is refused with exit code 1", HARVEST_PY,
+     "    except (RegistryError, RootError, ArcError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 2\n",
+     "    except (RegistryError, RootError, ArcError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 1\n",
+     PBK_NOT_AN_ARC, PBK_ARC),
+    ("PBK2 st-harvest --arc in a project that is not tracked is refused with exit code 1", HARVEST_PY,
+     "    except (RegistryError, RootError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 2\n",
+     "    except (RegistryError, RootError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 1\n",
+     _nt("arc-harvest"), TNT),
+    ("PBK3 a store or a register --arc cannot use is refused with exit code 1", HARVEST_PY,
+     "    except (RegistryError, RootError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 2\n",
+     "    except (RegistryError, RootError) as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 1\n",
+     PBK_REFUSED, THS),
+    ("PBK4 plain st-harvest in a project that is not tracked is refused with exit code 1", HARVEST_PY,
+     "    except NotTracked as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 2\n",
+     "    except NotTracked as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 1\n",
+     _nt("harvest"), TNT),
+    ("PBK5 plain st-harvest outside any repository is refused with exit code 1", HARVEST_PY,
+     "    except NotTracked as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 2\n",
+     "    except NotTracked as exc:\n        print(f\"st-harvest: {exc}\", file=err)\n        return 1\n",
+     _ids("test_outside_any_repository_the_cause_is_said_and_no_command_is_offered", "harvest"), TNM),
+    ("PBK6 the fallback's note is listed among the commits, after an arc's own note", HARVEST_PY,
+     "    _print_lines(seed.notes, err)\n", "    _print_lines(seed.notes, out)\n", {PBK_BOTH_NOTES}, PBK_ARC),
+    ("PBK7 the fallback's note is listed among the commits", HARVEST_PY,
+     "    _print_lines(seed.notes, err)\n", "    _print_lines(seed.notes, out)\n", PBK_LAST_20),
+    ("PBK8 a draft on an arc is seeded by subject, its record never asked", HARVEST_PY,
+     "    if arc is not None:\n        seed, note = recorded_seed(roots, register, arc, after)\n",
+     "    if False:\n        seed, note = recorded_seed(roots, register, arc, after)\n",
+     _ids(DR_SEED_LINE, "an-arcs-boundary"), TDR),
+    ("PBK9 the commits since a draft on an arc are told by subject, its record never asked", HARVEST_PY,
+     "    if arc is not None:\n        seed, note = recorded_seed(roots, register, arc, after)\n",
+     "    if False:\n        seed, note = recorded_seed(roots, register, arc, after)\n",
+     PBK_BY_THE_RECORD, TDM),
+    ("PBK10 an arc that never handed off has nothing to credit, and nothing is said", HARVEST_PY,
+     "    if sha is None:\n        return None, (f\"st-harvest: arc",
+     "    if sha is None:\n        return Seed((), None, by_files=True), \"\"\n"
+     "    if False:\n        return None, (f\"st-harvest: arc",
+     {PBK_NEVER}, PBK_ARC),
+    ("PBK11 st-harvest --arc does not count the setting that names the root", HARVEST_PY,
+     "check_tracked(project, lambda: roots.source)", "check_tracked(project, lambda: None)", PBK_BY_ITS_SETTING, THS),
+    ("PBK12 plain st-harvest does not count the setting that names the root", HARVEST_PY,
+     "check_tracked(project, lambda: resolve_roots(project).source)", "check_tracked(project, lambda: None)",
+     _ids(NT_CONTROL, "unusable-store-harvest", "relative-setting-harvest")
+     | _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed", "init"), TNT),
+    ("PBK13 where git lists nothing, what harvest had said is lost", HARVEST_PY,
+     "        raise SeedFailed(notes, exc) from exc\n", "        raise SeedFailed((), exc) from exc\n", {PA_UNBORN}, PA_PINS),
 ]
 
 
