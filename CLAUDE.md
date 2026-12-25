@@ -120,6 +120,14 @@ unrelated pre-existing untracked files into the commit. Stage explicit paths
 (`git add path/a path/b`), or `git add -u` for tracked-file modifications only. Enforced by the
 `PreToolUse` guard (`.claude/hooks/guard-git-add-all.py`) + the `block-bulk-git-add` hookify rule.
 
+## Delegating to Subagents
+
+**Cut delegated work small.** One agent of about fifty tool calls — one family of decisions, one new file, one
+fragment — on a brief that is whole in itself, with a closed list of what it may read. ONE agent at a time: the main
+session puts the fragments together and re-runs every count before it launches the next. Measured 2026-12-24: work
+that large builders did not finish ran to its end fourteen times in a row once it was cut this way.
+[ref:patterns-small-agent-delegation]
+
 ## Local Model Usage (Layer 5+)
 
 When working on Layer 5 (expense classifier) and beyond, **try local models first** for

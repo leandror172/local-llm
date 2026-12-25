@@ -394,10 +394,22 @@ state here since November. A compaction is owed; until then the newest bullets a
   `PBH1`–`PBH11`, `PBK1`–`PBK13` — for 35 decisions a test saw and no row recorded (33 as measured, and `h6` and `h12`,
   which the draft's pins now see); **the table holds 1638 rows.** Written by four small agents, one family each, put
   together and run by the main session: 46 of 46 caught by exactly their sets, stale scan 0, the 1592 older rows
-  unchanged row for row. **Still owed: new TESTS for 22 decisions** — o1 o3 o5 o7 o8 o11 o12 o15b o16 o17 · r3 r6 r7 ·
-  a1 a3 · t2 t4 · h1 h2 h3 h7 h8 — each to be shown unseen again first (18 rest on a cut-off run with no control).
-  Leads: `h9`, `h10` and `h11` share ONE catching test; `PBO3` goes red by an exception inside its test, not by an
-  assertion; `h21`'s row (`PBK10`) uses a drift of its builder's own, run over `test_harvest_arc.py` alone.
+  unchanged row for row. Leads: `h9`, `h10` and `h11` share ONE catching test; `PBO3` goes red by an exception inside
+  its test, not by an assertion; `h21`'s row (`PBK10`) uses a drift of its builder's own, run over
+  `test_harvest_arc.py` alone.
+- **Ground B's TESTS LANDED the same day (T-262; `8c2a9ba`): 21 of the 22 decisions no test saw.** Six new files, one
+  small agent each — `test_resume_out_listing.py` (o5 o7 o8 o11 o12), `test_resume_out_refusals.py` (o1 o3 o15b o16
+  o17; its `o1` test needs a disk that ignores letter case and SKIPS without one, and `PBF1` then reads as a drift),
+  `test_harvest_seed.py` (h1 h2 h3), `test_harvest_notes_reach.py` (h7 h8), `test_not_tracked_pins.py` (r3 r6 r7),
+  `test_tracked_by_setting_pins.py` (a3 t2 t4) — 26 cases, and 21 rows (`PBL`, `PBF`, `PBS`, `PBG`, `PBU`, `PBV`);
+  **the table holds 1659 rows.** Each agent first showed its decisions still unseen (the unchanged copy green, a
+  known drift red). Checked by two agents who wrote none of it, with 58 drifts of their own: every decision pinned on
+  its own assertion; four small findings mended by the builders. **Still owed:** `a1` (a cost — one git process less;
+  it needs the whole list of processes). **Found on the way, to be filed:** `st-arc` says "not inside a git
+  repository" below a broken `.git` and beside a `.git` that is a link to nowhere, where the other commands say "not
+  tracked" (beside T-270); `test_harvest_arc.py`'s `Repo.git` runs `git` with the inherited environment whole, and
+  `conftest.py` clears the tracking-root variable alone; `test_harvest_seed.py`'s in-process call still inherits an
+  exported `XDG_CONFIG_HOME`. **How it was built is a pattern now:** `docs/patterns/small-agent-delegation.md`.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).
