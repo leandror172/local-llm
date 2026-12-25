@@ -27,7 +27,8 @@ Packages the session continuity system for any Claude Code project.
   uv tool install --editable <llm-repo>/overlays/session-tracking
   ```
 
-  This puts `st-handoff` and `st-resume` on `PATH`. The bash shims exec them, so existing repo
+  This puts `st-handoff`, `st-resume` and `st-harvest` on `PATH` (re-run the install after a new
+  entry point appears — an editable install picks up code, not new launchers). The bash shims exec them, so existing repo
   paths, hooks, and docs keep working. **Code ships as a package; config ships as an overlay.**
 - **PyYAML** is a package dependency — only `register/registry_io.py` imports it; the safety core
   (`register/locator.py`, `handoff/applier.py`, `handoff/verifier.py`) is stdlib-only
@@ -85,6 +86,13 @@ uv tool install --editable <llm-repo>/overlays/session-tracking
 ./overlays/install-overlay.py session-tracking --target /path/to/repo --mode ai --yes
 ```
 
+> **Which repositories these commands serve (2026-12-23):** a repository on the **v11 layout** — a
+> schema-1 register under `.claude/`, or v11 tracking files and no register. Anywhere else — a new
+> repository, one that tracks under `.tracking/`, a clone that points at an external store —
+> `--verify` prints the package's own check (`st-tracking install --check`) as rows, and an install,
+> `--dry-run`, `--stage` and `--apply-plan` are refused: they write nothing and name the command that
+> installs there, `st-tracking install --repo-root /path/to/repo`.
+
 > **`--mode ai` caveat (T-81):** `--dry-run` does **not** call the model — it only reports that
 > it would. There is currently no way to preview an AI merge before it rewrites `CLAUDE.md`,
 > and on a large file it may not finish. Prefer a hand-merge per `APPLY.md`; you can check it
@@ -96,6 +104,8 @@ uv tool install --editable <llm-repo>/overlays/session-tracking
 `resume.sh` used to hold six hardcoded bash sections, which is why it needed an
 `overlay-keep:reading-guide` region a repo could tailor. It doesn't any more. It is a thin shim,
 and **what it prints lives in `.claude/resume.yaml`** — a step list rendered by `st-resume`.
+`st-resume --region <role>` prints ONE register role's region instead: a `base: <hash>` line, then
+its content (`--arc <name>` for an arc-scoped role under register schema 2).
 
 Customize by editing that file: reorder, retitle, filter, drop steps, or add your own. Step kinds
 are a fixed vocabulary (`text`, `region`, `log_next`, `git_log`, `git_status`) plus a `run:` escape

@@ -9,6 +9,7 @@
 
 import pytest
 
+from sessiontracking.register import Register
 from sessiontracking.handoff.payload import parse, validate, PayloadError, HandoffPayload
 from sessiontracking.handoff.mechanics import LogEntry
 
@@ -36,12 +37,12 @@ PAYLOAD = (
     "new status interior\n"
 )
 
-REGISTER = {
+REGISTER = Register({
     "log-entry": {"write_mode": "prepend"},
     "current-status": {"write_mode": "replace"},
     "header-current-session": {"write_mode": "nomodel"},
     "tasks-checkoff": {"write_mode": "checkoff"},
-}
+}, version=1)
 
 
 # ---- parse: scalars + checkoffs ---------------------------------------------

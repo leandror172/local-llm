@@ -10,6 +10,7 @@ import datetime
 import shutil
 import subprocess
 import types
+from pathlib import Path
 
 import pytest
 
@@ -111,27 +112,43 @@ def _make_run_dir(root, session_number=85):
     return run_dir
 
 
+def _absolute_only(paths):
+    """The adapter's contract since step 0.6: it roots ABSOLUTE paths at its own repository."""
+    paths = list(paths)
+    relative = [p for p in paths if not Path(p).is_absolute()]
+    assert not relative, f"the git adapter takes absolute paths only, got {relative}"
+    return paths
+
+
 class FakeGit:
-    def __init__(self, clean=True, fail_commit=False):
+    def __init__(self, clean=True, fail_commit=False, fail_restore=False):
         self._clean = clean
         self.fail_commit = fail_commit
+        self.fail_restore = fail_restore
         self.added = None
         self.committed = None
-        self.checked_out = None
+        self.restored = None
+
+    def uncommitted_lines(self, paths):
+        """What `SubprocessGit.uncommitted_lines` answers: none when clean, else one modified line per path."""
+        paths = _absolute_only(paths)
+        return [] if self._clean else [f" M {path}" for path in paths]
 
     def is_clean(self, paths):
-        return self._clean
+        return not self.uncommitted_lines(paths)
 
     def add(self, paths):
-        self.added = list(paths)
+        self.added = _absolute_only(paths)
 
     def commit(self, message):
         if self.fail_commit:
             raise RuntimeError("commit boom")
         self.committed = message
 
-    def checkout(self, paths):
-        self.checked_out = list(paths)
+    def restore_head(self, paths):
+        if self.fail_restore:
+            raise RuntimeError("restore boom")
+        self.restored = _absolute_only(paths)
 
     def status_short(self):
         return ""
@@ -140,11 +157,11 @@ class FakeGit:
         return []
 
 
-def fake_rotate(repo_root, keep=3):
+def fake_rotate(repo_root, keep=3, **_):
     return types.SimpleNamespace(returncode=0, stdout="", stderr="")
 
 
-def boom_rotate(repo_root, keep=3):
+def boom_rotate(repo_root, keep=3, **_):
     raise RuntimeError("rotate boom")
 
 
@@ -159,7 +176,7 @@ def test_happy_path_applies_commits_and_logs(tmp_path):
                          clock=CLOCK, run_dir=run_dir)
 
     assert report.committed and not report.rolled_back and report.verify_ok
-    assert git.committed is not None and git.checked_out is None
+    assert git.committed is not None and git.restored is None
 
     log = (root / ".claude/session-log.md").read_text()
     assert "**Current Session:** 2026-06-05 — Session 85: F6 test" in log
@@ -278,7 +295,7 @@ def test_stage_and_apply_is_callable(tmp_path):
 
 # ---- unit: commit failure triggers git rollback -----------------------------
 
-def test_commit_failure_invokes_checkout(tmp_path):
+def test_commit_failure_restores_head(tmp_path):
     root = _setup(tmp_path)
     git = FakeGit(clean=True, fail_commit=True)
     run_dir = _make_run_dir(root)
@@ -288,7 +305,22 @@ def test_commit_failure_invokes_checkout(tmp_path):
 
     assert report.rolled_back and report.verify_ok and not report.committed
     assert git.committed is None
-    assert git.checked_out is not None
+    assert git.restored is not None
+
+
+def test_a_rollback_that_fails_is_reported_not_raised(tmp_path):
+    """AB-D12: a failing rollback used to raise out of run_handoff — no report, no run-dir
+    record. It is reported instead, and it never claims the store was rolled back."""
+    root = _setup(tmp_path)
+    git = FakeGit(clean=True, fail_commit=True, fail_restore=True)
+    run_dir = _make_run_dir(root)
+
+    report = run_handoff(root, REGISTER, _payload(), git=git, rotate=fake_rotate,
+                         clock=CLOCK, run_dir=run_dir)
+
+    assert not report.committed and not report.rolled_back
+    assert "commit boom" in report.reason and "ROLLBACK FAILED: restore boom" in report.reason
+    assert "ROLLBACK FAILED" in (run_dir / "report.md").read_text()
 
 
 # ---- integration: real git happy path + real rollback -----------------------

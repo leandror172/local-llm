@@ -1,7 +1,8 @@
 # test_rotate.py
 #
 # Contract tests for rotate-session-log.sh (P1 — latest-only topology).
-# Drives the bash script via subprocess against a tmp dir that mirrors production layout:
+# Drives the shipped script (a thin wrapper over `st-rotate` since step 0.7) via subprocess,
+# against a tmp dir that mirrors production layout:
 #   tmp/.claude/tools/rotate-session-log.sh  (copy of script under test)
 #   tmp/.claude/session-log.md               (fixture)
 #   tmp/.claude/archive/                     (created by script)
@@ -21,6 +22,14 @@ import pytest
 from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).parent.parent / "files" / "rotate-session-log.sh"
+
+
+@pytest.fixture(autouse=True)
+def _engine_first_on_path(monkeypatch, st_engine):
+    """Since step 0.7 the script is a thin wrapper that execs `st-rotate` from PATH. Put THIS tree's
+    engine first (conftest.py), or the wrapper finds the developer's installed tool — which follows
+    whatever branch llm has checked out — and the test passes or fails on that instead."""
+    monkeypatch.setenv("PATH", f"{st_engine}{os.pathsep}{os.environ['PATH']}")
 
 # Three-entry fixture — newest first (same ordering as real session-log.md)
 SESSION_LOG_THREE = (
@@ -80,6 +89,10 @@ def _setup(tmp_path: Path, log_content: str) -> tuple[Path, Path]:
     log_path = tmp_path / ".claude" / "session-log.md"
     log_path.write_text(log_content)
 
+    # a TRACKED project (step 4.2, AB-D37 (5), ruled 2026-12-17): st-rotate refuses one that holds no register
+    (tmp_path / ".claude" / "handoff").mkdir()
+    shutil.copy(SCRIPT_SOURCE.parent / "registry.yaml", tmp_path / ".claude" / "handoff" / "registry.yaml")
+
     return log_path, archive_dir
 
 
@@ -87,7 +100,8 @@ def _run(tmp_path: Path, *args: str) -> subprocess.CompletedProcess:
     script = tmp_path / ".claude" / "tools" / "rotate-session-log.sh"
     return subprocess.run(
         [str(script), *args],
-        capture_output=True, text=True
+        capture_output=True, text=True,
+        cwd=tmp_path.parent,  # never pytest's cwd: a wrapper using $PWD must not reach a real repo
     )
 
 
@@ -200,7 +214,10 @@ def test_no_previous_logs_pointer_written(tmp_path):
 # ---- --dry-run writes nothing ----------------------------------------------
 
 def test_dry_run_writes_nothing(tmp_path):
-    """--dry-run prints what would happen but makes no filesystem changes."""
+    """--dry-run prints what would happen but makes no filesystem changes.
+
+    Blind spot: `_setup` pre-creates archive/, so this cannot see that --dry-run creates it.
+    `test_rotate_golden.py::test_known_defect_dry_run_creates_the_archive_dir` pins that."""
     log_path, archive_dir = _setup(tmp_path, SESSION_LOG_THREE)
     original_log = log_path.read_text()
 
@@ -332,3 +349,35 @@ def test_mechanics_rotate_default_keep_is_1():
     assert sig.parameters["keep"].default == 1, (
         f"mechanics.rotate keep default should be 1, got {sig.parameters['keep'].default}"
     )
+
+
+# ---- mechanics.rotate runs in-process (session-arcs step 0.2) ---------------
+
+def test_mechanics_rotate_never_runs_the_installed_script(tmp_path):
+    """The installed script is POISONED (exits 1 without rotating). Running it, as mechanics did
+    before step 0.2, fails this test; the in-process port ignores it and rotates."""
+    from sessiontracking.handoff import mechanics
+
+    _setup(tmp_path, SESSION_LOG_THREE)
+    poisoned = tmp_path / ".claude" / "tools" / "rotate-session-log.sh"
+    poisoned.write_text("#!/bin/sh\necho poisoned >&2\nexit 1\n")
+    poisoned.chmod(0o755)
+
+    result = mechanics.rotate(tmp_path)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert "Done. Archived 2 entries." in result.stdout
+    assert sorted(p.name for p in (tmp_path / ".claude" / "archive").iterdir()) == [
+        "session-log-2026-06-11-s88-stage-promote-implementation.md",
+        "session-log-2026-06-12-s89-handoff-pipeline-fixes-p1-p5.md",
+    ]
+
+
+def test_split_lines_ends_lines_only_at_lf_and_round_trips():
+    from sessiontracking.handoff.rotation import split_lines
+
+    assert split_lines(b"") == []
+    assert split_lines(b"a\n") == [b"a\n"]
+    assert split_lines(b"a\r\nb\rc\nno-eol") == [b"a\r\n", b"b\rc\n", b"no-eol"]
+    for data in (b"", b"a\n", b"a\r\nb\rc\nno-eol", b"\n\n"):
+        assert b"".join(split_lines(data)) == data

@@ -7,6 +7,7 @@
 # Flat imports — run from inside the handoff dir.
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -83,10 +84,6 @@ def _scaffold(tmp_path, payload_text=PAYLOAD):
     reg = root / ".claude/handoff/registry.yaml"
     reg.parent.mkdir(parents=True, exist_ok=True)
     reg.write_text(REGISTRY_YAML)
-    rotate = root / ".claude/tools/rotate-session-log.sh"
-    rotate.parent.mkdir(parents=True, exist_ok=True)
-    rotate.write_text("#!/bin/sh\nexit 0\n")
-    rotate.chmod(0o755)
     well_known = root / ".claude" / "local" / "handoff-pending.md"
     well_known.parent.mkdir(parents=True, exist_ok=True)
     well_known.write_text(payload_text)
@@ -240,3 +237,24 @@ def test_payload_and_id_are_mutually_exclusive(tmp_path):
         cwd=SRC_DIR, capture_output=True, text=True,
     )
     assert result.returncode != 0
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
+def test_a_relative_repo_root_still_commits(tmp_path):
+    """v11 accepted `--repo-root .`. Step 0.6's adapter takes absolute paths only, so the CLI must
+    make the root absolute at its boundary — or every handoff is refused as "a relative path"."""
+    root, reg, well_known = _scaffold(tmp_path)
+    _git_init(root)
+    env = {**os.environ, "PYTHONPATH": str(SRC_DIR)}
+
+    def run(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "sessiontracking.handoff.cli", *args,
+             "--repo-root", ".", "--registry", str(reg)],
+            cwd=root, env=env, capture_output=True, text=True,
+        )
+
+    stage = json.loads(run("--payload", str(well_known)).stdout)
+    assert stage["status"] == "stage_ok", stage
+    out = json.loads(run("--id", stage["handle"]).stdout)
+    assert out["status"] == "committed", out
