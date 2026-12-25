@@ -1739,6 +1739,36 @@ PBK_BY_ITS_SETTING = (HS_NOTHING | HS_STILL | HS_SAME_LINE | HS_OWN_ALL
 #: What only the arc's own record tells a draft and its stage: the subject rule answers otherwise there.
 PBK_BY_THE_RECORD = _ids(DM_SINCE, "another-handoff-credited-it-external") | _ids(DM_HAND, "on-an-arc") \
     | DM_LOOKS_BY_FILES | {DM_COUNT}
+# ---- T-262, cut L (agent T-262-tests): what `st-resume --out`'s answer lists (tests/test_resume_out_listing.py) ----
+PBL_OUT = "test_resume_out_listing.py"
+PBL_LISTED = "test_every_part_is_listed_with_its_lines_and_its_name"
+PBL_NAMES = _ids(PBL_LISTED, "the-parts-no-step-prints")
+# ---- T-262, cut F: what `st-resume --out` refuses, and the name of its file (tests/test_resume_out_refusals.py) ----------
+PBF_REFUSALS = "test_resume_out_refusals.py"
+PBF_CANNOT_WRITE = "test_a_summary_that_cannot_be_written_is_refused_naming_its_file_and_why"
+
+
+# ---- T-262, cut S1 (agent T-262-tests): harvest's two notes, each whole, in the order it says them ----
+PBS_SEED = "test_harvest_seed.py"
+PBS_PRINTED = "test_harvest_prints_the_arcs_whole_note_then_that_no_handoff_was_found"
+PBS_HELD = "test_the_seed_holds_the_arcs_whole_note_then_that_no_handoff_was_found"
+PBS_NEVER, PBS_NOT_HERE = "it-records-no-handoff", "its-commit-is-not-here"
+# ---- T-262, cut S2 (agent T-262-tests): where harvest's notes reach — a draft's seed, and a harvest git stops ----
+PBG_REACH = "test_harvest_notes_reach.py"
+PBG_IN_THE_DRAFT = _ids("test_a_drafts_seed_says_first_why_the_arcs_record_was_not_used",
+                        "a-handoff-by-subject", "no-handoff-at-all")
+PBG_BEFORE_GIT = _ids("test_where_git_lists_nothing_harvests_notes_come_before_gits_words", "no-arc", "an-arc")
+
+
+# ---- T-262, cut U1 (agent T-262-tests): what counts as a register, and as a repository, where nothing is tracked ----
+PBU_PINS = "test_not_tracked_pins.py"
+PBU_A_FOLDER = "test_a_register_that_is_a_folder_is_no_register"
+PBU_A_GIT = "test_where_a_git_lies_that_git_will_not_take_the_register_is_what_is_missing"
+
+
+# ---- T-262, cut U2 (agent T-262-tests): a project its setting alone tracks — test_tracked_by_setting_pins.py ----
+PBV_TESTS = "test_tracked_by_setting_pins.py"
+PBV_OWN_WORDS = "test_where_a_setting_alone_tracks_the_project_the_refusal_is_the_commands_own"
 MUTATIONS = [
     # ---- the harvest PORT (step 0.3): the guards only the port must keep -------------
     ("P1 boundary search gets --first-parent (H3, on the port)", HARVEST_PY,
@@ -7831,6 +7861,88 @@ MUTATIONS = [
      | _ids("test_each_remedy_the_sentence_prints_starts_tracking_when_run_as_printed", "init"), TNT),
     ("PBK13 where git lists nothing, what harvest had said is lost", HARVEST_PY,
      "        raise SeedFailed(notes, exc) from exc\n", "        raise SeedFailed((), exc) from exc\n", {PA_UNBORN}, PA_PINS),
+    # ---- T-262, cut L (agent T-262-tests; 2026-12-24) — what `st-resume --out`'s answer lists, that no test saw --------
+    # every set measured on the drift alone, then written down before its row's first run
+    ("PBL1 --out repeats the ! lines in the reverse of the summary's order", RESUME_CLI,
+     "*rows, *marked]", "*rows, *marked[::-1]]", {"test_the_bang_lines_are_repeated_in_the_summarys_order"}, PBL_OUT),
+    ("PBL2 --out's ! lines come before the listing, which then ends the answer", RESUME_CLI,
+     "[str(path), size, *rows, *marked]", "[str(path), size, *marked, *rows]",
+     {"test_the_bang_lines_are_the_answers_last_lines"}, PBL_OUT),
+    ("PBL3 the part after a line that breaks is listed one line too early", RESUME_CLI,
+     "        first += count\n", "        first += len(section.lines)\n",
+     _ids(PBL_LISTED, "a-step-after-one-that-breaks-its-line"), PBL_OUT),
+    ("PBL4 the part of the ! lines is listed under another name", RESUME_CLI,
+     'WARNING_SECTION, HEADER_SECTION = "(the ! lines)"', 'WARNING_SECTION, HEADER_SECTION = "(warnings)"',
+     PBL_NAMES, PBL_OUT),
+    ("PBL5 the ! lines are listed as the arc's header, and the header as the ! lines", RESUME_CLI,
+     "(Section(WARNING_SECTION, tuple(warning)), Section(HEADER_SECTION, tuple(lines)), *steps)",
+     "(Section(HEADER_SECTION, tuple(warning)), Section(WARNING_SECTION, tuple(lines)), *steps)",
+     PBL_NAMES, PBL_OUT),
+    # ---- T-262, cut F (agent T-262-tests; 2026-12-24) — decisions of `st-resume --out` that no test saw --------------
+    # every set measured on the drift alone, then written down before its row's first run
+    # PBF1 needs a disk that ignores letter case: where none is found its test SKIPS, and the row reads as a drift
+    ("PBF1 the summary's file is named as the arc was typed, not as its folder is spelled", RESUME_CLI,
+     "    return Summary(roots, ctx.arc, _render_all(", "    return Summary(roots, _arc_named(args), _render_all(",
+     {"test_the_summary_file_is_named_as_the_arcs_folder_is_spelled_not_as_typed"}, PBF_REFUSALS),
+    ("PBF2 only a missing folder is a refused write: any other reason is a traceback", RESUME_CLI,
+     "    except OSError as error:\n        raise OutRefusal(",
+     "    except FileNotFoundError as error:\n        raise OutRefusal(",
+     _ids(PBF_CANNOT_WRITE, "local-is-a-file", "the-summary-file-is-a-folder"), PBF_REFUSALS),
+    # `local-is-a-file` is red here because the early mkdir meets that file outside the refusal
+    ("PBF3 local/ is made before the summary is, so a refused --out leaves it behind", RESUME_CLI,
+     "    summary = _render(args)\n",
+     "    if args.out and _resolve_paths(args)[0].tracking.is_dir():\n"
+     "        _resolve_paths(args)[0].local.mkdir(exist_ok=True)\n    summary = _render(args)\n",
+     {"test_out_for_an_arc_that_is_not_there_is_refused_and_makes_no_local_folder"}
+     | _ids(PBF_CANNOT_WRITE, "local-is-a-file"), PBF_REFUSALS),
+    ("PBF4 a project that is not tracked passes for tracked when --config is named", RESUME_CLI,
+     "    if not args.registry:\n        check_tracked(",
+     "    if not args.registry and not args.config:\n        check_tracked(",
+     {"test_a_config_named_in_an_untracked_project_does_not_make_it_tracked"}, PBF_REFUSALS),
+    ("PBF5 --out with --region is refused only after the project's roots are read", RESUME_CLI,
+     "        raise OutRefusal(OUT_WITH_REGION)\n",
+     "        _tracked_roots(args)\n        raise OutRefusal(OUT_WITH_REGION)\n",
+     {"test_out_with_region_is_refused_for_the_two_flags_even_in_an_untracked_project"}, PBF_REFUSALS),
+    # ---- T-262, cut S1 (agent T-262-tests; 2026-12-24) — harvest's two notes, which tests read by a phrase only -------
+    # every set measured on the drift alone, then written down before its row's first run
+    ("PBS1 an arc that never handed off is noted without the cause, or what is looked for instead (h1)", HARVEST_PY,
+     'records no handoff yet (no last_handoff_head); using the "\n                      f"newest handoff commit by subject instead")',
+     'records no handoff yet")',
+     _ids(PBS_PRINTED, PBS_NEVER) | _ids(PBS_HELD, PBS_NEVER), PBS_SEED),
+    ("PBS2 a recorded commit that is no ancestor is noted without why, or what is looked for instead (h2)", HARVEST_PY,
+     'ancestor of HEAD (a rebase or a squash, or another clone\'s commit); using the newest "\n'
+     '                      f"handoff commit by subject instead")',
+     'ancestor of HEAD")',
+     _ids(PBS_PRINTED, PBS_NOT_HERE) | _ids(PBS_HELD, PBS_NOT_HERE), PBS_SEED),
+    ("PBS3 the seed says that no handoff was found before it says why the arc's record was not used (h3)", HARVEST_PY,
+     "(*notes, FALLBACK_NOTE)", "(FALLBACK_NOTE, *notes)", _ids(PBS_HELD, PBS_NEVER, PBS_NOT_HERE), PBS_SEED),
+    # ---- T-262, cut S2 (agent T-262-tests; 2026-12-24) — where harvest's notes reach: decisions no test saw --------
+    # each set measured on the drift alone, then written down before its row's first run
+    ("PBG1 a draft on an arc never says why the arc's own record was not used (h7)", HARVEST_PY,
+     "        notes = (note,)\n", "        notes = ()\n", PBG_IN_THE_DRAFT, PBG_REACH),
+    ("PBG2 where git lists nothing, st-harvest prints git's words and no fallback's note before them (h8)", HARVEST_PY,
+     "        _print_lines(failed.notes, err)\n", "", PBG_BEFORE_GIT, PBG_REACH),
+    # ---- agent T-262-tests, cut U1: what counts as a register, and as a repository, where nothing is tracked ----
+    ("PBU1 a register that is a folder counts as one, and the project as tracked", ROOTS,
+     "    try:\n        return _is_a_file(registry)\n    except OSError:\n        return True\n",
+     "    try:\n        return registry.exists()\n    except OSError:\n        return True\n",
+     _ids(PBU_A_FOLDER, ".tracking", ".claude"), PBU_PINS),
+    ("PBU2 a .git above the folder is not looked for: it is said to lie in no work tree", ROOTS,
+     "for folder in (start, *start.parents))", "for folder in (start,))", _ids(PBU_A_GIT, "it-lies-above"), PBU_PINS),
+    ("PBU3 a .git that is a link to nowhere is none: the folder is said to lie in no work tree", ROOTS,
+     'any(os.path.lexists(folder / ".git") for folder in', 'any(os.path.exists(folder / ".git") for folder in',
+     _ids(PBU_A_GIT, "a-link-to-nowhere"), PBU_PINS),
+    # ---- T-262, cut U2 (agent T-262-tests; 2026-12-24): a project tracked by its setting alone — new tests ----
+    ("PBV1 st-arc does not count the setting: a store's broken register is told as a project not tracked (a3)", ARC_CLI,
+     "check_tracked(project, lambda: resolve_roots(project).source)", "check_tracked(project, lambda: None)",
+     _ids(PBV_OWN_WORDS, "list-no-yaml"), PBV_TESTS),
+    ("PBV2 st-rotate does not hand its setting: a project a store tracks is told as one not tracked (t2)", ROTATE_PY,
+     "    check_tracked(roots.project, lambda: roots.source)\n", "    check_tracked(roots.project, lambda: None)\n",
+     _ids(PBV_OWN_WORDS, "rotate-no-yaml", "rotate-schema-2", "rotate-no-register"), PBV_TESTS),
+    ("PBV3 st-rotate loads a register that is not there, and says a file is not found, not which root it runs at (t4)",
+     ROTATE_PY,
+     "    if roots.registry.exists() and load_register(", "    if load_register(",
+     _ids(PBV_OWN_WORDS, "rotate-no-register"), PBV_TESTS),
 ]
 
 
