@@ -387,9 +387,17 @@ state here since November. A compaction is owed; until then the newest bullets a
   `tests/test_handoff_draft_pins.py` (33 cases, about 30 s) and `tests/test_gitio_names.py` (8), rows PA1–PA54. Suite 3593
   passed, 23 skipped; mutation table 1592 of 1592 (the candidate, whole). Checked by an agent who had not written the
   mends: no defect; **open from it:** one hand-made or older arc folder named with `*`, `?`, `[` stops every `st-resume`
-  summary, and `install --check` then answers `internal_tool_bug` (owed as a task; whether before step 5.2 is the
-  user's to rule); the tracking root's own folder name is under no name rule; three tests check less than their names
-  and three sentences are not true as worded (owed, not yet filed). Ground B of T-232 is owed (T-262).
+  summary, and `install --check` then answers `internal_tool_bug` (a task that does not gate step 5.2 — user,
+  2026-12-24); the tracking root's own folder name is under no name rule; three tests check less than their names
+  and three sentences are not true as worded (one follow-up task).
+- **Ground B's rows-only part LANDED the same day (T-262; `3c56312`).** 46 rows — `PBN1`–`PBN12`, `PBO1`–`PBO10`,
+  `PBH1`–`PBH11`, `PBK1`–`PBK13` — for 35 decisions a test saw and no row recorded (33 as measured, and `h6` and `h12`,
+  which the draft's pins now see); **the table holds 1638 rows.** Written by four small agents, one family each, put
+  together and run by the main session: 46 of 46 caught by exactly their sets, stale scan 0, the 1592 older rows
+  unchanged row for row. **Still owed: new TESTS for 22 decisions** — o1 o3 o5 o7 o8 o11 o12 o15b o16 o17 · r3 r6 r7 ·
+  a1 a3 · t2 t4 · h1 h2 h3 h7 h8 — each to be shown unseen again first (18 rest on a cut-off run with no control).
+  Leads: `h9`, `h10` and `h11` share ONE catching test; `PBO3` goes red by an exception inside its test, not by an
+  assertion; `h21`'s row (`PBK10`) uses a drift of its builder's own, run over `test_harvest_arc.py` alone.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).
