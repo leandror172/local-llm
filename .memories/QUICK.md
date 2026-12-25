@@ -506,6 +506,23 @@ run made a design flaw cheap; run the stale-anchor scan before the long table ru
 and 3,552 green tests said nothing); when stops come at that rate, end the running agents gracefully and launch nothing before
 asking. Filed: T-261 to T-274. Next: the independent check, the landing, then 5.1 on the user's word. *(T-132 compaction still owed.)*
 
+Session 170 (2026-12-24): **Session-arcs — the cloud review's mends LANDED after an independent check (`7b53b78`;
+AB-D44), and T-232's ground B built and landed: 46 mutation rows (`3c56312`) and 21 tests in six new files (`8c2a9ba`);
+the table holds 1659 rows**, on `feat/session-arcs`. One read-only checker cleared the mends (57 of 57 reproduction rows
+as predicted, no defect) and found that the new name rule makes ONE old arc folder named with `*`, `?` or `[` stop every
+`st-resume` summary — a task, not a gate on 5.2 (the user). **Two large builders of ground B were stopped by
+safeguards; the same work cut SMALL then ran to its end fourteen times in a row** — four row builders, six test
+builders, two checkers, two mends by message: one agent of about fifty tool calls at a time, a brief whole in itself
+with a closed reading list, a fragment each, assembled and re-run by the main session. **The user: that finding is
+important and is part of the context now — `docs/patterns/small-agent-delegation.md`
+(`ref:patterns-small-agent-delegation`), which `CLAUDE.md` points at.** Size, one kind of work per agent and the narrow
+reading changed together: which part matters is not isolated. **Carried:** a count printed beside an answer exposes a
+broken instrument; rows from several agents are compared with the tree's in ONE process, every name with them; a
+decision measured "unseen" is shown unseen again before its test is written (two of 24 had been closed that morning);
+a model file passes on its habits; when a name rule tightens, run every READER over an old name. No cloud review of
+slice B (the user): T-263's 51 candidates are verified locally. Filed: T-275 to T-281. Next: step 5.1 on the user's
+word. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
