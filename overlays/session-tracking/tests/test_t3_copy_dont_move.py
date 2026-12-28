@@ -80,10 +80,6 @@ def _scaffold_with_registry(tmp_path, registry_text, payload_text):
     reg = root / ".claude/handoff/registry.yaml"
     reg.parent.mkdir(parents=True, exist_ok=True)
     reg.write_text(registry_text)
-    rotate = root / ".claude/tools/rotate-session-log.sh"
-    rotate.parent.mkdir(parents=True, exist_ok=True)
-    rotate.write_text("#!/bin/sh\nexit 0\n")
-    rotate.chmod(0o755)
     well_known = root / ".claude" / "local" / "handoff-pending.md"
     well_known.parent.mkdir(parents=True, exist_ok=True)
     well_known.write_text(payload_text)

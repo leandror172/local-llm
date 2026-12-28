@@ -60,12 +60,16 @@ What protects them is the **locator contract**.
 | `DIFF` | Overlay-owned file differs from source — **drift, gates** |
 | `EXPECTED` | User-managed file differs — by design, **does not gate** |
 | `CUSTOMIZED` | Sanctioned `overlay-keep` region edit — **does not gate** |
-| `BROKEN` | A **write** role's locator does not resolve — the handoff will fail. **Gates** |
+| `BROKEN` | A **write** role's locator does not resolve — the handoff will fail; off the v11 layout, **any** role's. Or nothing could be verified: the row says what cannot be read or imported. **Gates** |
 | `ABSENT` | A **read-only** role's block is missing — resume prints its fallback. Advisory |
 | `MISSING` | Dest file absent, or merge-section marker not in dest file — **gates** |
 | `SRC-MISSING` | Overlay source file not found (overlay may be corrupt) — **gates** |
+| `REFUSED` | Off the v11 layout: `st-tracking install --check` refused, with its status and reason; from an install, nothing was written. **Gates** |
+| `WARN` | Off the v11 layout: what that check warns of (a second register, say) — **does not gate** |
+| `HARNESS` | Off the v11 layout: a harness that was checked, and why it was — **does not gate** |
+| `INFO` | Off the v11 layout: what that check says of the register, and what to do next — **does not gate** |
 
-**Exit codes:** `0` = nothing gating; `1` = any DIFF / BROKEN / MISSING / SRC-MISSING.
+**Exit codes:** `0` = nothing gating; `1` = any DIFF / BROKEN / MISSING / SRC-MISSING / REFUSED.
 
 ### The locator contract (`verify_locators:`)
 
@@ -75,6 +79,10 @@ consequence does:
 
 - **write role, unresolvable → `BROKEN`.** The handoff *will* fail to locate its region.
 - **read-only role, unresolvable → `ABSENT`.** `resume` prints its fallback. Advisory.
+
+For session-tracking that holds on the v11 layout; in any other checkout `--verify` is
+`st-tracking install --check`, printed as rows. **There every role gates:** that check does not
+read `used_by`.
 
 Checklist locators need a `task_id` from a payload, so they are checked for file
 existence only.

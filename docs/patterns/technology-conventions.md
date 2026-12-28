@@ -24,6 +24,7 @@ to file paths instead of anchor keys.
 | `patterns-licensing` | Check + honor + attribute | ATTRIBUTIONS.md for required attributions | — (hard requirement) |
 | `patterns-code-named-methods` | Named semantic methods | Public API names intent; private methods own generic dispatch | `docs/patterns/code-design-conventions.md` |
 | `patterns-refactoring-characterize-first` | Refactor process safety | Characterize-before-extract + duplicate-before-abstract; process (not shape) patterns | `docs/patterns/refactoring-conventions.md` |
+| `patterns-small-agent-delegation` | One small agent at a time | About fifty tool calls each, a brief whole in itself, a fragment the main session assembles and re-runs — `docs/patterns/small-agent-delegation.md` | A larger cut runs to its end repeatedly; the cause of the stops becomes known |
 <!-- /ref:patterns-index -->
 
 ---
