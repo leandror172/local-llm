@@ -26,6 +26,8 @@ differs, or the two read paths of an arc show different rows; 2 refused.
 `st-resume` with no arc named). A row's title is its first cell, bold marks aside; an entry matches a
 row whose title STARTS WITH its `match`. A status bullet is a top-level `- **Label…**` line, with the
 indented lines under it; a rule matches a bullet whose label starts with its `label`.
+**An arc that names no session** gets its rows and its Next from ONE opening handoff, as at steps 5.2
+and 5.3 (no past session becomes an entry, AB-D43 (3)); with neither, it gets no handoff.
 
 **The scratch repository's register and resume.yaml are STAND-INS** — they decide nothing for step
 5.2: the role names (`watch-list`, `arc-reading-guide`, `arc-watch-list`, `arc-next`), the shared file
@@ -99,6 +101,8 @@ DESTINATIONS = (DIGEST, SHARED_STATUS, SHARED_WATCH_LIST, DROPPED)
 RULE_LINE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+\s*")
 #: A digest's label, by EXACT equality: `Session 14` must not take 140–149.
 DIGEST_LABEL = "Session {number}"
+#: The number of an arc's opening handoff: no session's, and before every session's.
+OPENING = 0
 
 # ---- the refusals' own words ------------------------------------------------------------------------
 ROW_UNMAPPED = "reading-guide row {title!r} has no entry in the split table — a row needs a ruled home"
@@ -659,12 +663,17 @@ def _seed(arc: ArcPlan, routed_rows, digests: Mapping[str, Bullet], log_next: Tu
         label = DIGEST_LABEL.format(number=number)
         _require(label in digests, SESSION_UNKNOWN.format(arc=arc.name, number=number, label=label))
         seeded.append(Digest(number, digests[label]))
-    _require(seeded or not (rows or arc.next_from_log),
-             f"arc {arc.name!r} has {len(rows)} reading-guide row(s){' and next_from_log' if arc.next_from_log else ''} "
-             f"but names no session: an arc's rows are written by its handoffs, and it has none")
+    if not seeded and (rows or arc.next_from_log):
+        seeded.append(_opening_handoff(arc))
     _require(log_next or not arc.next_from_log,
              f"arc {arc.name!r} has next_from_log, but the session log's newest entry has no `### Next`")
     return ArcSeed(arc, rows, tuple(seeded), log_next if arc.next_from_log else ())
+
+
+def _opening_handoff(arc: ArcPlan) -> Digest:
+    """The handoff an arc that names no session gets: only a handoff can write its rows and its Next."""
+    line = f"- **Opening handoff** — {arc.name} takes its reading-guide rows and its Next from the shared files."
+    return Digest(OPENING, Bullet("Opening handoff", (line,)))
 
 
 # ---- the scratch repository: its register, its files, its resume.yaml -------------------------------
@@ -1139,7 +1148,7 @@ class Facts:
 
 STAND_INS = (
     "each seeded entry's summary is its session's hand-written digest (the words after its bold label), "
-    "its title the label",
+    "its title the label; an arc that names no session has one opening entry of one sentence",
     "the watch list is kept whole and shared; every arc's own watch list stays as `st-arc start` made it, empty",
     "an arc's Next is a region (arc-next) its newest handoff writes — the engine refuses a `next` slot in an "
     "arc's entry — and the `log_next` step names it, so `Last session` shows the entry's heading line, then "
@@ -1173,11 +1182,15 @@ def render_report(facts: Facts) -> str:
 def _split_lines(split: Split, built: Built) -> List[str]:
     homes = Counter(entry.home for entry in split.entries)
     status = ", ".join(f"{to} {split.destinations.get(to, 0)}" for to in DESTINATIONS)
-    handoffs = ", ".join(f"{DIGEST_LABEL.format(number=number)} → {arc} {handle}" for number, arc, handle in built.handoffs)
+    handoffs = ", ".join(f"{_session_name(number)} → {arc} {handle}" for number, arc, handle in built.handoffs)
     return ["the split, from the source's own files:",
             f"  reading guide: {len(split.guide.rows)} rows — " + ", ".join(f"{home} {n}" for home, n in homes.items()),
             f"  status: {sum(split.destinations.values())} bullets — {status}",
             f"  handoffs, in session order: {handoffs or 'none'}", ""]
+
+
+def _session_name(number: int) -> str:
+    return "opening" if number == OPENING else DIGEST_LABEL.format(number=number)
 
 
 def _count_lines(runs: Sequence[Run], mismatches: Sequence[str], disagreements: Sequence[str]) -> List[str]:

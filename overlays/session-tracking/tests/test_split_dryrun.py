@@ -412,6 +412,21 @@ def test_a_session_with_no_digest_is_refused(st_engine, tmp_path):
             in refused(st_engine, tmp_path, table))
 
 
+def test_an_arc_that_names_no_session_gets_its_rows_and_its_next_from_one_opening_handoff(st_engine, tmp_path):
+    """No past session becomes an entry at step 5.2 (AB-D43 (3)): each arc's first entry is the handoff that
+    brings its rows. An arc with nothing to bring gets no handoff."""
+    def no_sessions(table):
+        for arc in table["arcs"].values():
+            arc["entries_from_sessions"] = []
+    source = a_source(tmp_path / "source")
+    result = split_dryrun.dry_run(a_table(tmp_path, the_table_with(no_sessions)), source, engine=st_engine)
+
+    assert result.exit_code == 0, result.report
+    assert "handoffs, in session order: opening → alpha ZA#1, opening → beta ZB#1\n" in result.report
+    assert "3 digest(s) no arc names, not carried: Session 1, Session 2, Session 3" in result.report
+    assert last_session(result.on_its_branch(BETA))[2:] == ("### Next", "- the next thing", "- and the one after it", "")
+
+
 def test_a_session_named_by_two_arcs_is_refused(st_engine, tmp_path):
     table = the_table_with(lambda t: t["arcs"][OTHER].update(entries_from_sessions=[2]))
 
