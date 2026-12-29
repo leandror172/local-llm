@@ -381,10 +381,14 @@ def _parse_frontmatter(text: str) -> Dict[str, object]:
 
 
 def _parse_checkoffs(value: str) -> List[str]:
-    """Parse a `[T-05, T-06]` bracketed list into ['T-05', 'T-06']; empty -> []."""
+    """Parse a `[T-05, T-06]` bracketed list into ['T-05', 'T-06']; empty -> []. Anything else is refused:
+    read as "none", it would commit a handoff whose tick is dropped without a word (T-283)."""
     content = value.strip()
-    if not content.startswith("[") or not content.endswith("]"):
+    if not content:
         return []
+    if not content.startswith("[") or not content.endswith("]"):
+        raise PayloadError(f"checkoffs {content!r} is not a list in brackets — write `checkoffs: [T-1, T-2]`, "
+                           f"with nothing after the bracket, or `checkoffs: []` for none")
     items = content[1:-1].split(",")
     return [item.strip() for item in items if item.strip()]
 

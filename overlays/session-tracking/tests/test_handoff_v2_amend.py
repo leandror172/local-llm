@@ -295,7 +295,7 @@ def test_an_amend_outside_any_arc_is_titled_by_the_entry_latest_names(tmp_path, 
 def test_an_amend_is_titled_by_the_arcs_highest_entry(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     repo.sessions(ZZ).mkdir()
-    (repo.sessions(ZZ) / "007-Renamed By Hand.md").write_text("an older entry\n")
+    (repo.sessions(ZZ) / "007-Renamed By Hand.md").write_text("---\nhandle: ZZ#7\ntitle: Before\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  before\n---\n")
     repo.commit_all("an entry from before")
     assert repo.amend_through(checkoffs="ZZ-1")["entry"] == "ZZ#7"
     assert repo.subject() == "chore(session-handoff): session ZZ#7 — amend"
@@ -565,7 +565,7 @@ def test_an_amend_refuses_a_stale_latest(tmp_path, capsys):
     """LATEST behind an entry already in the folder: which entry is the newest is not known."""
     repo = Repo(tmp_path, capsys)
     _on_main_with_latest(repo, "143-old")
-    (repo.sessions() / "144-foo.md").write_text("an entry LATEST does not know of\n")
+    (repo.sessions() / "144-foo.md").write_text("---\nhandle: s144\ntitle: Before\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  before\n---\n")
     repo.commit_all("a stale LATEST")
     assert STALE_LATEST in _refused_amend(repo, rc=1, status="tracking_error", arc=None, checkoffs="T-1")
 

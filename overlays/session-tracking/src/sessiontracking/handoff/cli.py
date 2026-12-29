@@ -181,6 +181,16 @@ def _already_committed(handle: str, payload, run_dir: Path, roots: Roots, git) -
     return True
 
 
+def _refuse_a_run_this_version_does_not_read(handle: str, error: PayloadError, where: draft.Where, flags: str,
+                                             first: str = "") -> int:
+    """A run staged by an older version, whose payload this one refuses at its stage. The run stays pending."""
+    print(json.dumps({"handle": handle, "status": "validation_failed", "reason": (
+        f"this run was staged by an older version, and its payload is refused now: {error}. {first}Abandon it with "
+        f"`st-handoff --abort {handle}{where.flags()}`; its text stays in that run's input.md: mend it there and stage it "
+        f"again, `st-handoff --payload \"<that file>\"{flags}`.")}))
+    return 2
+
+
 def _promote_path(args, roots: Roots, register: dict, git) -> int:
     """--id path: find -pending run → idempotency check → run_handoff → promote/fail → emit JSON.
 
@@ -201,7 +211,13 @@ def _promote_path(args, roots: Roots, register: dict, git) -> int:
     amend = (run_dir / "mode").exists() and fileio.read_text(run_dir / "mode").strip() == "amend"
 
     # 3. Parse payload
-    payload = parse(fileio.read_text(run_dir / "input.md"))
+    try:
+        payload = parse(fileio.read_text(run_dir / "input.md"))
+    except PayloadError as e:
+        where = _where_given(args, roots)
+        return _refuse_a_run_this_version_does_not_read(
+            handle, e, where, draft.command_flags(None, amend, where),
+            first="If `git log` shows its handoff already, abandoning it is all there is to do. ")
 
     # 4. Idempotency check (skipped for amend — no header write, no title in commit message)
     if not amend and _already_committed(handle, payload, run_dir, roots, git):
@@ -426,14 +442,19 @@ def _promote_v2(args, roots: Roots, register, repos: Repositories) -> int:
         return 1
     handle = _handle_from_run_dir(run_dir)  # the run's own name: `--id` may be only a prefix of it
     arc = fileio.read_text(run_dir / "arc") if (run_dir / "arc").exists() else None
-    # Left-out blocks dropped first, as at stage: nothing below — `_guarded` included — counts them (AB-D36 (1)).
-    payload = schema2.without_left_out(parse(fileio.read_text(run_dir / "input.md"), schema=2), register)
-
     # Before the guards and the minting: a run that IS committed says so, wherever the checkout is.
     entry = schema2.committed_entry(repos.store, handle)
     if entry is not None:
         print(json.dumps(_result_v2(handle, "committed", promote_run_dir(run_dir), roots, entry=entry)))
         return 0
+
+    # Left-out blocks dropped first, as at stage: nothing below — `_guarded` included — counts them (AB-D36 (1)).
+    try:
+        payload = schema2.without_left_out(parse(fileio.read_text(run_dir / "input.md"), schema=2), register)
+    except PayloadError as e:
+        where = _where_given(args, roots)
+        return _refuse_a_run_this_version_does_not_read(
+            handle, e, where, draft.command_flags(arc, _staged_as_amend(run_dir), where))
 
     try:
         target, warnings = schema2.admit(payload, roots,
@@ -521,7 +542,7 @@ def _load_register(args, roots: Roots):
     A register that loads is checked for its schema first: schema 1 keeps its own refusal of any
     root but the default."""
     try:
-        return load_register(_resolve_registry(args, roots), schemas=HANDOFF_SCHEMAS)
+        return load_register(_resolve_registry(args, roots), schemas=HANDOFF_SCHEMAS, whole_roles=True)
     except RegistryError:
         check_usable_store(roots)
         raise

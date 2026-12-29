@@ -71,6 +71,7 @@ from sessiontracking.conflicts import (
 )
 from sessiontracking.entry import (
     LATEST, Entry, EntryError, dump_entry, entry_stem, handle_for, highest_number, latest_number, render_body,
+    what_is_no_entry,
 )
 from sessiontracking.handoff.guards import (
     BranchError, check_arc_on_a_branch, check_bound_branch, check_on_a_branch,
@@ -414,21 +415,35 @@ def _refuse_a_forgotten_arc(base: Path, register: Register, branch: str) -> None
 
 def next_number(target: Target) -> int:
     """The number this handoff's entry takes. Raises ``TrackingRefusal`` when ``LATEST`` cannot be
-    trusted: unreadable (an unresolved merge), or behind an entry file already in the folder."""
+    trusted: unreadable (an unresolved merge), or behind an entry file already in the folder — or when
+    the file it would be counted from is no entry (T-282)."""
     taken = highest_number(target.sessions)
     if target.latest is None:
+        _refuse_a_count_from_no_entry(target.sessions, taken)
         return taken + 1
     try:
         number = latest_number(target.latest) + 1
     except EntryError as exc:
         raise TrackingRefusal(str(exc)) from exc
     if taken >= number:
+        _refuse_a_count_from_no_entry(target.sessions, taken)
         raise TrackingRefusal(
             f"{target.latest} names entry {number - 1}, but {target.sessions} already holds an entry "
             f"numbered {taken} — LATEST is stale (a merge, or a hand edit). Minting {number} would "
             f"give two sessions one handle. Write the newest entry's file name, without .md, in "
             f"LATEST, commit it, and hand off again.")
     return number
+
+
+def _refuse_a_count_from_no_entry(sessions: Path, highest: int) -> None:
+    """Refused, not passed over: were the file a damaged ENTRY, its number would be minted twice (ruled 2026-12-29)."""
+    found = what_is_no_entry(sessions, highest)
+    if found:
+        name, why = found
+        raise TrackingRefusal(
+            f"{sessions / name} is named as session entry {highest} and is none ({why}) — it would pass "
+            f"for the newest one there, which later numbers follow. If it is no entry, move it out of {sessions}; if it "
+            f"is one, mend it. Commit that, and hand off again.")
 
 
 def build_entry(target: Target, payload: HandoffPayload, number: int,

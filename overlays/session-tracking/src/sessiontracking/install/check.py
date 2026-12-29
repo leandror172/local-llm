@@ -54,10 +54,13 @@ def register_contract(roots: Roots) -> Contract:
     if finding is not None:
         return Contract(str(roots.registry), False, sentences=(finding.reason,))
     try:
-        register = load_register(roots.registry, schemas=(2,))
+        register = load_register(roots.registry, schemas=(2,), whole_roles=True)
     except RegistryError as exc:
         return Contract(str(roots.registry), False, sentences=(str(exc),))
-    checks = _shared_checks(register, roots.tracking) + _arc_checks(register, roots.tracking)
+    try:
+        checks = _shared_checks(register, roots.tracking) + _arc_checks(register, roots.tracking)
+    except RegistryError as exc:  # a folder no arc can be named as, made by hand (T-284)
+        return Contract(str(roots.registry), False, sentences=(f"{roots.tracking / register.layout.arcs}: {exc}",))
     return Contract(str(roots.registry), all(check.resolves for check in checks), checks, (ON_OTHER_BRANCHES,))
 
 

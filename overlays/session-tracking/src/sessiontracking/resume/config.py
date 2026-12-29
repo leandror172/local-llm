@@ -46,7 +46,8 @@ or moving the block updates read and write together. A raw `ref_key:` shells out
 ref-indexing overlay's `ref-lookup.sh` and loses that rename-safety.
 """
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, fields
 from sessiontracking import fileio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -122,7 +123,7 @@ def _require_mapping(raw: Any, path: Path, index: int) -> None:
 
 
 def _require_known_kind(kind: Any, path: Path, index: int) -> None:
-    if kind in STEP_KINDS:
+    if type(kind) is str and kind in STEP_KINDS:
         return
     raise ResumeConfigError(
         f"{path}: step {index} has unknown kind {kind!r}. "
@@ -167,11 +168,75 @@ def _require_a_line_the_step_can_fill(kind: str, line: Any, path: Path, index: i
         raise ResumeConfigError(f"{path}: step {index} ({kind}): {exc}") from exc
 
 
+#: What each step key holds, by type. A key left blank takes its default, except where blank would be misread.
+TEXT_KEYS, FLAG_KEYS = ("title", "fallback", "role", "ref_key", "command"), ("omit_if_empty", "trailing_blank")
+
+
+def _require_readable_values(kind: str, raw: Dict[str, Any], path: Path, index: int) -> None:
+    """A key no step has, and the values a step would misread or crash on, refused at load (T-284)."""
+    where = f"{path}: step {index} ({kind})"
+    known = {"kind", *(each.name for each in fields(Step))}
+    unknown = sorted(str(key) for key in raw if key not in known)
+    if unknown:
+        raise ResumeConfigError(f"{where}: unknown key(s) {', '.join(unknown)} — a step takes {', '.join(sorted(known))}; "
+                                f"check the spelling")
+    for keys, holds, form in ((("lines", "filters"), _is_a_list_of_text, 'a list of quoted text, such as ["..."]'),
+                              (("count", "head"), _is_a_count_or_blank, "a whole number, 1 or more"),
+                              (TEXT_KEYS, _is_text_or_blank, "text — quote it"),
+                              (FLAG_KEYS, _is_a_flag_or_blank, "true or false, with no quotes"),
+                              (("title_on_empty",), _is_a_flag, "true or false, with no quotes")):
+        for key in keys:
+            if key in raw and not holds(raw[key]):
+                raise ResumeConfigError(f"{where}: `{key}:` must be {form}, got {raw[key]!r} — or leave the key out")
+    for pattern in raw.get("filters", ()):
+        _require_a_regular_expression(pattern, where)
+    if kind == "text":
+        for line in raw.get("lines", ()):
+            _require_a_line_that_fills(line, where)
+
+
+def _is_a_list_of_text(value: Any) -> bool:
+    return isinstance(value, list) and all(type(item) is str for item in value)
+
+
+def _is_a_count_or_blank(value: Any) -> bool:
+    return value is None or (type(value) is int and value >= 1)
+
+
+def _is_text_or_blank(value: Any) -> bool:
+    return value is None or type(value) is str
+
+
+def _is_a_flag_or_blank(value: Any) -> bool:
+    return value is None or _is_a_flag(value)
+
+
+def _is_a_flag(value: Any) -> bool:
+    return type(value) is bool
+
+
+def _require_a_regular_expression(pattern: str, where: str) -> None:
+    try:
+        re.compile(pattern)
+    except (re.error, OverflowError) as exc:
+        raise ResumeConfigError(f"{where}: filter {pattern!r} is no regular expression: {exc}") from exc
+
+
+def _require_a_line_that_fills(line: str, where: str) -> None:
+    """A `text` line is filled by ``str.format`` with the date: any other brace was a traceback at session start."""
+    try:
+        line.format(date="")
+    except (KeyError, IndexError, ValueError, AttributeError, TypeError) as exc:
+        raise ResumeConfigError(f"{where}: line {line!r} holds a brace that is not {{date}} — write a brace of your own "
+                                f"twice: {{{{ or }}}}") from exc
+
+
 def _build_step(raw: Dict[str, Any], path: Path, index: int) -> Step:
     _require_mapping(raw, path, index)
     kind = raw.get("kind")
     _require_known_kind(kind, path, index)
     _require_kind_keys(kind, raw, path, index)
+    _require_readable_values(kind, raw, path, index)
 
     return Step(
         kind=kind,
@@ -201,6 +266,8 @@ def load_resume_config(path: str | Path) -> ResumeConfig:
     path = Path(path)
     data = _load_yaml_mapping(path)
     _require_supported_schema(data, path)
+    if not _is_text_or_blank(data.get("registry")):
+        raise ResumeConfigError(f"{path}: `registry:` must be a path, got {data['registry']!r} — or leave the key out")
     return ResumeConfig(steps=_build_steps(data, path), registry=data.get("registry"))
 
 

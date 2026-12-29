@@ -169,8 +169,7 @@ def test_two_roles_on_one_block_make_one_marker_pair(tmp_path):
     "{type: field, label: Phase}",
     "{type: structural, pattern: '^### Notes', occurrence: 1, position: after}",
     "{type: structural, pattern: '^## ', occurrence: 1, position: after}",
-    "{type: magic}",
-], ids=["field", "structural", "structural-matching-a-scaffold-heading", "unknown-type"])
+], ids=["field", "structural", "structural-matching-a-scaffold-heading"])
 def test_an_arc_role_the_scaffold_cannot_satisfy_is_refused(tmp_path, locator):
     roles = ARC_ROLES + (f"  arc-phase:\n    scope: arc\n    file: arcs/{{arc}}/context.md\n"
                          f"    locator: {locator}\n    write_mode: replace\n")

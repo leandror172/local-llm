@@ -28,7 +28,9 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not ava
 
 ALPHA = "alpha"
 REGISTER = ("version: 2\nroles:\n  status:\n    scope: arc\n    file: arcs/{arc}/context.md\n"
-            "  current-status:\n    scope: shared\n    file: context.md\n")
+            "    locator: {type: ref_block, key: status}\n    write_mode: replace\n"
+            "  current-status:\n    scope: shared\n    file: context.md\n"
+            "    locator: {type: ref_block, key: current-status}\n    write_mode: replace\n")
 #: The arc's record: no `last_handoff_head`, so harvest cannot start from it.
 NO_HANDOFF_RECORDED = "key: ZA\nstatus: open\nbranch: main\ncreated: 2026-12-01\n"
 

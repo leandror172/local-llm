@@ -76,6 +76,8 @@ SHARED_COPY, SHARED_FILE = "context-LAPTOP.md", "context.md"
 SHARED_TASKS_COPY, SHARED_TASKS = "tasks (Ann's conflicted copy 2026-12-12).md", "tasks.md"
 ALPHA_COPY, ALPHA_FILE = "arcs/alpha/context.sync-conflict-20261212-101010-ABCDEFG.md", "arcs/alpha/context.md"
 ALPHA_RECORD_COPY, ALPHA_RECORD = "arcs/alpha/arc-LAPTOP.yaml", "arcs/alpha/arc.yaml"
+#: An entry as the engine reads one: a file of an entry's name that is none would stop the next handoff (T-282).
+AN_ENTRY = ("---\nhandle: {handle}\ntitle: First\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  the first\n---\n")
 ALPHA_ENTRY_COPY, ALPHA_ENTRY = "arcs/alpha/sessions/001-first (1).md", "arcs/alpha/sessions/001-first.md"
 BETA_COPY, BETA_FILE = "arcs/beta/context-LAPTOP.md", "arcs/beta/context.md"
 BETA_RECORD_COPY, BETA_RECORD = "arcs/beta/arc-LAPTOP.yaml", "arcs/beta/arc.yaml"
@@ -163,14 +165,14 @@ def _tracking_files(open_tasks_in: tuple) -> dict:
     files = {"handoff/registry.yaml": REGISTRY, "resume.yaml": RESUME, ".gitignore": "local/\n*.st-tmp\n",
              "context.md": _block("ref", "status", "shared status"),
              "tasks.md": _block("ref", "backlog", "- [ ] T-1 shared"),
-             "sessions/LATEST": "001-first\n", "sessions/001-first.md": "an entry\n"}
+             "sessions/LATEST": "001-first\n", "sessions/001-first.md": AN_ENTRY.format(handle="s1")}
     for arc, key in ((ALPHA, "ZA"), (BETA, "ZB")):
         mark = " " if arc in open_tasks_in else "x"
         record = ArcMeta(key=key, status="open", branch=arc, created=date(2026, 12, 1))
         files.update({f"arcs/{arc}/arc.yaml": dump_arc(record),
                       f"arcs/{arc}/context.md": _block("arc", "status", f"{arc}'s status"),
                       f"arcs/{arc}/tasks.md": _block("arc", "backlog", f"- [{mark}] {key}-1 {arc}'s task"),
-                      f"arcs/{arc}/sessions/001-first.md": "an entry\n"})
+                      f"arcs/{arc}/sessions/001-first.md": AN_ENTRY.format(handle="ZA#1")})
     return files
 
 
