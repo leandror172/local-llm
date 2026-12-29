@@ -30,14 +30,14 @@
 - **Location:** `.claude/local/` (gitignored)
 - **Rule:** System specs, paths, or personal info → write to `local/`
 
-### Log Rotation
-- **Tool:** `.claude/tools/rotate-session-log.sh` — run at session end via session-handoff skill
-- **Policy:** Keep 3 most recent sessions in `session-log.md`; archive the rest
-- **Archive:** `.claude/archive/session-log-YYYY-MM-DD-to-YYYY-MM-DD.md`
+### Session Entries
+- **One file per handoff:** `.tracking/arcs/<arc>/sessions/` on an arc, `.tracking/sessions/` outside any; nothing rotates
+- **Nothing but entries goes into a `sessions/` folder** — a name that begins with digits and a hyphen is counted as one (T-282)
+- **Sessions 1 to 171:** `.claude/session-log.md` (the newest) and `.claude/archive/session-log-*.md` — history, neither moved nor rewritten
 
 ### Context Optimization
 - **System-prompt files** (CLAUDE.md, MEMORY.md): Keep lean — rules + current state only; history in archives
-- **Session files** (tasks.md, this file): Only active layer + pointers to archives
+- **Tracking files** (`.tracking/`): what is live, plus pointers to archives; an arc keeps its own status, Next and reading guide in `.tracking/arcs/<arc>/context.md`
 - **Knowledge index:** `.claude/index.md` maps every topic to its file location
 - **Archives:** `.claude/archive/` — full historical data, read on demand
 
@@ -81,6 +81,16 @@
 
 ---
 
+## Watch List
+
+Which open tasks matter now, and how far each is. An arc's handoff writes the arc's own list; this one
+changes only for what concerns every arc.
+
+<!-- ref:watch-list -->
+<!-- /ref:watch-list -->
+
+---
+
 <!-- ref:local-model-conventions -->
 ## Local Model Conventions
 
@@ -113,11 +123,12 @@ Full decision tree: `docs/scaffolding-template.md` § "Handling Imperfect Output
 <!-- ref:resume-steps -->
 ## Quick Resume
 
-Run `.claude/tools/resume.sh` for a compact session-start summary (replaces reading multiple files).
+Run `st-resume <arc> --out` for one line of work, or `st-resume --out` for the project: the summary goes to a
+file, and the answer lists its sections (`.claude/tools/resume.sh` runs the same command).
 
-Or manually:
-1. `ref-lookup.sh current-status` — current layer, next task, branch state
-2. Tail of `.claude/session-log.md` — "Next" pointer from most recent session
+By hand:
+1. `st-arc list` — the open arcs and their branches
+2. `st-resume --region arc-next --arc <arc>` — what comes next on one of them
 3. `git log --oneline -3` — recent commits
 4. `.claude/index.md` — find any specific file/topic on demand
 <!-- /ref:resume-steps -->
@@ -129,10 +140,10 @@ Or manually:
 
 | What | Where |
 |------|-------|
-| Current layer tasks & progress | `.claude/tasks.md` |
+| Shared tasks (an arc's own: `.tracking/arcs/<arc>/tasks.md`) | `.tracking/tasks.md` |
 | Active execution plan | `.claude/plan-v2.md` |
-| Session log (current) | `.claude/session-log.md` |
-| Agent preferences & resume checklist | `.claude/session-context.md` |
+| Session entries | `.tracking/arcs/<arc>/sessions/`; sessions 1 to 171: `.claude/session-log.md`, `.claude/archive/` |
+| Shared context: status, reading guide, decisions, preferences | `.tracking/context.md` |
 | Project rules & constraints | `CLAUDE.md` (repo root) |
 | Cross-session memory | `~/.claude/projects/.../memory/MEMORY.md` |
 <!-- /ref:quick-pointers -->

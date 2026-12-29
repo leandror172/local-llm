@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Session-start context summary. Thin shim — the sections live in .claude/resume.yaml.
+# Session-start context summary. Thin shim — the sections live in .tracking/resume.yaml.
 #
 # This file used to be six hardcoded bash sections, which is why it needed an
 # `overlay-keep:` region for repos that wanted a different summary. It doesn't any more:
 # WHAT gets printed, in what order, filtered how, is now per-repo CONFIG. Edit
-# .claude/resume.yaml. See docs/plans/resume-config-steps.md (R-D1/R-D2/R-D5).
+# .tracking/resume.yaml. See docs/plans/resume-config-steps.md (R-D1/R-D2/R-D5).
 #
 # Engine resolution mirrors run-handoff.sh:
 #   1. `st-resume` on PATH        — the installed package. Preferred.

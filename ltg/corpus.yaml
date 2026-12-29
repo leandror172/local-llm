@@ -17,6 +17,8 @@ file_extensions:
   - .md
 
 # Directory roots and individual files to include (repo-relative).
+# `.tracking/` holds the tracking files: shared context and tasks, and each arc's own (moved from
+# `.claude/` at session-arcs step 5.2).
 # Individually-named .claude files are CURATED: this deliberately excludes the
 # .claude top-level noise (session-log.md, handoff-session-*.md, plan.md
 # [superseded], prompt-*-continuation.md) that is procedural/ephemeral.
@@ -27,9 +29,8 @@ include_roots:
   - .claude/skills/
   - .claude/tools/
   - .claude/plan-v2.md
-  - .claude/tasks.md
   - .claude/index.md
-  - .claude/session-context.md
+  - .tracking/
 
 # Glob patterns added on top of include_roots. The per-folder .memories/ dirs
 # are scattered across 7 folders (root, retrieval/, benchmarks/, evaluator/,
@@ -40,6 +41,7 @@ include_globs:
 # Anything matching is dropped even if it sits under an include root.
 exclude_globs:
   - ".claude/local/**"      # gitignored, sensitive, procedural handoff-run noise
+  - ".tracking/local/**"    # gitignored: drafts and handoff runs
   - "**/*.bak"
   - "**/*.bak-*"            # e.g. SKILL.md.bak-p4
   - "**/*.bak.*"
@@ -56,3 +58,4 @@ groups:
   - { match: "docs/research/**",    tag: docs-research }
   - { match: "docs/ideas/**",       tag: docs-ideas }
   - { match: ".claude/**",          tag: claude-meta }
+  - { match: ".tracking/**",        tag: claude-meta }

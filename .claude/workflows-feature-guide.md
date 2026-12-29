@@ -15,8 +15,8 @@ A **dynamic workflow** is a **JavaScript script** that orchestrates [subagents](
 Claude's context — intermediate results live in **script variables**, not the context window.
 
 **It is NOT a session-tracker / progress-follower.** For "follow this session's work across
-steps," the right tools are this repo's tracking files (`tasks.md`, `session-context.md`,
-`.claude/handoffs/`) plus the harness Task tools (`TaskCreate` / `TaskUpdate`). Do not reach
+steps," the right tools are this repo's tracking files (`.tracking/`: its tasks, its
+context, its arcs) plus the harness Task tools (`TaskCreate` / `TaskUpdate`). Do not reach
 for a workflow to checkpoint a small sequential punch-list.
 
 ---

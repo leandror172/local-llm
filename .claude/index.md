@@ -21,9 +21,9 @@ Keep blocks narrow enough that `ref-lookup.sh KEY` returns only what's needed fo
 
 ## Quick Pointers (Active Work)
 
-Moved to `.claude/session-context.md` (`ref:quick-pointers`). It is a handoff-owned
-register region, and every other such region lives in `session-context.md`; this file
-is content the pipeline must not touch. See `docs/plans/resume-config-steps.md`.
+In `.tracking/context.md` (`ref:quick-pointers`), with the other shared regions the register
+`.tracking/handoff/registry.yaml` names; each arc's own are in `.tracking/arcs/<arc>/`. This file
+is content no handoff touches. See `docs/plans/resume-config-steps.md`.
 
 ---
 
@@ -176,7 +176,9 @@ Other findings (benchmarks, decomposition, few-shot) → `.claude/archive/layer-
 ### Project Knowledge Tools
 | Script | Purpose | When to Use |
 |--------|---------|-------------|
-| `.claude/tools/resume.sh` | ~40-line session-start summary (status + next + commits) | Every session start |
+| `st-resume [<arc>] [--out]` (or `.claude/tools/resume.sh`, a shim over it) | Session-start summary; its sections are `.tracking/resume.yaml` | When a session resumes earlier work |
+| `st-handoff --draft [--arc <arc>]` | Writes the handoff's draft for the author to fill; then `--payload` (stage) and `--id` (promote) | Session end — the `session-handoff` skill drives it |
+| `st-arc list` · `start` · `adopt` · `bind` · `close` | The lines of work (arcs) of this repository | Opening, moving or closing one |
 | `.claude/hooks/guard-git-add-all.py` | `PreToolUse(Bash)` guard — denies bulk `git add -A`/`.`/`--all` (stages unrelated untracked files); allows explicit paths + `git add -u`. Wired in `settings.json`; mirrored by the `block-bulk-git-add` hookify rule | Always-on; see Git Safety Protocol in CLAUDE.md |
 | `.claude/hooks/oficina-watch-hook.py` | `PostToolUse(mcp__ollama-bridge__submit_run)` — extracts the accepted run_id, injects the background-`watch-run.sh` instruction (harness-driven result injection, T-89/V-D12). Fail-open | Always-on; wired in `settings.json` |
 | `.claude/hooks/oficina-runs-scan.py` | `SessionStart` — scans `~/.local/share/oficina/runs/` (or `$OFICINA_ROOT`) for terminal runs without a `surfaced` marker; injects one line per run (state, origin `submitted_from`, target/answer pointer); writes markers. Stdlib-only, fail-open | Always-on; cross-session run pickup (T-89) |
@@ -185,8 +187,6 @@ Other findings (benchmarks, decomposition, few-shot) → `.claude/archive/layer-
 | `.claude/tools/ref-lookup.sh KEY` | Print a ref block by key; `--list` = all keys; `--paths` = KEY→repo-relative-path map (`.claude/local/` excluded) | Any time a `[ref:KEY]` tag is needed; `--paths` for programmatic key→file lookup |
 | `.claude/tools/check-ref-integrity.sh` | Validate `ref:` block integrity across every `*.md`: dangling `[ref:KEY]` tags, unclosed blocks, duplicate definitions. `--root <abs>` to check another repo. Thin wrapper over `check-ref-integrity.py` | After editing any `<!-- ref:KEY -->` block or adding a `[ref:KEY]` tag. **Baseline is not zero** — 17 errors / 178 warnings pre-exist (2026-07-21); compare against that, don't expect clean |
 | `overlays/ref-indexing/files/tests/test-ref-lookup-paths.sh` | Fully hermetic tests for `ref-lookup.sh` (`--paths`/`--list`/single-key/glob): builds its own fixture corpus via `--root`, no repo coupling (9 tests, exit 0 = all pass). Run via `make -C overlays test-ref-indexing`; installs to consumer repos as `.claude/tools/tests/...` | After any change to `ref-lookup.sh` |
-| `.claude/tools/rotate-session-log.sh` | Archive old session-log entries (keeps the newest 1 by default; `--keep N`) | Auto-called by session-handoff skill |
-| `.claude/tools/handoff-harvest.sh` | Emit commit subjects since the last `chore(session-handoff): session ` commit (tighter than bare prefix — avoids false boundaries from other `chore(session-handoff):` uses); fallback to last 20 if none found | Run at handoff Step 2 to seed `what_was_done` |
 | `.claude/tools/benchmark-status.sh` | Rubrics/prompts/personas/results overview | Before any benchmark session |
 | `.claude/tools/ollama-stats.py` | DPO evaluation stats: total calls, model usage, verdict distribution | After evaluating local model outputs; track progress |
 | `.claude/tools/ollama-verdicts.py` | Detailed verdict analysis: reasons, patterns, rejection heuristics | Finding which models/prompts need improvement |

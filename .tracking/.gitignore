@@ -1,0 +1,4 @@
+!*.md
+!*.yaml
+local/
+*.st-tmp
