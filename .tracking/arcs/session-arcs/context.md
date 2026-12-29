@@ -4,19 +4,18 @@
 
 <!-- arc:status -->
 - **What this arc is:** session-tracking v12 — named, resumable lines of work ("arcs"), a tracking folder no harness owns, an external store. Design: `docs/plans/session-arcs.md` (17 rulings, ARC-D). Plan: `docs/plans/session-arcs-build.md` (44 rulings, AB-D). Both are decided: build, don't re-decide.
-- **Built:** Phases 0 to 3; of Phase 4, steps 4.2, 4.3, 4.6 and 4.7, and 4.1 except the rest of slice M2; step 5.1 (pull request 95, `70d6154`); step 5.2 (pull request 97, `cea23cf`) — llm runs on `.tracking/` and register schema 2; step 5.3 — oficina's P3 is arc `P3`, on `feat/p3-d10-freeze`.
-- **Left:** the mends of T-282 to T-284, the rest of slice M2 (T-245), 4.4, 4.5, the Phase 4 Exit, 5.4 (the other four repositories), 5.5 (the work machine).
+- **Built:** Phases 0 to 3; of Phase 4, steps 4.2, 4.3, 4.6 and 4.7, and 4.1 except the rest of slice M2; step 5.1 (pull request 95, `70d6154`); step 5.2 (pull request 97, `cea23cf`) — llm runs on `.tracking/` and register schema 2; step 5.3 — oficina's P3 is arc `P3`, on `feat/p3-d10-freeze`; the slips slice (AB-D45).
+- **Left:** the rest of slice M2 (T-245), 4.4, 4.5, the Phase 4 Exit, 5.4 (the other four repositories), 5.5 (the work machine).
 - **Older sessions:** 141 to 171 are in `.claude/session-log.md`, `.claude/archive/` and `.memories/QUICK.md`; none is an entry of this arc (AB-D43).
 <!-- /arc:status -->
 
 ## next
 
 <!-- arc:next -->
-- **Now, on `fix/config-and-entry-slips`: the mends of T-282, T-283 and T-284 as ONE slice,** before 5.4, and in the `session-resume` skill the words "or asks which arcs exist" (`st-arc list`). Not begun: with the rulings they need: T-282's shape (leave such a file out, or refuse it), T-283's change of schema 1 for a malformed payload.
-- **Then** the rest of slice M2 (T-245), 4.4, 4.5, the Phase 4 Exit, 5.4, 5.5. T-263's other 41 candidates and 7 leads are sorted in its line, with seven questions for the user.
-- **Until the mends:** nothing but entries goes into a `sessions/` folder; after a handoff that ticks a task, `tasks-checkoff` is among the answer's `regions`.
+- **Merge the pull request of `fix/config-and-entry-slips`** (the user's): the slips slice, AB-D45.
+- **Next, on the user's word:** the rest of slice M2 (T-245), then 4.4, 4.5, the Phase 4 Exit, 5.4, 5.5. T-263's other 41 candidates and 7 leads are sorted in its line, with seven questions for the user.
 - **From 5.2 to 5.4 no overlay install in a v11 repository** (AB-D42): it would put the old handoff skill back under this one. The other four repositories hand off nothing until each migrates.
-- **Carried, not filed, for the user's word:** a task for this host's clock, which steps back about 1.8 s about every half minute (`test_split_dryrun.py` fails on it now and then; it may be T-235's cause, not shown). **The split dry run is KEPT (the user, 2026-12-29): the other repositories need the rehearsal at 5.4** — today it reads none of the four (a missing `quick-pointers` block in expenses and web-research; a heading in career-search's guide; a bold label over two lines in latent-topic-graph's status), so before 5.4 it is made tolerant, with the clock's mend and T-160; T-163 alone is moot. The scripts of llm's migration go into the repository then.
+- **Carried, not filed, for the user's word:** whether this host's clock, which steps back about 1.8 s about every half minute, is T-235's cause (not shown). **The split dry run is KEPT (the user, 2026-12-29): the other repositories need the rehearsal at 5.4** — today it reads none of the four (a missing `quick-pointers` block in expenses and web-research; a heading in career-search's guide; a bold label over two lines in latent-topic-graph's status), so before 5.4 it is made tolerant, with T-160 (its clock is mended); T-163 alone is moot. The scripts of llm's migration go into the repository then.
 - **Awaiting the user's ruling:** D2 of T-194's second review (a read on a ref for a path that is not on disk); whether `bind` should refuse an unmerged old branch under an external store; T-206, T-207, T-173, T-174; slice C's zero-ahead wording; the "Claude's choices" of AB-D25, AB-D28 and plan row 3.3; the in-repo answer slice B moved (`bind` after `git checkout --orphan`); T-285, T-287. T-200 stays open by the user's ruling.
 - **Subagents:** Opus or Sonnet, model and effort pinned on every call; cut SMALL from the first launch (`docs/patterns/small-agent-delegation.md`); the count said before the launch; a builder works in a scratch COPY; after a safeguards stop: relay, check the tree read-only, wait.
 - **The user decides each commit and each push.** The four `review-*` branches are moot and `feat/session-arcs` is merged: deleting them is the user's call.
@@ -108,7 +107,6 @@
 - **T-166** (CONFIRMED with its opposite arm in s167 — outside an arc, harvest has NO boundary under an external root: the project never holds a handoff commit, so it always falls back to the last 20 — no plan row covers it)
 - **T-168** (two cleanup rules disagree: "a refuse-to-write-inside-X test removes in `finally` what a drifted run creates" against the user's "delete nothing" — the in-repository case is not ruled)
 - **T-169** (`mutate_goldens.main()` reads and writes with the platform encoding, and its redirected log is block-buffered, so progress read from it lags)
-- **T-157** (resume.yaml's `text` kind fills `{date}` with `str.format` — a stray brace in a banner is a traceback)
 - **T-154** (ONLY (d) is left — a no-arc handoff still reads only the working tree; (a)(b)(c) were built s148, and the task line stays open for (d))
 - **T-155** (`resume` imports the git adapter from `handoff` in FOUR modules since s149 added `steps.py` — move the store seam's adapter to a shared place)
 - **T-156** (the leftover-branch sentence in the three moved-on refusals describes what AB-D24 made rare — keep, reword or remove)
