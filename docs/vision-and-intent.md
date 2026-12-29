@@ -156,5 +156,5 @@ OpenClaw or any similar autonomous framework needs its own security planning pro
 | `docs/closing-the-gap.md` | Technical techniques reference. Principles are ongoing; tasks are extracted into the plan. |
 | `docs/model-strategy.md` | Which models for which roles, VRAM budgeting. (To be created) |
 | `.claude/plan-v2.md` | Execution roadmap with layers, tasks, dependencies. (To be created) |
-| `.claude/session-context.md` | Operational state for session continuity. |
+| `.tracking/context.md` | Operational state for session continuity. |
 | `docs/findings/model-comparison-hello-world.md` | Baseline quality benchmark. Template for future comparisons. |

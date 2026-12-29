@@ -278,21 +278,33 @@ def test_read_only_invariant(tmp_path, home_isolation):
     assert home_before == home_after, "verify_overlay must NOT modify home tree"
 
 
-# ── case 9: keystone — fresh install → --verify exits 0 ─────────────────────
+# ── case 9: keystone — install into a v11 target → --verify exits 0 ─────────
 # Subprocess install ensures all categories are placed, then --verify confirms.
 
 
 OVERLAYS_DIR = Path(__file__).parent  # overlays/
 
 
-def test_keystone_install_then_verify(tmp_path, monkeypatch):
-    """Fresh install of session-tracking (project level) → --verify exits 0."""
+@pytest.mark.parametrize("held, created", [
+    ("session-log.md", "session-context.md"),
+    ("session-context.md", "session-log.md"),
+])
+def test_keystone_install_then_verify(tmp_path, monkeypatch, held, created):
+    """Install of session-tracking (project level) into a target that holds ONE v11 tracking
+    file and nothing else of ours: everything it lacks is created, and --verify exits 0.
+
+    One file is the least a target of this installer holds: one that holds nothing is refused
+    since AB-D42 (4) — see test_other_layouts.py. Each of the two that make a target v11 is
+    held once, so that each run sees the other one created."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.delenv("SESSION_TRACKING_ROOT", raising=False)  # it would name another layout
 
     target = tmp_path / "target"
-    target.mkdir()
+    (target / ".claude").mkdir(parents=True)
+    templates = OVERLAYS_DIR / "session-tracking" / "templates"
+    (target / ".claude" / held).write_bytes((templates / f"{held}.tmpl").read_bytes())
 
     # Pre-seed CLAUDE.md with the v7 overlay marker so merge_sections → SAME
     # (manual mode prints TODO and doesn't insert the marker, so we must seed it)
@@ -319,6 +331,9 @@ def test_keystone_install_then_verify(tmp_path, monkeypatch):
     )
     assert r1.returncode == 0, (
         f"Install subprocess failed:\nSTDOUT:\n{r1.stdout}\nSTDERR:\n{r1.stderr}"
+    )
+    assert (target / ".claude" / created).read_bytes() == (templates / f"{created}.tmpl").read_bytes(), (
+        f"the install did not create {created}:\n{r1.stdout}"
     )
 
     # Step 2: verify → must exit 0 with no DIFF or MISSING

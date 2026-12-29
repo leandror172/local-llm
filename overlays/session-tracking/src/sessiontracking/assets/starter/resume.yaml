@@ -1,0 +1,97 @@
+# resume.yaml - what `st-resume` prints at session start, in this order.
+#
+# This file is yours: reorder, retitle, filter or drop a step. A step whose role is an arc's is
+# printed only when an arc is named (`st-resume <arc>`).
+#
+# kind       region (a role of handoff/registry.yaml), log_next (the newest session and its Next),
+#            arcs (the open arcs), recent_sessions, open_tasks, git_log, git_status, ref_keys,
+#            text ({date} is filled in), run (a shell command of yours)
+# options    title, head (the first N lines), filters (drop a line matching any regex), fallback
+#            (said when there is nothing), title_on_empty, omit_if_empty, trailing_blank
+
+version: 1
+
+steps:
+  - kind: text
+    lines: ["==== SESSION RESUME - {date} ===="]
+    trailing_blank: true
+
+  - kind: region
+    role: current-status
+    title: "== Status (shared) =="
+    fallback: "(nothing yet - a handoff writes it: role current-status)"
+    trailing_blank: true
+
+  - kind: region
+    role: arc-status
+    title: "== Status (this arc) =="
+    fallback: "(nothing yet - this arc's first handoff writes it: role arc-status)"
+    trailing_blank: true
+
+  - kind: log_next
+    role: arc-next
+    title: "== Last session =="
+    fallback: "(no session yet)"
+    trailing_blank: true
+
+  - kind: region
+    role: reading-guide
+    title: "== What to read first (shared) =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: region
+    role: arc-reading-guide
+    title: "== What to read first (this arc) =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: arcs
+    title: "== Open arcs =="
+    fallback: "(no open arc - `st-arc start <name> --key <KEY>` opens one)"
+    trailing_blank: true
+
+  - kind: recent_sessions
+    count: 5
+    title: "== Recent sessions =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: region
+    role: quick-pointers
+    title: "== Key files =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: region
+    role: active-decisions
+    title: "== Decisions in force =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: region
+    role: user-prefs
+    title: "== User preferences =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: git_log
+    count: 5
+    title: "== Recent commits =="
+    fallback: "(no commit)"
+    trailing_blank: true
+
+  - kind: git_status
+    title: "== Uncommitted changes =="
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: open_tasks
+    role: arc-tasks-append
+    line: "{count} open task(s) in this arc"
+    fallback: "(this arc has no task file)"
+
+  - kind: open_tasks
+    role: tasks-append
+    line: "{count} open task(s) in the shared list (tasks.md)"
+    fallback: "(no task block in tasks.md - see role tasks-append)"

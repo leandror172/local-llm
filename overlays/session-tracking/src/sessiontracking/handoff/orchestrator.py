@@ -5,17 +5,21 @@
 #   write -> rotate (F5) -> commit, with git checkout as the rollback net.
 #
 # Two safety layers: in-memory verify-then-write (bad bytes never hit disk),
-# and git checkout for failures only visible after writing (rotate/commit).
-# A clean-tree precondition on the tracking files makes the second layer sound.
+# and a restore to HEAD for failures only visible after writing (rotate/commit).
+# A clean-tree precondition on the tracking files AND the archive makes the second
+# layer sound: everything the transaction then changes is its own to undo (AB-D12).
 
 import datetime
 from dataclasses import replace as _replace
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
-from sessiontracking.register.locator import locate, Region, LocatorError
+from sessiontracking import fileio
+from sessiontracking.register.locator import locate, Region, LocatorError, region_base
 from sessiontracking.handoff.applier import apply as apply_edit
+from sessiontracking.handoff.gitio import StoreError
 from sessiontracking.handoff.verifier import verify, VerifyError
+from sessiontracking.roots import Roots
 from sessiontracking.handoff.mechanics import compute_header_values, apply_field, rotate as default_rotate, current_session_number, render_log_entry
 from sessiontracking.handoff.runlog import (
     peek_session_number,
@@ -28,6 +32,15 @@ from sessiontracking.handoff.payload import HandoffPayload  # F7 schema — defi
 HEADER_ROLES = ("header-current-session", "header-current-layer")
 
 
+class StaleBaseError(Exception):
+    """A region changed between the fetch a payload block was written against and this handoff
+    (ARC-D12): another session wrote it. The author's to resolve — never a tool bug."""
+
+    def __init__(self, message, *, kind="payload"):
+        super().__init__(message)
+        self.kind = kind
+
+
 def run_handoff(
     repo_root,
     register: Dict[str, dict],
@@ -38,21 +51,31 @@ def run_handoff(
     clock: Callable = datetime.datetime.now,
     run_dir: Path,
     amend: bool = False,
+    roots: Optional[Roots] = None,
 ) -> RunReport:
+    """The transaction. ``repo_root`` is the REGISTER BASE — what the register's ``file:`` paths
+    are joined to — which is neither necessarily the project nor where ``git`` runs: every path
+    handed to ``git`` is absolute, and the adapter roots it at its own store (step 0.6). ``roots``
+    gives the tracking paths rotation follows; it defaults to the in-repo layout under ``repo_root``.
+    """
     repo_root = Path(repo_root)
+    roots = roots or Roots.in_repo_default(repo_root)
     log_rel = register["header-current-session"]["file"]
 
-    # 1. Precondition: tracking files must be clean (rollback would clobber otherwise).
+    # 1. Precondition: tracking files AND the archive must be clean — rollback would clobber
+    #    otherwise, and `git add <archive>` would sweep a hand edit into the commit (AB-D12) —
+    #    and inside the store (rollback could not reach them otherwise).
     touched = _touched_files(register, payload, amend=amend)
-    if not git.is_clean(touched):
+    refusal = _precondition(git, [*_absolute(repo_root, touched), roots.archive])
+    if refusal:
         return RunReport(
             session_number=peek_session_number(repo_root, log_rel),
             committed=False, rolled_back=False,
-            reason="precondition: tracking files have uncommitted changes",
+            reason=refusal,
             verify_ok=False, edits=[],
         )
 
-    log_text = (repo_root / log_rel).read_text()
+    log_text = fileio.read_text(repo_root / log_rel)
     if amend:
         session_number = current_session_number(log_text)
     else:
@@ -67,19 +90,34 @@ def run_handoff(
         return _fail(run_dir, session_number,
                      f"[{getattr(exc,'kind','payload')}] locate failed: {exc}",
                      verify_ok=False, edits=[])
+    except StaleBaseError as exc:
+        return _fail(run_dir, session_number, f"[{exc.kind}] stale base: {exc}",
+                     verify_ok=False, edits=[])
     except VerifyError as exc:
         return _fail(run_dir, session_number,
                      f"[{getattr(exc,'kind','internal')}] verify failed: {exc}",
                      verify_ok=False, edits=[])
 
-    # 3. Write, rotate, commit — git checkout is the rollback net.
+    # 3. Write, rotate, commit — a restore to HEAD is the rollback net (AB-D12).
+    archived_before = _listing(roots.archive)
+    staged = False
     try:
         _write_all(repo_root, modified_by_file)
-        _run_rotation(rotate, repo_root)
-        git.add(_commit_paths(repo_root, touched))
+        _run_rotation(rotate, repo_root, roots)
+        commit_paths = _commit_paths(repo_root, roots, touched)
+        git.add(commit_paths)
+        staged = True
         git.commit(_commit_message(session_number, payload, amend=amend))
     except Exception as exc:
-        git.checkout(list(modified_by_file.keys()))
+        # The archive is among commit_paths only while it holds a file (`_holds_a_file`), and only once
+        # STAGED is it known to git: naming a folder git does not know aborts the whole restore.
+        undo = commit_paths if staged else _absolute(repo_root, touched)
+        undo_failure = _roll_back(git, undo, roots.archive, archived_before)
+        if undo_failure:
+            return _fail(run_dir, session_number,
+                         f"apply/commit failed: {exc}; ROLLBACK FAILED: {undo_failure} — the "
+                         f"tracking files may still hold this handoff's edits",
+                         verify_ok=True, rolled_back=False, edits=region_edits)
         return _fail(run_dir, session_number, f"apply/commit failed: {exc}",
                      verify_ok=True, rolled_back=True, edits=region_edits)
 
@@ -105,7 +143,7 @@ def stage_and_apply(
     modified_by_file: Dict[str, str] = {}
     region_edits: List[RegionEdit] = []
     for rel, items in grouped.items():
-        original = (repo_root / rel).read_text()
+        original = fileio.read_text(repo_root / rel)
         modified = _apply_all(original, items)
         verify(original, modified, [(region, content) for _, region, content in items])
         modified_by_file[rel] = modified
@@ -144,7 +182,7 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
 
     def text_of(rel: str) -> str:
         if rel not in cache:
-            cache[rel] = (repo_root / rel).read_text()
+            cache[rel] = fileio.read_text(repo_root / rel)
         return cache[rel]
 
     grouped: Dict[str, List[Tuple[str, Region, str]]] = {}
@@ -156,6 +194,7 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
         role_def = register[role]
         rel = role_def["file"]
         region = _enrich(locate(role_def, text_of(rel)), role, role_def, _target_of(role_def))
+        _require_fresh_base(role, rel, region, payload.bases.get(role))
         add(rel, role, region, _normalize_block(content))
 
     if payload.checkoffs:
@@ -194,6 +233,22 @@ def _collect_edits(repo_root, register, payload, *, clock, amend: bool = False) 
     return grouped
 
 
+def _require_fresh_base(role: str, rel: str, region: Region, base: Optional[str]) -> None:
+    """The stale-base check (ARC-D12). ``base`` is what the payload's role header carries — the hash
+    of the region as its author fetched it; ``None`` when it carries none (register schema 1 does
+    not demand one; schema 2 does, at validation). Runs at stage AND at promote, since both
+    recompute from the files as they are."""
+    if base is None:
+        return
+    now = region_base(region)
+    if now != base:
+        raise StaleBaseError(
+            f"role '{role}' in {rel} changed since this block was written against it — another "
+            f"session wrote that region (payload base {base}, now {now}). Nothing was written. "
+            f"Fetch it again (`st-resume --region {role}`), merge your text with what is there, "
+            f"put the new base on the role header, and stage again.")
+
+
 def _add_header_edits_from_values(register, values, text_of, add) -> None:
     """Wire header-field edits from pre-computed header values dict."""
     keyed = {"header-current-session": "current_session", "header-current-layer": "current_layer"}
@@ -216,11 +271,11 @@ def _apply_all(text: str, items: List[Tuple[str, Region, str]]) -> str:
 
 def _write_all(repo_root, modified_by_file: Dict[str, str]) -> None:
     for rel, text in modified_by_file.items():
-        (repo_root / rel).write_text(text)
+        fileio.write_text(repo_root / rel, text)
 
 
-def _run_rotation(rotate, repo_root) -> None:
-    result = rotate(repo_root)
+def _run_rotation(rotate, repo_root, roots: Roots) -> None:
+    result = rotate(repo_root, roots=roots)
     if getattr(result, "returncode", 0) != 0:
         raise RuntimeError(f"rotation failed: {getattr(result, 'stderr', '')}")
 
@@ -237,11 +292,56 @@ def _touched_files(register, payload, *, amend: bool = False) -> List[str]:
     return sorted(files)
 
 
-def _commit_paths(repo_root, touched: List[str]) -> List[str]:
-    paths = list(touched)
-    if (repo_root / ".claude" / "archive").exists():
-        paths.append(".claude/archive")
+def _absolute(repo_root: Path, rels) -> List[Path]:
+    """Register-relative paths as the absolute paths the git adapter takes (step 0.6)."""
+    return [repo_root / rel for rel in rels]
+
+
+def _precondition(git, paths: List[Path]) -> str:
+    """Why the transaction may not start, or "" when it may."""
+    try:
+        if git.is_clean(paths):
+            return ""
+    except StoreError as exc:
+        return f"precondition: {exc}"
+    return "precondition: tracking files have uncommitted changes"
+
+
+def _listing(folder: Path) -> set:
+    return set(folder.iterdir()) if folder.is_dir() else set()
+
+
+def _roll_back(git, paths: List[Path], archive: Path, archived_before: set) -> str:
+    """Return the store to HEAD: "" when done, else why it could not be (AB-D12).
+
+    ``restore_head`` resets index and work tree, removing a staged file HEAD lacks. A rotation that
+    fails part-way can also leave an UNTRACKED archive file, out of git's reach — and since the
+    precondition proved the archive clean, every entry in it that was not there before this
+    transaction is the transaction's own, so it is removed.
+    """
+    try:
+        git.restore_head(paths)
+        for path in _listing(archive) - archived_before:
+            path.unlink()
+    except Exception as exc:
+        return str(exc) or type(exc).__name__
+    return ""
+
+
+def _commit_paths(repo_root: Path, roots: Roots, touched: List[str]) -> List[Path]:
+    paths = _absolute(repo_root, touched)
+    if _holds_a_file(roots.archive):
+        paths.append(roots.archive)   # follows the TRACKING root; the adapter roots it at the store
     return paths
+
+
+def _holds_a_file(folder: Path) -> bool:
+    """Whether ``folder`` holds a file, at any depth — the one case in which it is named to git (cloud
+    review U1). Rotation makes the archive folder before it knows whether anything rotates, and an EMPTY
+    folder is a path git does not know: ``git add`` dies on it where the path carries letter-case magic
+    (the handoff failed there), and a restore to HEAD aborts whole where it does not. Asked of the DISK,
+    not of git: a folder whose only file git ignores still answers yes, and that handoff fails as it did."""
+    return any(each.is_file() for each in folder.rglob("*"))
 
 
 def _commit_message(session_number: int, payload: HandoffPayload, *, amend: bool = False) -> str:

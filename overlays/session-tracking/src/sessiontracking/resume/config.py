@@ -7,9 +7,14 @@ Schema (R-D2, fixed vocabulary + a `run:` escape hatch):
       - kind: text        lines: [...]                       # literal; {date} substituted
       - kind: region      role: <register-role>              # resolved via the register
                           ref_key: <ref:KEY>                 # ...or a raw key (see below)
-      - kind: log_next    role: <register-role>              # newest session-log ### Next
+      - kind: log_next    role: <register-role>              # the last session's Next (below)
       - kind: git_log     count: 5
       - kind: git_status
+      - kind: arcs                                           # the open-arc list (register schema 2)
+      - kind: recent_sessions   count: 5                     # newest entries across arcs (schema 2)
+      - kind: open_tasks  role: <register-role>              # how many open task lines the role holds
+                          line: "{count} pending — see ref:{key}"
+      - kind: ref_keys    line: "{count} ref keys"           # ref blocks in tracked markdown
       - kind: run         command: "<shell>"                 # escape hatch
 
 Shared options: title, head, filters (regexes; a line matching ANY is dropped),
@@ -19,6 +24,20 @@ omit_if_empty (skip the step entirely, title included), trailing_blank.
 A step earns a FIXED kind when the overlay owns the invariant it depends on:
 `log_next` parses session-log.md's structure (overlay-owned, already changed once);
 `git_log` pins plain `git` because `rtk git log` silently drops merge commits.
+`log_next` under register schema 1 reads the newest session-log entry's `### Next` from the file of
+its `role:` (default `log-entry`). Under schema 2 it reads the newest session ENTRY's heading: with no
+arc named, then that entry's own `### Next`; for an arc, then the Next REGION of the `scope: arc` role
+its `role:` names — an arc's entry holds no Next (AB-D19; ruled 2026-12-09). There a `role:` that is
+not an arc-scoped role of the register is refused, arc named or not — a schema-1 `role: log-entry`
+fails loudly instead of dropping the Next; with no `role:`, an arc's summary says its Next is not
+shown. Checked at render, not here: the config is loaded before the register.
+`open_tasks` and `ref_keys` (session-arcs step 2.3; ARC-D17 item 3) were two bash `run:` steps
+until the register knew where a repo's tasks are filed and the package could count ref blocks.
+An `open_tasks` step names a ROLE: an append role (a `ref_block`) counts the open task lines of
+its block, a checkoff role (a `checklist`) those of its whole file — the repo picks by the role it
+names. Each prints its `line:`, a sentence in which `{count}` — and for `open_tasks`, `{key}`, the
+role's own block key — are replaced literally (`resume.counts`); a sentence naming any other
+placeholder, or none for the count, is refused here, at load.
 `run:` is for what only the repo knows. It is executable code at the same trust level
 as a Makefile — checked in, reviewed like source. That is the deliberate trade.
 
@@ -28,8 +47,11 @@ ref-indexing overlay's `ref-lookup.sh` and loses that rename-safety.
 """
 
 from dataclasses import dataclass, field
+from sessiontracking import fileio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from .counts import LineTemplateError, check_line
 
 try:
     import yaml
@@ -42,7 +64,12 @@ except ImportError as exc:  # pragma: no cover - environment guard
 #: the register: this is the per-file contract, not the package version.
 SUPPORTED_RESUME_SCHEMA = 1
 
-STEP_KINDS = frozenset({"text", "region", "log_next", "git_log", "git_status", "run"})
+STEP_KINDS = frozenset({"text", "region", "log_next", "git_log", "git_status", "run", "arcs", "recent_sessions",
+                        "open_tasks", "ref_keys"})
+
+#: The placeholders each counting kind fills in its `line:` (step 2.3). `{key}` is the block key of
+#: the role an `open_tasks` step names; `ref_keys` counts across every key and has none to name.
+LINE_PLACEHOLDERS = {"open_tasks": ("count", "key"), "ref_keys": ("count",)}
 
 
 class ResumeConfigError(Exception):
@@ -65,13 +92,14 @@ class Step:
     ref_key: Optional[str] = None
     count: Optional[int] = None
     command: Optional[str] = None
+    line: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class ResumeConfig:
     steps: List[Step] = field(default_factory=list)
-    #: Optional repo-relative path to the register. Lets a repo whose register is not at
-    #: the default `.claude/handoff/registry.yaml` say so in its own CONFIG, instead of
+    #: Optional repo-relative path to the register. Lets a repo whose register is not its tracking root's
+    #: `handoff/registry.yaml` (`.tracking/` or `.claude/` in-repo, AB-D26) say so in its own CONFIG, instead of
     #: the overlay-owned shim carrying repo-specific paths. `--registry` still wins.
     registry: Optional[str] = None
 
@@ -112,6 +140,31 @@ def _require_kind_keys(kind: str, raw: Dict[str, Any], path: Path, index: int) -
         )
     if kind == "run" and not raw.get("command"):
         raise ResumeConfigError(f"{path}: step {index} (run) needs `command:`")
+    if kind == "open_tasks" and not raw.get("role"):
+        raise ResumeConfigError(
+            f"{path}: step {index} (open_tasks) needs `role:` — the register role whose open task lines "
+            f"are counted: an append role counts its block, a checkoff role its whole file."
+        )
+    if kind in LINE_PLACEHOLDERS:
+        _require_a_line_the_step_can_fill(kind, raw.get("line"), path, index)
+
+
+def _require_a_line_the_step_can_fill(kind: str, line: Any, path: Path, index: int) -> None:
+    """A counting step's sentence, checked at load: a `line:` that could not be filled would
+    otherwise print its braces, or no number, at every session start."""
+    if line is None:
+        raise ResumeConfigError(
+            f"{path}: step {index} ({kind}) needs `line:` — the sentence to print, with {{count}} where "
+            f"the number goes."
+        )
+    if not isinstance(line, str):
+        raise ResumeConfigError(
+            f"{path}: step {index} ({kind}): `line:` must be text, got {type(line).__name__} — quote it."
+        )
+    try:
+        check_line(line, LINE_PLACEHOLDERS[kind])
+    except LineTemplateError as exc:
+        raise ResumeConfigError(f"{path}: step {index} ({kind}): {exc}") from exc
 
 
 def _build_step(raw: Dict[str, Any], path: Path, index: int) -> Step:
@@ -134,6 +187,7 @@ def _build_step(raw: Dict[str, Any], path: Path, index: int) -> Step:
         ref_key=raw.get("ref_key"),
         count=raw.get("count"),
         command=raw.get("command"),
+        line=raw.get("line"),
     )
 
 
@@ -154,7 +208,7 @@ def _load_yaml_mapping(path: Path) -> Dict[str, Any]:
     if not path.exists():
         raise ResumeConfigError(f"File not found: {path}")
     try:
-        data = yaml.safe_load(path.read_text())
+        data = yaml.safe_load(fileio.read_text(path))
     except yaml.YAMLError as exc:
         raise ResumeConfigError(f"Invalid YAML format in {path}") from exc
     if not isinstance(data, dict):

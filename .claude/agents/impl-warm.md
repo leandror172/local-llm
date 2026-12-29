@@ -12,7 +12,7 @@ If you were spawned into an isolated git worktree, do not touch files outside yo
 1. Run: `.claude/tools/ref-lookup.sh list`  (lists every ref:KEY)
 2. Read in full:
    - `.claude/index.md`
-   - `.claude/session-context.md`
+   - `.tracking/context.md`
    - `.memories/QUICK.md`
    - `.memories/KNOWLEDGE.md`
    - `docs/patterns/code-design-conventions.md`

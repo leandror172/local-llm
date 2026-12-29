@@ -228,5 +228,5 @@ echo
 echo "  Next steps if probes pass:"
 echo "    1. Update personas/models.yaml num_ctx comments for each model"
 echo "    2. Update personas/registry.yaml num_ctx for personas using these models"
-echo "    3. Update ref:active-decisions num_ctx line in .claude/session-context.md"
+echo "    3. Update ref:active-decisions num_ctx line in .tracking/context.md"
 echo "════════════════════════════════════════════════════════════"

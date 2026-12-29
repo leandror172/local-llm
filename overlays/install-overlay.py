@@ -37,9 +37,15 @@ Options:
                                NOTE: SAME uses EOL-normalized comparison (CRLF=LF),
                                which decouples verify from the installer's byte-exact
                                skip check (open task T-29).
+
+An overlay whose manifest names another installer (`other_layouts:`; session-tracking) is this
+installer's on the v11 layout alone. In any other checkout --verify prints that installer's own
+check (exit 0 only when it answers "checked"), and every other mode is refused, writing nothing.
+Where the layout itself cannot be told (a damaged register or setting), one row says why: exit 1.
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -56,8 +62,32 @@ from lib.actions import (
     handle_merge_sections, handle_manual_if_exists, handle_customizable,
     verify_overlay,
 )
+from lib.layouts import (
+    LayoutUnreadable, PackageNotImportable, nothing_verified, nothing_verified_where_unreadable,
+    the_checkout, the_packages_check, the_refusal, the_refusal_of_a_layout_that_cannot_be_read,
+    the_refusal_without_the_package, who_serves_other_layouts,
+)
 from lib.planner import stage_all_sections, apply_staged_plan
-from lib.report import print_report, any_action
+from lib.report import print_report, any_action, record
+
+
+def answer_off_the_v11_layout(manifest, overlay_dir, target_root, args):
+    """What is answered where another installer serves the checkout; None where this one does."""
+    served_by = who_serves_other_layouts(manifest)
+    if served_by is None:
+        return None
+    try:
+        checkout = the_checkout(overlay_dir, target_root, os.environ)
+    except PackageNotImportable as missing:
+        return (nothing_verified(missing, manifest["name"]) if args.verify else
+                the_refusal_without_the_package(missing, target_root, served_by, args.install_level))
+    except LayoutUnreadable as unread:
+        return (nothing_verified_where_unreadable(unread, target_root) if args.verify else
+                the_refusal_of_a_layout_that_cannot_be_read(unread, target_root))
+    if checkout.is_v11:
+        return None
+    return (the_packages_check(checkout, served_by, args.install_level, os.environ) if args.verify else
+            the_refusal(checkout, served_by, args.install_level))
 
 
 def main():
@@ -100,6 +130,8 @@ def main():
                         help=(
                             "Read-only check: compare installed files against overlay source. "
                             "Exits 1 if any DIFF/MISSING/SRC-MISSING; 0 if all match. "
+                            "Off the v11 layout, session-tracking's is `st-tracking install --check`, "
+                            "printed as rows: 0 only when it answers \"checked\". "
                             "Mutually exclusive with install — no writes are ever performed."
                         ))
     parser.add_argument("--debug", action="store_true",
@@ -125,6 +157,9 @@ def main():
         print(f"ERROR: target repo not found: {target_root}", file=sys.stderr)
         sys.exit(1)
 
+    # Asked once, before anything is verified or written and before any backend is looked for.
+    elsewhere = answer_off_the_v11_layout(manifest, overlay_dir, target_root, args)
+
     backends = load_backends(script_dir)
     prompts_dir = script_dir / "prompts"
 
@@ -134,10 +169,18 @@ def main():
     print(f"Target  : {target_root}")
     if not args.verify:
         print(f"Mode    : {args.mode}")
-    if backends and not args.verify:
+    if backends and not args.verify and elsewhere is None:
         avail = [b.id for b in backends if b.is_available()]
         print(f"Backends: {', '.join(avail) or 'none available'}")
+    if elsewhere is not None and elsewhere.checker:
+        print(f"Checker : {elsewhere.checker}")
     print()
+
+    if elsewhere is not None:
+        for row in elsewhere.rows:
+            record(row.action, row.target, row.reason)
+        print_report(args.report_format, args.report)
+        sys.exit(elsewhere.exit_code)
 
     if args.verify:
         n_diff, n_missing, n_src_missing = verify_overlay(

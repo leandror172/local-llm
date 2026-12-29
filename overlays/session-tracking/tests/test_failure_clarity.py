@@ -229,10 +229,6 @@ def _scaffold(tmp_path, payload_text):
     reg = root / ".claude/handoff/registry.yaml"
     reg.parent.mkdir(parents=True, exist_ok=True)
     reg.write_text(REGISTRY_YAML)
-    rotate = root / ".claude/tools/rotate-session-log.sh"
-    rotate.parent.mkdir(parents=True, exist_ok=True)
-    rotate.write_text("#!/bin/sh\nexit 0\n")
-    rotate.chmod(0o755)
     well_known = root / ".claude" / "local" / "handoff-pending.md"
     well_known.parent.mkdir(parents=True, exist_ok=True)
     well_known.write_text(payload_text)
@@ -330,7 +326,9 @@ def test_cli_internal_tool_bug_for_verify_mismatch(tmp_path, monkeypatch):
         registry=str(reg),
     )
 
-    rc = _handoff._stage_path(args, root, register, git)
+    from sessiontracking.roots import Roots
+
+    rc = _handoff._stage_path(args, Roots.in_repo_default(root), register, git)
 
     monkeypatch.setattr(builtins, "print", original_print)
 

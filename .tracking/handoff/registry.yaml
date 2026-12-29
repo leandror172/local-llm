@@ -1,0 +1,116 @@
+# registry.yaml — which regions of llm's tracking files the st-* commands read and write.
+#
+# This file is ours: rename a block, move it to another file, add a role. One rule holds: the
+# commands write ONLY the regions named here, and refuse an edit that touches anything else.
+# Every other ref:KEY of this repository is content (or an LTG anchor) that no handoff touches.
+#
+# file        relative to `.tracking/`. `arcs/{arc}/...` is one file per arc; `st-arc` makes it.
+# scope       shared (one file for every arc) or arc (one file per arc).
+# locator     ref_block: the lines between a block's two markers — a `ref:` block in a shared file,
+#             an `arc:` block in an arc's. checklist: the task lines of the whole file.
+# write_mode  replace (the block is rewritten whole), append (tasks are added at its end),
+#             checkoff (a task is ticked by its id), nomodel (read only: no handoff writes it).
+#
+# See a region, with the hash a handoff quotes back:  st-resume --region <role> [--arc <arc>]
+#
+# The shared blocks keep the keys they had under `.claude/` (schema 1, until 2026-12), so what
+# cites them still resolves.
+
+version: 2
+
+# The key of the task ids filed outside any arc: T-289, T-290, ... An arc files under its own key.
+task_key: T
+
+roles:
+
+  # ---- context.md: what every arc shares ----
+
+  current-status:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: current-status}
+    write_mode: replace
+
+  # Hand-written: which open tasks matter now, and how far each is. An arc's handoff writes the
+  # arc's own list; this one changes only for what concerns every arc.
+  watch-list:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: watch-list}
+    write_mode: replace
+
+  reading-guide:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: session-reading-guide}
+    write_mode: replace
+
+  quick-pointers:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: quick-pointers}
+    write_mode: nomodel
+
+  active-decisions:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: active-decisions}
+    write_mode: replace
+
+  user-prefs:
+    scope: shared
+    file: context.md
+    locator: {type: ref_block, key: user-prefs}
+    write_mode: replace
+
+  # ---- tasks.md: the shared tasks ----
+
+  tasks-append:
+    scope: shared
+    file: tasks.md
+    locator: {type: ref_block, key: deferred-infra}
+    write_mode: append
+
+  tasks-checkoff:
+    scope: shared
+    file: tasks.md
+    locator: {type: checklist, scope: file}
+    write_mode: checkoff
+
+  # ---- arcs/<arc>/: one line of work each ----
+
+  arc-status:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: status}
+    write_mode: replace
+
+  arc-next:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: next}
+    write_mode: replace
+
+  arc-reading-guide:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: reading-guide}
+    write_mode: replace
+
+  arc-watch-list:
+    scope: arc
+    file: arcs/{arc}/context.md
+    locator: {type: ref_block, key: watch-list}
+    write_mode: replace
+
+  arc-tasks-append:
+    scope: arc
+    file: arcs/{arc}/tasks.md
+    locator: {type: ref_block, key: backlog}
+    write_mode: append
+
+  arc-tasks-checkoff:
+    scope: arc
+    file: arcs/{arc}/tasks.md
+    locator: {type: checklist, scope: file}
+    write_mode: checkoff

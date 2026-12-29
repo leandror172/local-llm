@@ -12,18 +12,36 @@ Layering rule: PyYAML is confined to `registry_io`. `locator` stays stdlib-only,
 the handoff's safety core.
 """
 
-from .locator import Region, LocatorError, locate
+from .locator import Region, LocatorError, locate, region_base
 from .registry_io import (
+    DEFAULT_SCHEMAS,
     RegistryError,
-    SUPPORTED_REGISTER_SCHEMA,
     load_register,
+)
+from .schema import (
+    DEFAULT_TASK_KEY, SUPPORTED_REGISTER_SCHEMAS, Layout, Register, TaskFile, arc_folder, arc_metadata_file,
+    arc_sessions_folder, every_task_file, instantiate, is_task_append, shared_sessions_folder, task_files,
 )
 
 __all__ = [
     "Region",
     "LocatorError",
     "locate",
+    "region_base",
     "RegistryError",
-    "SUPPORTED_REGISTER_SCHEMA",
+    "DEFAULT_SCHEMAS",
+    "SUPPORTED_REGISTER_SCHEMAS",
+    "Register",
+    "Layout",
+    "instantiate",
+    "arc_folder",
+    "arc_metadata_file",
+    "arc_sessions_folder",
+    "shared_sessions_folder",
+    "DEFAULT_TASK_KEY",
+    "TaskFile",
+    "task_files",
+    "every_task_file",
+    "is_task_append",
     "load_register",
 ]

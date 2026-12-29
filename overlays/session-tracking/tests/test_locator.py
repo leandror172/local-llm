@@ -5,12 +5,17 @@ WHERE and HOW the pipeline may write. It performs an exactly-one-match self-chec
 ambiguity or absence raises LocatorError (the orchestrator falls back to Claude).
 
 Pure functions only: no file I/O, no YAML. The caller parses registry.yaml and
-passes the role dict in; tests construct role dicts inline.
+passes the role dict in; tests construct role dicts inline — except ONE, the seam
+with the register schema, which loads a written v2 register on purpose.
 """
 
 import pytest
 
-from sessiontracking.register.locator import Region, LocatorError, locate
+from sessiontracking.register.locator import (
+    MARKER_PREFIXES, LocatorError, Region, locate, marker_prefix,
+)
+from sessiontracking.register.registry_io import load_register
+from sessiontracking.register.schema import instantiate
 
 
 # --------------------------------------------------------------------------- #
@@ -67,6 +72,140 @@ def test_ref_block_duplicate_open_marker_raises():
     text = _ref_doc("a\n") + _ref_doc("b\n")
     with pytest.raises(LocatorError):
         locate(REF_ROLE, text)
+
+
+# --------------------------------------------------------------------------- #
+# ref_block under an arc-scoped role: <!-- arc:KEY --> ... <!-- /arc:KEY -->
+# (session-arcs step 1.3; ARC-D7, AB-D16 — the prefix follows the role's scope)
+# --------------------------------------------------------------------------- #
+
+ARC_ROLE = {"scope": "arc", "file": "arcs/P3/context.md",
+            "locator": {"type": "ref_block", "key": "status"}, "write_mode": "replace"}
+SHARED_ROLE = {"scope": "shared", "file": "context.md",
+               "locator": {"type": "ref_block", "key": "status"}, "write_mode": "replace"}
+#: A schema-1 role: no scope at all.
+UNSCOPED_ROLE = {"file": ".claude/session-context.md",
+                 "locator": {"type": "ref_block", "key": "status"}, "write_mode": "replace"}
+
+
+def _block(prefix, interior, key="status"):
+    return f"<!-- {prefix}:{key} -->\n{interior}<!-- /{prefix}:{key} -->\n"
+
+
+def test_an_arc_scoped_role_is_found_by_arc_markers():
+    text = "# Arc\n\n" + _block("arc", "OPEN\nline 2\n") + "trailing\n"
+    r = locate(ARC_ROLE, text)
+    assert r.kind == "ref_block"          # one locator type, two prefixes (ARC-D7 (b′))
+    assert r.mode == "replace"
+    assert r.interior == "OPEN\nline 2\n"
+    assert text[r.start:r.end] == r.interior
+    assert text[:r.start].endswith("<!-- arc:status -->\n")
+    assert text[r.end:].startswith("<!-- /arc:status -->")
+
+
+def test_an_arc_scoped_role_does_not_see_a_ref_block():
+    """The ref: block with the same key is somebody else's — ref-indexing's namespace."""
+    with pytest.raises(LocatorError):
+        locate(ARC_ROLE, _block("ref", "body\n"))
+
+
+@pytest.mark.parametrize("role", [SHARED_ROLE, UNSCOPED_ROLE], ids=["shared", "schema-1"])
+def test_a_role_that_is_not_arc_scoped_keeps_ref_markers(role):
+    text = _block("ref", "body\n")
+    assert locate(role, text).interior == "body\n"
+    with pytest.raises(LocatorError):
+        locate(role, _block("arc", "body\n"))
+
+
+def test_one_key_under_both_prefixes_is_two_blocks():
+    """`status` as a ref: block and as an arc: block in one text: each role gets its own, and
+    neither counts the other's markers as a duplicate of its own."""
+    text = _block("ref", "SHARED\n") + "between\n" + _block("arc", "ARC\n")
+    assert locate(ARC_ROLE, text).interior == "ARC\n"
+    assert locate(SHARED_ROLE, text).interior == "SHARED\n"
+    assert locate(UNSCOPED_ROLE, text).interior == "SHARED\n"
+
+
+@pytest.mark.parametrize("which", ["open", "close"])
+def test_a_duplicated_arc_marker_is_refused(which):
+    extra = "<!-- arc:status -->\n" if which == "open" else "<!-- /arc:status -->\n"
+    with pytest.raises(LocatorError) as exc:
+        locate(ARC_ROLE, _block("arc", "a\n") + extra)
+    assert "duplicated" in str(exc.value)
+    assert exc.value.kind == "payload"
+
+
+@pytest.mark.parametrize("text", ["nothing here\n", "<!-- arc:status -->\nbody\n",
+                                  "body\n<!-- /arc:status -->\n"],
+                         ids=["neither", "open-only", "close-only"])
+def test_a_missing_arc_marker_is_refused(text):
+    with pytest.raises(LocatorError) as exc:
+        locate(ARC_ROLE, text)
+    assert "not found" in str(exc.value)
+    assert exc.value.kind == "payload"
+
+
+@pytest.mark.parametrize("text", ["nothing here\n", _block("arc", "a\n") + _block("arc", "b\n")],
+                         ids=["not-found", "duplicated"])
+def test_an_arc_refusal_names_the_marker_it_looked_for(text):
+    """Someone reading the refusal greps for the marker it prints — it must be the arc: one."""
+    with pytest.raises(LocatorError) as exc:
+        locate(ARC_ROLE, text)
+    message = str(exc.value)
+    assert "arc block <!-- arc:status -->" in message
+    assert "arcs/P3/context.md" in message
+    assert "ref:" not in message
+
+
+def test_a_ref_refusal_reads_as_it_did_in_v11():
+    with pytest.raises(LocatorError) as exc:
+        locate(REF_ROLE, "no markers here\n")
+    assert str(exc.value) == (
+        "ref block <!-- ref:current-status --> not found in <file> "
+        "(open found=False, close found=False). "
+        "Check the marker exists and is spelled exactly.")
+    with pytest.raises(LocatorError) as exc:
+        locate(REF_ROLE, _ref_doc("a\n") + _ref_doc("b\n"))
+    assert str(exc.value) == (
+        "ref block <!-- ref:current-status --> duplicated in <file>: "
+        "found 2 open markers and 2 close markers. "
+        "Each key should appear exactly once.")
+
+
+@pytest.mark.parametrize("role", [ARC_ROLE, SHARED_ROLE, UNSCOPED_ROLE],
+                         ids=["arc", "shared", "schema-1"])
+def test_every_prefix_the_locator_can_use_is_one_the_verifier_counts(role):
+    """`MARKER_PREFIXES` is what the verifier's marker invariant is built from. A prefix the
+    locator can reach and the verifier does not count is ARC-D7's trap: a block that can be
+    edited and is not guarded."""
+    assert marker_prefix(role) in MARKER_PREFIXES
+
+
+def test_a_role_from_a_written_v2_register_is_located_by_its_scope(tmp_path):
+    """The seam between step 1.2 and step 1.3, from hand-written TEXT: the register is loaded and
+    one arc instantiated, and the role dict that comes out still says which markers are its own.
+    Two roles, ONE key, so only the scope can tell them apart."""
+    path = tmp_path / "registry.yaml"
+    path.write_text(
+        "version: 2\n"
+        "roles:\n"
+        "  arc-status:\n"
+        "    scope: arc\n"
+        "    file: arcs/{arc}/context.md\n"
+        "    locator: {type: ref_block, key: status}\n"
+        "    write_mode: replace\n"
+        "  project-status:\n"
+        "    scope: shared\n"
+        "    file: context.md\n"
+        "    locator: {type: ref_block, key: status}\n"
+        "    write_mode: replace\n",
+        encoding="utf-8")
+    register = instantiate(load_register(path, schemas=(1, 2)), "oficina-p3")
+    text = _block("ref", "PROJECT\n") + _block("arc", "ARC\n")
+
+    assert register["arc-status"]["file"] == "arcs/oficina-p3/context.md"
+    assert locate(register["arc-status"], text).interior == "ARC\n"
+    assert locate(register["project-status"], text).interior == "PROJECT\n"
 
 
 # --------------------------------------------------------------------------- #

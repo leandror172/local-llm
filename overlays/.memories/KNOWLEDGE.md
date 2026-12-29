@@ -129,6 +129,10 @@ any given path.**
 Plus the install-level variants `always_user_files:` and `user_files:` (see install levels
 below).
 
+`other_layouts: served_by: <command>` is no category: it says that this overlay is installed on the v11 layout alone and
+names the command that serves any other checkout (AB-D42). An overlay without it is installed anywhere, and the
+session-tracking package is never imported for the question.
+
 **Rationale:** Declarative manifest over imperative script. The installer interprets
 the manifest; the overlay author declares intent.
 **Implication:** Adding a new overlay requires only a manifest and content files,
@@ -144,7 +148,9 @@ Source / more detail: `overlays/install-overlay.py`, `overlays/lib/actions.py`.
 
 `--install-level` (renamed from `--skill-level`) controls where per-repo seams land:
 `user` (default) → `~/.claude/`; `project` → `.claude/` per-repo. Files declared under
-`always_user_files:` go to `~/.claude/` **regardless of this flag**.
+`always_user_files:` go to `~/.claude/` **regardless of this flag**. `user_files` are NOT skip-if-present: a differing copy is
+overwritten and a `.bak` left beside it (measured 2026-12-16; the ollama-scaffolding manifest's comment says otherwise); they are
+keyed by SOURCE, so one source cannot have two destinations — YAML drops a duplicate key without a word.
 
 The canonical application is the handoff pipeline: its `.py` modules are
 `always_user_files:` (one shared engine, no drift), while the shim + SKILL.md follow the
@@ -213,9 +219,15 @@ in `lib/actions.py`.
 - **EOL-normalized SAME:** `_norm(p) = p.read_bytes().replace(b'\r\n', b'\n').rstrip(b'\n')`
   — CRLF↔LF and sole-trailing-newline differences are `SAME`. Intentionally decoupled from
   the installer's byte-exact `sha256` SKIP (T-29 remains open).
-- **Everything gates exit:** `templates` and `manual_if_exists` `DIFF`/`MISSING` both
-  increment the failing tally, same as overlay-owned categories. The `USER-MANAGED` label
-  is for report readability only — **not** a signal that failures are ignored.
+- **What gates exit (since T-82):** overlay-owned `DIFF`/`MISSING`, a merge section's version mismatch or absent marker, and a
+  `BROKEN` write role. A user-managed file that only differs records non-gating `EXPECTED` (a MISSING one gates); an
+  unresolved read role `ABSENT`; a package that cannot be imported gates (`BROKEN`, exit 1; AB-D42 (7)) — for
+  session-tracking as the ONLY row, since which layout it is cannot be asked.
+  `append_lines` has no verify branch. It checks the level it is TOLD: installed at project level and verified at user level,
+  a stale skill answers SAME (all measured 2026-12-16, session-arcs 4.1).
+- **An install exits 0 even when it records `ERROR` or `TODO`;** a second UPDATE overwrites the first `.bak`; verify's SAME
+  ignores line ends, install's skip does not. Off the v11 layout session-tracking's install is
+  refused, writes nothing and names `st-tracking install` (`lib/layouts.py`; AB-D42 (4)).
 - **merge_sections uses the version-marker mechanism:** the `open_pattern` regex checks the
   installed version number (`SAME` = match; `DIFF` = mismatch; `MISSING` = no marker or dest
   absent). It does NOT compare section content byte-by-byte.
@@ -223,9 +235,9 @@ in `lib/actions.py`.
   resolve under `Path.home()`; tests monkeypatch `HOME` to a tmp dir.
 - **`verify_overlay` returns the tally; `main()` derives exit from the tally** — never parses
   `report._actions`.
-- **CLI branch:** `--verify` fires after the header print, before any `handle_*` call; runs
-  `verify_overlay`, `print_report`, `sys.exit(1 if any(tally) else 0)` — it never enters the
-  install path.
+- **CLI branch:** `answer_off_the_v11_layout` is asked before the header (the header asks each backend whether it is
+  there); an `Answer` ends the run. Else `--verify` runs `verify_overlay`, `print_report`,
+  `sys.exit(1 if any(tally) else 0)`, before any `handle_*` call.
 
 **Source-dir mapping (mirrors the `handle_*` resolution exactly):**
 - `files:` → `overlay_dir/files/<src_name>`
@@ -233,6 +245,18 @@ in `lib/actions.py`.
 - `user_files:` → same `files_dir`; dest `~/.claude/` or `target/.claude/` per level
 - `templates:` → `overlay_dir/templates/<tmpl_name>`
 - `manual_if_exists:` → `overlay_dir/files/<basename(dest_rel)>` (NOT the templates dir)
+
+- **Off the v11 layout `--verify` gates on EVERY role** (AB-D42, run 2026-12-23): the package's check does not read
+  `used_by`, so a read-only role that does not resolve is `BROKEN`, exit 1, where the overlay's own check says `ABSENT`,
+  exit 0.
+- **Where the layout itself cannot be told, the installer speaks, not the package** (`LayoutUnreadable`,
+  `lib/layouts.py`): the root resolution raised, or the register at `.claude/` does not load. ONE `BROKEN` row for
+  `--verify`, `REFUSED` for the rest, exit 1, "mend it and run again", no `st-tracking` command — the package would call
+  some of these files `internal_tool_bug`. **It costs the whole report:** nothing is said of the other files until the
+  damage is mended; before, they were listed, and a `sessiontracking.root` that is not UTF-8 was not noticed (exit 0).
+- **`--apply-plan` writes to the path in the plan; `--target` is not compared with it** (run on both engines,
+  2026-12-23): the refusal off the v11 layout asks about `--target` alone, so it does not cover a plan whose file lies
+  elsewhere. Older than AB-D42; a task.
 
 Source / more detail: `overlays/test_verify.py`; T-58.
 <!-- /ref:overlay-verify-mode -->
@@ -314,6 +338,15 @@ Three rules, each with a reason that generalizes to every future overlay suite.
   **Implication:** a new overlay suite wires in as a `scripts/test-<name>.sh` runner + a
   `test-<name>` target + one line in `run-all-tests.sh`. *(A suite added without that last step
   runs green while testing nothing — the `test_customizable.py` near-miss.)*
+- **A comparison arm made from the code under test pins the switch, not the past** (4.1-M2v, 2026-12-23): "as it always
+  was" compared the installer with itself minus the manifest key, so a changed line of a v11 report stayed green. What a
+  v11 repository is told is now pinned by whole reports written out in `test_other_layouts.py`, taken from the installer
+  before the change; the version in them is read from the manifest, so a bump moves nothing, and a new manifest entry
+  must change them.
+- **"Writes nothing" is asked per answer, not once:** a check that wrote only when it refused, or only when something
+  differed, passed every test while the one listing was taken where all was in place.
+- **A sentence added to a refusal wants the arm where it must NOT be added:** a hint meant for one refusal could be put
+  on every refusal with 131 tests green.
 
 Source / more detail: PR #63 review (T-42); `overlays/Makefile`, `overlays/scripts/`.
 <!-- /ref:overlay-test-convention -->

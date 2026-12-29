@@ -1,0 +1,128 @@
+# resume.yaml — what `st-resume` prints at session start, in this order.
+#
+# This file is ours: reorder, retitle, filter or drop a step. A step whose role is an arc's is
+# printed only when an arc is named (`st-resume <arc>`).
+#
+# kind       region (a role of handoff/registry.yaml), log_next (the newest session and its Next),
+#            arcs (the open arcs), recent_sessions, open_tasks, git_log, git_status, ref_keys,
+#            text ({date} is filled in), run (a shell command of ours)
+# options    title, head (the first N lines), filters (drop a line matching any regex), fallback
+#            (said when there is nothing), title_on_empty, omit_if_empty, trailing_blank
+
+version: 1
+
+steps:
+  - kind: text
+    lines:
+      - "═══════════════════════════════════════════════════"
+      - "  PROJECT RESUME — {date}"
+      - "═══════════════════════════════════════════════════"
+    trailing_blank: true
+
+  - kind: region
+    role: current-status
+    title: "── Status (shared) ─────────────────────────────────"
+    filters: ["^$"]
+    fallback: "(nothing here — a handoff writes it: role current-status)"
+    trailing_blank: true
+
+  - kind: region
+    role: arc-status
+    title: "── Status (this arc) ───────────────────────────────"
+    filters: ["^$"]
+    fallback: "(nothing here — this arc's handoff writes it: role arc-status)"
+    trailing_blank: true
+
+  # Under an arc: its newest entry's heading, then the arc's Next region. With no arc: the newest
+  # session outside any arc, and the Next its entry carries.
+  - kind: log_next
+    role: arc-next
+    title: "── Last session ────────────────────────────────────"
+    fallback: "(no session entry yet — sessions 1 to 171 are in .claude/session-log.md and .claude/archive/)"
+    trailing_blank: true
+
+  - kind: region
+    role: reading-guide
+    title: "── What to read first (shared) ─────────────────────"
+    filters: ["^$"]
+    fallback: "(nothing here: role reading-guide)"
+    trailing_blank: true
+
+  - kind: region
+    role: arc-reading-guide
+    title: "── What to read first (this arc) ───────────────────"
+    filters: ["^$"]
+    fallback: "(no row of this arc's own)"
+    trailing_blank: true
+
+  - kind: region
+    role: watch-list
+    title: "── Watch list (shared) ─────────────────────────────"
+    filters: ["^$"]
+    fallback: "(nothing on the shared watch list)"
+    trailing_blank: true
+
+  - kind: region
+    role: arc-watch-list
+    title: "── Watch list (this arc) ───────────────────────────"
+    filters: ["^$"]
+    fallback: "(nothing on this arc's watch list)"
+    trailing_blank: true
+
+  - kind: arcs
+    title: "── Open arcs ───────────────────────────────────────"
+    fallback: "(no open arc — `st-arc start <name> --key <KEY>` opens one)"
+    trailing_blank: true
+
+  - kind: recent_sessions
+    count: 5
+    title: "── Recent sessions ─────────────────────────────────"
+    fallback: "(no session entry yet)"
+    trailing_blank: true
+
+  - kind: region
+    role: quick-pointers
+    title: "── Key files ───────────────────────────────────────"
+    filters: ["^$"]
+    fallback: "(no ref:quick-pointers block found)"
+    trailing_blank: true
+
+  - kind: region
+    role: active-decisions
+    title: "── Active decisions (ref:active-decisions) ─────────"
+    head: 12
+    filters: ["^$"]
+    fallback: "(no ref:active-decisions block found)"
+    trailing_blank: true
+
+  - kind: git_log
+    count: 5
+    title: "── Recent commits ──────────────────────────────────"
+    fallback: "(not a git repo)"
+    trailing_blank: true
+
+  - kind: git_status
+    title: "── Uncommitted changes ─────────────────────────────"
+    omit_if_empty: true
+    trailing_blank: true
+
+  - kind: region
+    role: user-prefs
+    title: "── User preferences ────────────────────────────────"
+    filters: ["^$"]
+    fallback: "(no ref:user-prefs block found)"
+    trailing_blank: true
+
+  - kind: open_tasks
+    role: arc-tasks-append
+    line: "  {count} open task(s) of this arc"
+    fallback: "  (this arc has no task file)"
+
+  - kind: open_tasks
+    role: tasks-append
+    line: "  {count} open task(s) in the shared list — see ref:{key}"
+    fallback: "  (no task block found: role tasks-append)"
+
+  - kind: ref_keys
+    line: "  {count} ref keys available — run: .claude/tools/ref-lookup.sh --list"
+    fallback: "  (ref keys not counted: not a git repository)"
