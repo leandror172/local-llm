@@ -523,6 +523,23 @@ a model file passes on its habits; when a name rule tightens, run every READER o
 slice B (the user): T-263's 51 candidates are verified locally. Filed: T-275 to T-281. Next: step 5.1 on the user's
 word. *(T-132 compaction still owed.)*
 
+Session 171 (2026-12-26 → 2026-12-28): **Session-arcs — step 5.1 DONE: pull request 95 merged (`70d6154`); then the
+ten candidates of T-263 that llm's migration meets were RUN and checked — all ten reproduce, none gates step 5.2.**
+Before the merge, read-only: the six suites at the tested commit, **4526 passed** (the package 3621 passed, 21
+skipped); `src/` unchanged since the last whole table; `--verify` over seven repositories as on 2026-12-23. The merge
+was bound to the tested commit and `master` held nothing the branch lacked, so what landed is what was tested. On
+`chore/t263-candidates`: three cuts, each a small verifier and then a read-only checker through the Workflow tool (six
+agents, none stopped, every row run again by the main session). **Silent or lasting:** a date-named file in a
+`sessions/` folder makes the next entry number 2027 for good; a `checkoffs` without its brackets is dropped under
+`committed`. Filed as T-282 to T-287; **the user: step 5.2 next, the mends ONE slice after it and before 5.4.** Seven
+more candidates, marked by the review itself as pinned, told or ruled, were looked up: its notes hold. **Carried:** a
+group label must not say more than the notes it sums up (mine said "ruled or pinned" of seven; the review had called
+two ruled); the checker's question "what is the next command a person runs?" moved seven of ten
+verdicts; findings are sorted by the ruling they need, not by severity; a pull request's description is a count with
+no checker; the agent count is said BEFORE the launch (two were described, six ran). `overlays/scripts/split-dryrun.sh`
+refuses since the digest of session 140 left the status region — to mend before 5.2. Next: step 5.2 on the user's
+go-ahead. *(T-132 compaction still owed.)*
+
 ## Repo Structure
 
 ```
