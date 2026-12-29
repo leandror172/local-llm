@@ -531,9 +531,10 @@ was bound to the tested commit and `master` held nothing the branch lacked, so w
 `chore/t263-candidates`: three cuts, each a small verifier and then a read-only checker through the Workflow tool (six
 agents, none stopped, every row run again by the main session). **Silent or lasting:** a date-named file in a
 `sessions/` folder makes the next entry number 2027 for good; a `checkoffs` without its brackets is dropped under
-`committed`. Filed as T-282 to T-287; **the user: step 5.2 next, the mends ONE slice after it and before 5.4.** Of
-seven candidates the review called "ruled or pinned", ONE is ruled. **Carried:** a review's "already ruled" note is a
-claim until the row is quoted; the checker's question "what is the next command a person runs?" moved seven of ten
+`committed`. Filed as T-282 to T-287; **the user: step 5.2 next, the mends ONE slice after it and before 5.4.** Seven
+more candidates, marked by the review itself as pinned, told or ruled, were looked up: its notes hold. **Carried:** a
+group label must not say more than the notes it sums up (mine said "ruled or pinned" of seven; the review had called
+two ruled); the checker's question "what is the next command a person runs?" moved seven of ten
 verdicts; findings are sorted by the ruling they need, not by severity; a pull request's description is a count with
 no checker; the agent count is said BEFORE the launch (two were described, six ran). `overlays/scripts/split-dryrun.sh`
 refuses since the digest of session 140 left the status region — to mend before 5.2. Next: step 5.2 on the user's
