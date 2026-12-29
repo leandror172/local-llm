@@ -17,6 +17,15 @@ calls), six builders of one test file each (57, 70, 41, 50, 64, 72), two read-on
 the agents that had written the files, resumed by message (21, 15). About 105,000 to 160,000 tokens each. 67 mutation
 rows and six test files landed from them.
 
+**Measured again on 2026-12-28, on another kind of work** — a code review's candidates, each reproduced by a run:
+seven more runs to their end, none stopped, so twenty-one in a row. Three verifiers that build scratch worlds and leave
+a reproduction tool (58, 49 and 46 tool calls), three read-only checkers that run the tool again and try to refute each
+verdict (55, 49, 47), one read-only lookup (43). Between 219,000 and 272,000 tokens for a verifier and its checker
+together, 95,000 for the lookup. These ran through the Workflow
+tool, one script per cut: the verifier, then its checker only if the verifier ended with verdicts; an empty return
+ends the script and nothing is relaunched. The first verifier took 58 calls on the simplest worlds, so the cut after it
+was halved before its launch.
+
 **The shape.** All of it changed at once, so which part matters is NOT isolated — keep the whole shape.
 
 1. **Small.** About fifty tool calls (41 to 72 measured), a report under 70 to 90 lines, a final message under ten.
@@ -37,7 +46,8 @@ rows and six test files landed from them.
 
 **What did not decide it, each tried alone that day:** the brief's wording (a brief holding none of the words the
 error text lists was stopped; briefs holding them have run to their end), and taking the local model out (the next
-builder got past its start and was cut off later).
+builder got past its start and was cut off later). Nor is it rule 1 of the six kept to the letter: each of the seven
+agents of 2026-12-28 sent more than one tool call in a response two to four times, said so in its report, and ran on.
 
 **What stays true whatever the cut.** A subagent's count is a claim until the main session re-runs it. Whoever
 writes does not clear: a read-only checker reads each test's name against its assertion, with drifts of its own — two
@@ -57,6 +67,8 @@ beside an answer exposes a broken instrument ("measured drifts: 0" was the instr
 - **The proof,** in order. **The report:** each section the moment its work is done; a count names its command; then
   Not measured · Memory suggestions · Scratch folder · Disclosures. **The final message:** at most eight lines.
 
-Three briefs of this shape are kept on the machine that ran them (git-ignored):
-`.claude/local/session-arcs-phase3/briefs/T-262-rows.md`, `T-262-tests.md` and `T-262-check.md`.
+Six briefs of this shape are kept on the machine that ran them (git-ignored), under
+`.claude/local/session-arcs-phase3/briefs/`: `T-262-rows.md`, `T-262-tests.md` and `T-262-check.md` (rows, a test file,
+a check of tests); `T-263-verify.md`, `T-263-check.md` and `T-263-known.md` (a verifier that runs and records, a
+checker that tries to refute, a lookup that quotes).
 <!-- /ref:patterns-small-agent-delegation -->

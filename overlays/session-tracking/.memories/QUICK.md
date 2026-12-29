@@ -410,6 +410,26 @@ state here since November. A compaction is owed; until then the newest bullets a
   tracked" (beside T-270); `test_harvest_arc.py`'s `Repo.git` runs `git` with the inherited environment whole, and
   `conftest.py` clears the tracking-root variable alone; `test_harvest_seed.py`'s in-process call still inherits an
   exported `XDG_CONFIG_HOME`. **How it was built is a pattern now:** `docs/patterns/small-agent-delegation.md`.
+- **Step 5.1 DONE (2026-12-28; `70d6154`): pull request 95 merged — this engine is on `master`.** At the merged
+  commit the repository's six suites gave 4,526 passed (this package 3,621 passed, 21 skipped, in the checkout).
+  **Then the ten candidates of T-263 that llm's migration meets through its own commands were RUN** — three small
+  verifiers in scratch worlds, a read-only checker after each, every row run again by the main session: all ten
+  reproduce, and none is met by the migration itself. **Until their mends** (T-282 to T-284, ONE slice after step 5.2
+  and before 5.4 — the user): **nothing but entries goes into a `sessions/` folder** — a file named
+  `2026-12-24-notes.md` there makes the next entry number 2027, for good, with no message (outside an arc the handoff
+  is refused, and the remedy its refusal prints brings the same number); **a `checkoffs` value keeps its brackets** —
+  `checkoffs: T-1`, or a comment after the list, is dropped without a word under `committed` (look for `done` among the
+  answer's `regions`); and a slip in a hand-written register or `resume.yaml` (a misspelled `locator:`, a checklist
+  role in a step, `count: "5"`, an empty `filters:`), or an empty `--title`, is answered by a traceback or by "report
+  this", nothing written. **Also shown:** "merged into origin/main" said of an OPEN arc that lives on the default
+  branch, after every push (T-285); on a branch cut before tracking began `install --check` says to move
+  `.tracking/local/` out — which strands a staged handoff — or to merge the first ref by name (T-286; step 5.3 merges
+  master first and meets neither); the file of a read-only role counts as one the handoff uses, so an untracked
+  look-alike beside it refuses every handoff (T-287, a ruling). **The tools** (git-ignored, this machine):
+  `.claude/local/session-arcs-phase3/tools/T-263-repro/` — `world/mkworld.sh <src>` builds a schema-2 IN-REPO world
+  over the kept `worldlib` in about 11 s and prints the copy it imported; each `repro.sh <id>` prints one row per
+  command and never asserts. Their `SRC` names the tree of `70d6154` in a scratch folder: re-point a COPY at a mended
+  tree to close a finding.
 - **Deferred:** local-model Placer (E1–E2) fills the value-only payload schema;
   Increment-4 separate-window synthesis (documented only); **T-83** install-time baseline
   (`docs/plans/overlay-install-baseline.md`).
