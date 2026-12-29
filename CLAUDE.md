@@ -35,23 +35,19 @@ The full indexing convention (examples, block format, § pointer usage) is docum
 `.claude/index.md` under the "Indexing Conventions" section.
 <!-- /overlay:ref-indexing -->
 
-<!-- overlay:session-tracking v11 -->
-## Resuming Multi-Session Work
+<!-- overlay:session-tracking v12 -->
+## Sessions across days
 
-**On session start:** run `.claude/tools/resume.sh` — outputs current status, last session's Next, the pre-session reading guide, key files, active decisions, and recent commits in ~80-100 lines.
-**What it prints is config, not code.** Edit `.claude/resume.yaml` to reorder, retitle, filter, or add sections. A `region:` step names a role in the handoff register, so renaming a `ref:KEY` updates both what resume reads and what the handoff writes, in one edit. Use a `run:` step for anything the overlay does not model.
-For deeper context: `ref-lookup.sh current-status` | `ref-lookup.sh active-decisions` | `ref-lookup.sh quick-pointers` | `ref-lookup.sh user-prefs`
-**Knowledge index:** `.claude/index.md` maps every topic to its file location. [ref:resume-steps]
+Session-tracking keeps a project's work across sessions, through the `st-*` commands and two skills.
 
-## Workflow Rules (HARD REQUIREMENTS)
-
-1. **DO NOT proceed to the next phase automatically** — Always wait for explicit user permission
-2. **Step-by-step configuration** — Build config files incrementally, explaining each setting
+- When the user asks to resume, continue or pick up earlier work, or names an arc (a named line of work), use the `session-resume` skill. When they wrap up, use `session-handoff`.
+- When you reach for one of them and the skill is not installed, an `st-*` command is not found, or it says the project is not tracked: tell the user and go on without it. Do not install anything or start tracking unless they ask.
+- Record a session's work with `session-handoff`, not by editing the tracking files. `resume.yaml` and `handoff/registry.yaml` are configuration: edit them when the user asks. A tracking file changed by hand must be committed before the next handoff: tell the user.
 <!-- /overlay:session-tracking -->
 
 ## Project Workflow Rules (HARD REQUIREMENTS)
 
-These are additional to the overlay rules above.
+These are this project's own.
 
 1. **Explanatory mode active** - Use "Explanatory" output style with Insight boxes
 2. **Licensing compliance** - When using or referencing external code/projects, always check and honor their license. If a license requires attribution, add it. Track attributions in `docs/ATTRIBUTIONS.md`.
@@ -59,14 +55,14 @@ These are additional to the overlay rules above.
 
 ## Project Resume Pointers
 
-This repo is the session-tracking overlay's home, but it consumes the overlay like any other
-repo: `resume.sh` and the handoff both read the INSTALLED register,
-`.claude/handoff/registry.yaml`. The overlay source (`overlays/session-tracking/files/registry.yaml`)
-is the authoring and distribution copy — edit it there, then copy it in. Nothing checks that the
-two agree: `--verify` checks that the copy's LOCATORS resolve, not that it matches the source (a
-per-repo register may differ by design, T-82) — compare them with `cmp`. (Until 2026-07-09
-resume read the source through a `registry:` key in `.claude/resume.yaml` while the handoff read
-the copy — removed in `241d69ff`, because the two could silently diverge.)
+This repo holds session-tracking's source and is tracked by it too. Its tracking files are in `.tracking/`:
+the shared `context.md` and `tasks.md`, one folder per line of work under `arcs/`, what a summary prints
+in `resume.yaml`, and what a handoff may write in `handoff/registry.yaml`. `overlays/session-tracking/files/`
+is the v11 layout other repositories still install — not this repository's configuration. The `st-*`
+commands run the code of THIS checkout, for every repository on this machine: a branch change here
+changes them everywhere.
+**Knowledge index:** `.claude/index.md` maps every topic to its file location. [ref:resume-steps]
+For deeper context: `ref-lookup.sh current-status` | `ref-lookup.sh active-decisions` | `ref-lookup.sh quick-pointers` | `ref-lookup.sh user-prefs`
 For deeper project context: `ref-lookup.sh layer4-status` | `ref-lookup.sh bash-wrappers`
 
 ## Troubleshooting Approach

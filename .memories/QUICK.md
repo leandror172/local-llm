@@ -540,6 +540,15 @@ no checker; the agent count is said BEFORE the launch (two were described, six r
 refuses since the digest of session 140 left the status region — to mend before 5.2. Next: step 5.2 on the user's
 go-ahead. *(T-132 compaction still owed.)*
 
+Migration (2026-12-29): **Session-arcs — step 5.2 DONE: llm runs on `.tracking/`, register schema 2**, on
+`chore/migrate-llm-tracking` (its pull request is the user's to merge). `.tracking/context.md` and `tasks.md` are the shared files;
+each line of work has `.tracking/arcs/<arc>/`; this build is arc `session-arcs` (`ARCS`). **A session now ends with
+`st-handoff --draft --arc <arc>`** (the `session-handoff` skill) and resumes with `st-resume <arc> --out`; no digest is written by
+hand any more, and this file takes only what every session needs. The other four repositories stay on v11 and hand off nothing until
+5.4. Rehearsed whole, with 5.3, on a fresh clone by the scripts that made the change. **Carried:** a table that names items of a
+rolling list breaks with no code change (T-288); a ruling's scope is quoted, not remembered (the user corrected one); the host's
+clock steps back 1.8 s about every half minute, so a test that orders by seconds can fail on it. Next: 5.3, P3's arc, on the user's word.
+
 ## Repo Structure
 
 ```

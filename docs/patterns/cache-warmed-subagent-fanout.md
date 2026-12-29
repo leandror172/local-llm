@@ -135,7 +135,7 @@ do NOT implement it. A separate implementation subagent will execute your plan l
 1. Run: .claude/tools/ref-lookup.sh list      (lists every ref:KEY)
 2. Read in full:
    - .claude/index.md
-   - .claude/session-context.md
+   - .tracking/context.md
    - .memories/QUICK.md
    - .memories/KNOWLEDGE.md
    - docs/patterns/code-design-conventions.md
