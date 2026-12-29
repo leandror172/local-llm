@@ -10,7 +10,8 @@ state here since November. A compaction is owed; until then the newest bullets a
 
 - **Version:** v11 — **R-D9 packaging flip.** Code ships as the `session-tracking` Python
   package; the overlay installs config + docs only. `always_user_files:` is gone.
-  Installed + committed in **all five repos**; `--verify` exit 0 everywhere.
+  Installed in four repos; **llm runs schema 2 on `.tracking/` since 2026-12-29 (step 5.2)** — `overlays/session-tracking/files/`
+  is the four's layout, no longer llm's.
 - **Engine:** `uv tool install --editable overlays/session-tracking` → entry points
   `st-handoff` / `st-resume` / `st-harvest` / `st-rotate`. **`st-harvest` and `st-rotate` exist
   only on `feat/session-arcs` until it merges (5.1)** — on master their launchers fail to import.
