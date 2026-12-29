@@ -148,7 +148,7 @@ spine*") is the honest cost; the vision framing is that Claude was always the ga
 ---
 
 <!-- ref:delegate-p3-decisions -->
-## Decision register (P3-D) — **D1 FROZEN (s140)** · **D10 FROZEN (s141)** · D6 FROZEN AND BUILT · D2–D5, D7–D9 OPEN
+## Decision register (P3-D) — **D1 FROZEN (s140)** · **D10 FROZEN (P3#1)** · D6 FROZEN AND BUILT · D2–D5, D7–D9 OPEN
 
 House rule: each entry states the fork, the constraints that bound it, and a recommendation.
 Freeze on review with the user; reverse only with new evidence once frozen.
@@ -893,7 +893,7 @@ P5's `blocked` union by the line P4 drew for S14 — one deterministic pause at 
 Mechanizes `benchmarks/lib/decomposed-run.py` and the Layer-0 3-stage finding.
 **Carries P4's rejection forward explicitly:** `steps:` is **not** a T-122 remedy and must not be
 planned as one — each step still emits a whole file unless P3-D1 says otherwise.
-### P3-D10 — WHO CHOOSES the response shape — **FROZEN 2026-09-07 (s141) — derive with override**
+### P3-D10 — WHO CHOOSES the response shape — **FROZEN 2026-09-07 (P3#1) — derive with override**
 
 **DECISION — `_resolve_output_shape(assembly)`, derive-with-override.** Third in the resolver
 sequence at `loop.py:550-552`, following E-D9's shape exactly: an explicit
@@ -902,7 +902,7 @@ sequence at `loop.py:550-552`, following E-D9's shape exactly: an explicit
 chosen shape is emitted as a ledger event (first principle 5), so a completed run's encoding is
 recoverable without making the field required.
 
-**AMENDMENT s141 — the coordinate is WRONG, and the absence rule would have fired on EVERY run.**
+**AMENDMENT P3#1 — the coordinate is WRONG, and the absence rule would have fired on EVERY run.**
 Checked before writing the code, not after. `self._context_limit` is `None` from `__init__`
 (`loop.py:234`) and is resolved by `self.context_limit_for(self.model)` at **`loop.py:576`** —
 inside `run()`, **twenty-four lines AFTER** the 550-552 slot this decision pinned. A
@@ -920,7 +920,7 @@ carried the position without the dependency.**
 **This entry's own `None` argument is right about the value and wrong about the variable.** It
 records the branch as *"close to hypothetical … it arises only when `/api/show` itself fails."*
 That is true of `_context_limit` **after** line 576. At the pinned slot it is the `__init__`
-value, on every run, always. **s136 closed a fork on a branch that never executes; s141 nearly
+value, on every run, always. **s136 closed a fork on a branch that never executes; P3#1 nearly
 froze a coordinate where that branch executes always** — the same root error inverted: reasoning
 about a variable's value without checking **when it is read**.
 
@@ -948,7 +948,7 @@ material below *is* it, and s140 lifted it here verbatim. Nothing new was argued
 This block records that the freeze happened and what it settled — which is precisely the state
 s136's *"Re-argue it before freezing"* has already been misread as denying once.
 
-**Absence generalised, and it decides the Go question (s141).** The recommendation's
+**Absence generalised, and it decides the Go question (P3#1).** The recommendation's
 *"`whole_file` when the ceiling is unknown"* is one instance of a rule with **two** triggers:
 **a shape that cannot be derived is `whole_file`.** The second trigger is a language with no
 locator. `LanguagePack` gains its fifth member as `Optional` — `PYTHON` supplies a locator, `GO`
@@ -1506,7 +1506,7 @@ condition — has not run.
 
 **To be written once P3-D1 freezes.** Recorded now so the shape is not forgotten:
 
-> **TRIGGER FIRED s140 — STILL UNWRITTEN, and this is the session's SECOND stale deferral (s141).**
+> **TRIGGER FIRED s140 — STILL UNWRITTEN, and this is the session's SECOND stale deferral (P3#1).**
 > P3-D1 froze in s140 and this section was carried unchanged. Found while correcting the same
 > class of miss one screen up in P3-D10, which is the point: **a deferral whose trigger has
 > already fired is indistinguishable, on the page, from one still waiting.** Recorded rather than
@@ -1527,7 +1527,7 @@ condition — has not run.
   `prompt_eval_duration_ms`.
 - ~~**`context.callers` needs a test that fails today** — the field is currently accepted and
   ignored, so any test written against present behaviour would encode the bug
-  (`feedback_review_rederive_invariants`).~~ **STRUCK s141 — built in s136 (P3-D6/T-133).** The
+  (`feedback_review_rederive_invariants`).~~ **STRUCK P3#1 — built in s136 (P3-D6/T-133).** The
   *standard* stands and generalises: any acceptance assertion written here must be one that
   **fails against present behaviour**, or it encodes the bug.
 - The suite fakes `chat` and is structurally blind to what a model is *asked*. Anything P3
@@ -1539,15 +1539,15 @@ condition — has not run.
 <!-- ref:delegate-p3-build -->
 ## Build steps
 
-**Ordered s141, now that P3-D1 (s140) and P3-D10 (s141) are frozen.** The order is forced by
+**Ordered P3#1, now that P3-D1 (s140) and P3-D10 (P3#1) are frozen.** The order is forced by
 **seams, not preference**: each step's production seam is created by the step above it, so
 building `insert_top_level`/`insert_unit` first means building them twice.
 
 | # | Step | Depends on | Verified by |
 |---|---|---|---|
-| 0 | **P3-D10 frozen** | — (done, s141) | — |
-| 1 | **Graduate the locator** → `oficina/units.py`; `LanguagePack` member #5 | 0 | **DONE s141** — suite 1009→1030, `make accept-p4` green |
-| 2 | **`_resolve_output_shape(assembly)`** + ledger event — **after the hoisted ceiling**, see D10's s141 amendment | 1 | `make test` **+ the discriminating test** (D10) |
+| 0 | **P3-D10 frozen** | — (done, P3#1) | — |
+| 1 | **Graduate the locator** → `oficina/units.py`; `LanguagePack` member #5 | 0 | **DONE P3#1** — suite 1009→1030, `make accept-p4` green |
+| 2 | **`_resolve_output_shape(assembly)`** + ledger event — **after the hoisted ceiling**, see D10's P3#1 amendment | 1 | `make test` **+ the discriminating test** (D10) |
 | 3 | **Render the operation schema from `KINDS`** into the prompt | 1 | **`make accept-p4`** — the suite fakes `chat` |
 | 4 | **Parse + apply**, with the two budgets separated | 2, 3 | **`make accept-p4`** + `make test` |
 | 5 | **Harness-side detection** + whole-file fallback | 4 | `make test` (negative control first) |
@@ -1560,7 +1560,7 @@ change proves nothing about the change. `make accept-p4` (~35 s, real Ollama) is
 that looks at the payload, and it is the standing rule for any P3 work that touches prompt layout.
 
 **Step 2 carries a prerequisite, not just a position.** D10's coordinate `loop.py:550-552` was
-amended at s141: the ceiling resolves at 576, so it must be hoisted above the resolver sequence or
+amended at P3#1: the ceiling resolves at 576, so it must be hoisted above the resolver sequence or
 the resolver reads `None` on every run and silently disables the feature. See the amendment for
 the discriminating test.
 
@@ -1570,7 +1570,7 @@ an assertion. **Step 3 renders from `KINDS`, never restates it**: s140 measured 
 where a prompt hardcoding `"Function", "Method" or "Class"` made a shipped capability unreachable
 by the model and would have published a clean zero for a case never offered.
 
-### RESULTS — step 1 built, and one measurement the design needed (s141)
+### RESULTS — step 1 built, and one measurement the design needed (P3#1)
 
 **`patch_file`'s uniqueness check is on TEXT; resolution guarantees a unique SPAN.** These are
 not the same claim, and the rider leaned on the first while the resolver provides the second. Two
@@ -1605,7 +1605,7 @@ held at 170 tests across the change, which is the evidence the duplication was c
 
 ---
 
-### What graduates, and what does not — DECIDED s141
+### What graduates, and what does not — DECIDED P3#1
 
 **Rider (a) is correct in intent and one function too coarse as written.** It says *"the locator
 graduates, the benchmark's applier does NOT — production applies through `patch_file` for its
@@ -1628,7 +1628,7 @@ properties. `apply_whole_file` and `apply_search_replace` are benchmark-arm mach
 emit correctly-indented text. `apply_unit`'s own docstring names it — *"anchor burden under
 another name"* — and first principle 1 puts mechanics in harness code.
 
-### What detection DOES when it fires — DECIDED s141
+### What detection DOES when it fires — DECIDED P3#1
 
 **Fall back to whole-file within the same run, and emit the event.** The symbol-addressed attempt
 is discarded, the iteration re-generates in whole-file shape, and the fallback is **recorded rather

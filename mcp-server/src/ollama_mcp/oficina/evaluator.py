@@ -333,7 +333,7 @@ class LanguagePack:
     test_stage: _StageFn
     system_prompt: str
     coder_model: str
-    # Member #5 (P3-D1(B)/P3-D10, s141). `locate_unit` was in the Phase-3 seam map and is
+    # Member #5 (P3-D1(B)/P3-D10, P3#1). `locate_unit` was in the Phase-3 seam map and is
     # listed above as DROPPED — "edit mode is language-agnostic, T-110". That premise is what
     # changed, not the prediction: P3-D1 froze on model-emitted symbol-addressed operations, so
     # edit mode is language-agnostic no longer. Recorded here rather than silently re-added,

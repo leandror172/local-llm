@@ -7,7 +7,7 @@ harness code does all the mechanics, models only decide content.
 **This is a DUPLICATE of ``benchmarks/lib/writemodel_apply.py``'s resolver, deliberately, and
 the original is untouched.** ``patterns-refactoring-duplicate-first``: the benchmark owns the
 published arm-A/arm-D numbers, `benchmarks/` and `mcp-server/` are independent test suites
-(verified s141 — benchmarks references mcp-server only as path STRINGS in census cuts, never as
+(verified P3#1 — benchmarks references mcp-server only as path STRINGS in census cuts, never as
 an import), and moving the code would create the first import edge between them, running through
 the module whose measurements T-140 already flags as taken under a superseded prompt. Convergence
 trigger: a second production consumer, or T-140's re-run, whichever lands first.
@@ -251,7 +251,7 @@ def render_unit_replacement(
     guarantees a unique SPAN and says nothing about the bytes in it: two classes declaring a
     byte-identical one-line constant resolve unambiguously by path while their text occurs
     twice, and ``patch_file`` would refuse an edit that is perfectly addressable. Measured on
-    this repo (s141): 5 of 899 uniquely-resolved units collide, all of them ``model_config``
+    this repo (P3#1): 5 of 899 uniquely-resolved units collide, all of them ``model_config``
     lines in ``intake.py`` — a file in T-122's blocked set and a named criterion 3 target, so
     the case is reachable precisely where the first real run lands. One or two preceding lines
     resolved every one of them.

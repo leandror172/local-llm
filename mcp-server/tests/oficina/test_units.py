@@ -26,7 +26,7 @@ from ollama_mcp.oficina.units import (
 
 # Two classes declare a BYTE-IDENTICAL one-line constant. Both resolve uniquely by path and
 # their span text occurs twice, which is the case `patch_file`'s uniqueness check refuses.
-# Measured on the real corpus (s141): 5 of 899 uniquely-resolved units collide this way, and
+# Measured on the real corpus (P3#1): 5 of 899 uniquely-resolved units collide this way, and
 # all five are `model_config` lines in `intake.py` -- a file in T-122's blocked set and a
 # named criterion 3 target, so this is reachable exactly where the first real run lands.
 UNITS_SRC = '''\
@@ -207,7 +207,7 @@ def test_python_declares_a_unit_renderer():
 
 
 def test_go_declares_none_because_no_go_locator_exists():
-    # P3-D10 (s141): "a shape that cannot be derived is whole_file". A missing locator is read
+    # P3-D10 (P3#1): "a shape that cannot be derived is whole_file". A missing locator is read
     # exactly as a missing context ceiling -- decline to act, keep today's behaviour. Asserting
     # None is asserting that Go runs are UNCHANGED, which is the actual claim.
     from ollama_mcp.oficina.evaluator import GO
