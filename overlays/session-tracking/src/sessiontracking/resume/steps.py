@@ -118,6 +118,7 @@ def _role_interior(ctx: "Context", name: str, role: Dict[str, Any]) -> str:
     for a `region` step and for `log_next`'s arc Next alike: an arc's role from the arc's ref when the
     arc is read from one, everything else from the working tree. "" when the block is absent; a missing
     file is a wrong path in the register."""
+    _refuse_a_checklist(ctx, name, role)
     target = ctx.files_root / role["file"]
     if ctx.arc_on_ref is not None and role.get("scope") == "arc":
         text = ctx.arc_on_ref.read(target)
@@ -130,16 +131,27 @@ def _role_interior(ctx: "Context", name: str, role: Dict[str, Any]) -> str:
     return _region_interior(role, target)
 
 
+def _refuse_a_checklist(ctx: "Context", name: str, role: Dict[str, Any]) -> None:
+    """A checklist is the task lines of a whole file: it has no region to print (T-284)."""
+    if role["locator"]["type"] == "checklist":
+        register, resume_config = config_files_named(ctx)
+        raise StepError(f"resume step names role {name!r}, whose locator in {register} is a checklist: it marks task "
+                        f"lines and holds no text to print. In {resume_config}, count them with `kind: open_tasks` and its "
+                        f"`line:`, or name a role with a ref_block locator.")
+
+
 def _require_role(ctx: "Context", name: str) -> Dict[str, Any]:
     """A step naming a role this repo's register lacks is a CONFIG error — say so loudly,
     with the fix. (An absent *block* inside a present file is not; see _region_interior.)"""
     role = ctx.register.get(name)
     if role is None:
         register, resume_config = config_files_named(ctx)
+        scope = "    scope: shared\n" if getattr(ctx.register, "version", 1) == 2 else ""
         raise StepError(
             f"resume step names register role {name!r}, which this repo's register does "
             f"not define. Either add it to {register}:\n"
             f"  {name}:\n"
+            f"{scope}"
             f"    file: <path-to-the-file-holding-the-block>\n"
             f"    locator: {{type: ref_block, key: {name}}}\n"
             f"    write_mode: nomodel\n"

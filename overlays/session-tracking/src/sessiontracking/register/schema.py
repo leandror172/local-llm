@@ -314,6 +314,63 @@ def _require_every_arc(name: str, role: Mapping[str, Any]) -> None:
             f"the register as loaded, whose arc task file names every arc by {ARC_SEGMENT}")
 
 
+#: The keys a role may state. A misspelled one was silently dropped, and `locator:` misspelled a ``KeyError`` later.
+ROLE_KEYS = ("description", "scope", "file", "locator", "write_mode", "used_by")
+WRITE_MODES = ("replace", "prepend", APPEND, CHECKOFF, "nomodel")
+#: The locator types, each with the keys it cannot be read without.
+LOCATOR_KEYS = {"ref_block": ("key",), "field": ("label",), "structural": ("pattern", "occurrence", "position"), CHECKLIST: ()}
+
+
+def refuse_misspelled_roles(roles: Mapping[str, Any], *, source: str, whole_roles: bool = False) -> None:
+    """Refuse a role that states a key no role has, or a value no command could follow — either schema, naming the
+    file, the role and the key (T-284; ruled 2026-12-29). A role that LACKS its file, locator or write mode is refused
+    where ``whole_roles`` alone: a command that reads no region, ``st-harvest``, needs none."""
+    for name, role in roles.items():
+        where = f"{source}: role {name!r}"
+        if not isinstance(role, dict):
+            raise RegistryError(f"{where}: must be a mapping, got {type(role).__name__} {role!r}")
+        unknown = sorted(str(key) for key in role if key not in ROLE_KEYS)
+        if unknown:
+            raise RegistryError(f"{where}: unknown key(s) {', '.join(unknown)} — a role takes {', '.join(ROLE_KEYS)}; "
+                                f"check the spelling")
+        if whole_roles and not (type(role.get("file")) is str and role["file"]):
+            raise RegistryError(f"{where}: `file:` must be a path, got {role.get('file')!r}")
+        if whole_roles or "write_mode" in role:
+            _refuse_a_write_mode_nobody_knows(role.get("write_mode"), where)
+        if whole_roles or "locator" in role:
+            _refuse_a_locator_nobody_can_follow(role.get("locator"), where)
+
+
+def _refuse_a_write_mode_nobody_knows(mode: Any, where: str) -> None:
+    if type(mode) is not str or mode not in WRITE_MODES:
+        raise RegistryError(f"{where}: `write_mode:` must be one of {', '.join(WRITE_MODES)}, got {mode!r}")
+
+
+def _refuse_a_locator_nobody_can_follow(locator: Any, where: str) -> None:
+    kind = locator.get("type") if isinstance(locator, dict) else None
+    if type(kind) is not str or kind not in LOCATOR_KEYS:
+        raise RegistryError(f"{where}: `locator:` must be a mapping whose `type:` is one of {', '.join(LOCATOR_KEYS)}, "
+                            f"got {locator!r}")
+    missing = [f"`{key}:`" for key in LOCATOR_KEYS[kind] if locator.get(key) in (None, "")]
+    if missing:
+        raise RegistryError(f"{where}: a {kind} locator needs {', '.join(missing)}, got {locator!r}")
+    if kind != "ref_block" and not all(type(locator[key]) is str for key in ("label", "pattern") if key in locator):
+        raise RegistryError(f"{where}: a {kind} locator's `label:` or `pattern:` is text — quote it, got {locator!r}")
+    if kind == "structural":
+        _refuse_a_pattern_that_is_no_expression(locator["pattern"], where)
+    if kind == "structural" and not (type(locator["occurrence"]) is int and locator["occurrence"] >= 1
+                                     and locator["position"] in ("before", "after")):
+        raise RegistryError(f"{where}: a structural locator's `occurrence:` is a whole number, 1 or more, and its "
+                            f"`position:` is before or after, got {locator!r}")
+
+
+def _refuse_a_pattern_that_is_no_expression(pattern: str, where: str) -> None:
+    try:
+        re.compile(pattern)
+    except (re.error, OverflowError) as exc:
+        raise RegistryError(f"{where}: `pattern:` {pattern!r} is no regular expression: {exc}") from exc
+
+
 def _require_checklist_locator(role: Mapping[str, Any], where: str) -> None:
     """A checkoff flips the one ``- [ ]`` line its id names — what a ``checklist`` locator finds."""
     locator = role.get("locator")

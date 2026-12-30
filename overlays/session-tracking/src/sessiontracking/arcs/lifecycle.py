@@ -94,7 +94,7 @@ from sessiontracking.register import (
     LocatorError, Register, RegistryError, arc_folder, arc_metadata_file, instantiate, load_register,
 )
 from sessiontracking.register.locator import task_ids_on, task_lines
-from sessiontracking.register.schema import ARC_FILE
+from sessiontracking.register.schema import ARC_FILE, refuse_misspelled_roles
 from sessiontracking.roots import (
     DEFAULT_DIRNAME, TRACKING_DIRNAME, RootError, Roots, check_v1_register_fits, resolve_roots,
     unread_register_warnings,
@@ -244,6 +244,7 @@ def start(project: Path, name: str, key: str, *, from_ref: Optional[str] = None,
     here = open_checkout(project)
     if worktree is not None:
         _refuse_a_shared_root(here.roots)
+    _refuse_a_blank_title(title)
     _check_new(here, key, name)
     point = branch_point(here.project, from_ref)
     branch = branch or name
@@ -420,6 +421,7 @@ def adopt(project: Path, name: str, key: str, *, title: Optional[str] = None,
     """The current branch becomes a new arc; nothing moves — see the module doc."""
     here = open_checkout(project)
     branch = _current_branch_with_a_commit(here.project, "adopt")
+    _refuse_a_blank_title(title)
     _check_new(here, key, name)
     _refuse_an_open_arc_bound_here(here, branch)
     warnings = _warnings_here(here, _default_branch_warnings(here.project, branch, name))
@@ -587,6 +589,7 @@ class _ClosePlan:
 def close(project: Path, name: str) -> Closed:
     """Close arc ``name`` on its bound branch — see the module doc."""
     here, name = _open_checkout_for(project, name)
+    refuse_misspelled_roles(here.register, source=str(here.roots.registry), whole_roles=True)  # close reads regions
     arc_file = _arc_file_to_close(here, name)
     branch = _branch_to_close_on(here.project)
     _require_the_arc_here(here, name, arc_file, branch)
@@ -813,6 +816,13 @@ def _commit_close(here: Checkout, plan: _ClosePlan, arc_file: Path, meta: ArcMet
 
 
 # ---- what the commands share ----------------------------------------------------------------------
+
+def _refuse_a_blank_title(title: Optional[str]) -> None:
+    """``--title ""`` was reported as this package's own bug (T-284)."""
+    if title is not None and not title.strip():
+        raise ArcCommandRefusal(f"--title {title!r} is blank: give the arc a title, or leave --title out and its "
+                                f"folder name is shown.")
+
 
 def _check_new(checkout: Checkout, key: str, name: str) -> None:
     check_new_arc(key, name, register=checkout.register, roots=checkout.roots,

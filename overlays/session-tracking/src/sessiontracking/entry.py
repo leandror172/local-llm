@@ -38,7 +38,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import yaml
 
@@ -161,8 +161,9 @@ def number_of(name: str) -> Optional[int]:
     """The entry number a file name or a stem starts with; ``None`` when it starts with none.
 
     Deliberately loose about what FOLLOWS the number (``003-Fix.MD``, ``003-x.md.st-tmp``): the
-    answer feeds ``highest_number``, and a name counted by mistake costs a skipped number, where a
-    name missed would let its number be minted twice.
+    answer feeds ``highest_number``, where a name missed would let its number be minted twice. A name
+    counted by mistake, when it is the highest, stops the handoff (``what_is_no_entry``) — or, a write cut off, costs
+    a skipped number.
     """
     match = _LEADING_NUMBER.match(name)
     if not match or int(match.group(1)) < 1:
@@ -176,6 +177,31 @@ def highest_number(sessions: Path) -> int:
     if not sessions.is_dir():
         return 0
     return max((number_of(path.name) or 0 for path in sessions.iterdir() if path.is_file()), default=0)
+
+
+def what_is_no_entry(sessions: Path, number: int) -> Optional[Tuple[str, str]]:
+    """``(name, why)`` of a file in ``sessions`` that carries ``number`` in its name and is no entry, when NO entry
+    carries it; else ``None``. Asked of the highest number, which the next entry is counted from: ``2026-12-24-notes.md``
+    made the next one 2027 for good (T-282). A write cut off (``*.st-tmp``) is the engine's own: a skipped number."""
+    if not sessions.is_dir():
+        return None
+    carriers = [path for path in sorted(sessions.iterdir()) if number_of(path.name) == number and path.is_file()
+                and not path.name.endswith(fileio.TMP_SUFFIX)]
+    found = [(path.name, _why_no_entry(path)) for path in carriers]
+    return None if not found or any(not why for _, why in found) else found[0]
+
+
+def _why_no_entry(path: Path) -> str:
+    try:
+        text = fileio.read_text(path)
+        if text.startswith("\ufeff"):
+            return "it begins with a byte-order mark, which hides its first line: save it as UTF-8 without one"
+        parse_entry(text, source=path.name)
+    except (EntryError, UnicodeDecodeError) as exc:
+        return str(exc)
+    except OSError as exc:
+        return f"it cannot be read: {exc.strerror or exc}"
+    return ""
 
 
 # ---- sessions/LATEST ----------------------------------------------------------------------------

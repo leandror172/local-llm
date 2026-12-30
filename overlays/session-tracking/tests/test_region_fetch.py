@@ -36,7 +36,7 @@ roles:
     write_mode: nomodel
   log-entry:
     file: .claude/session-log.md
-    locator: {type: structural, after: "---", occurrence: 1}
+    locator: {type: structural, pattern: "^---$", occurrence: 1, position: after}
     write_mode: prepend
   tasks-checkoff:
     file: .claude/tasks.md

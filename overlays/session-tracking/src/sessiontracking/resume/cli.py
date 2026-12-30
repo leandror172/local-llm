@@ -278,7 +278,7 @@ def _load_resume_config(config_path: Path, *, finding: Optional[StoreFinding]):
 def _load_register(registry_path: Path, *, schemas: tuple, finding: Optional[StoreFinding]):
     """The register — a load that fails under a finding is refused in its sentence (``_load_resume_config``)."""
     try:
-        return load_register(registry_path, schemas=schemas)
+        return load_register(registry_path, schemas=schemas, whole_roles=True)
     except RegistryError:
         _refuse_with(finding)
         raise

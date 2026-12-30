@@ -20,7 +20,7 @@ from typing import Dict, Any, Iterable
 # RegistryError lives in `schema` (it raises it too); re-exported here, where callers import it from.
 from .schema import (
     DEFAULT_TASK_KEY, SUPPORTED_REGISTER_SCHEMAS, Register, RegistryError, parse_layout, parse_task_key,
-    refuse_unknown_keys_v2, validate_v2,
+    refuse_misspelled_roles, refuse_unknown_keys_v2, validate_v2,
 )
 
 #: The schemas a caller runs unless it says otherwise. NOT the same as SUPPORTED_REGISTER_SCHEMAS:
@@ -68,13 +68,16 @@ def _schema_of(data: Dict[str, Any], path: Path, schemas: Iterable[int]) -> int:
     return version
 
 
-def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS) -> Register:
+def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS,
+                  whole_roles: bool = False) -> Register:
     """Load and parse a YAML file containing a session-handoff register.
 
     Args:
         path: A string or Path object pointing to the YAML file.
         schemas: The register schemas the CALLER can run. Default schema 1 only, so a consumer not
             yet taught schema 2 refuses it instead of joining its paths to the wrong root.
+        whole_roles: True for a command that reads or writes regions: a role with no
+            `file:`, `locator:` or `write_mode:` is refused too.
 
     Returns:
         The roles mapping, as a `Register` that also carries `.version` and `.loaded_from` (`path`).
@@ -112,5 +115,7 @@ def load_register(path: str | Path, *, schemas: Iterable[int] = DEFAULT_SCHEMAS)
         # Absent: the default. Stated with no value (None): refused, not defaulted.
         task_key = parse_task_key(data.get("task_key", DEFAULT_TASK_KEY), source=str(path))
         validate_v2(data["roles"], source=str(path), layout=layout)
+        refuse_misspelled_roles(data["roles"], source=str(path), whole_roles=whole_roles)
         return Register(data["roles"], version=version, layout=layout, task_key=task_key, loaded_from=path)
+    refuse_misspelled_roles(data["roles"], source=str(path), whole_roles=whole_roles)
     return Register(data["roles"], version=version, loaded_from=path)  # schema 1: no `layout:`, no `task_key:` is read

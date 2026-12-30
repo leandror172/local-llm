@@ -61,7 +61,7 @@ def fetch_region(roots: Roots, registry_path: Path, role_name: str, arc: Optiona
     Raises ``RegistryError`` / ``RootError`` from the register and the root, and
     ``RegionFetchError`` for everything about the role and its file.
     """
-    register = load_register(registry_path, schemas=FETCH_SCHEMAS)
+    register = load_register(registry_path, schemas=FETCH_SCHEMAS, whole_roles=True)
     check_v1_register_fits(roots, register)
     arc = None if arc is None else arc_name_as_its_folder_spells(roots, register, arc)
     role = _role(register, role_name, arc)

@@ -155,10 +155,10 @@ def folder_files(folder: str, schema: int) -> dict:
         return files
     record = ArcMeta(key="ZA", status="open", branch=ALPHA, created=date(2026, 12, 1))
     files.update({"tasks.md": _block("ref", "backlog", "- [ ] T-1 shared"), "sessions/LATEST": "001-first\n",
-                  "sessions/001-first.md": "an entry\n", f"arcs/{ALPHA}/arc.yaml": dump_arc(record),
+                  "sessions/001-first.md": AN_ENTRY.format(handle="s1"), f"arcs/{ALPHA}/arc.yaml": dump_arc(record),
                   f"arcs/{ALPHA}/context.md": _block("arc", "status", f"alpha's status in {folder}"),
                   f"arcs/{ALPHA}/tasks.md": _block("arc", "backlog", "- [ ] ZA-1 alpha's task"),
-                  f"arcs/{ALPHA}/sessions/001-first.md": "an entry\n"})
+                  f"arcs/{ALPHA}/sessions/001-first.md": AN_ENTRY.format(handle="ZA#1")})
     return files
 
 
@@ -740,6 +740,8 @@ def every_place_on_alpha(world: World) -> list:
 
 #: A sync tool's copy of the no-arc sessions' `LATEST`: an arc's handoff and summary, `start` and `adopt` go on
 #: beside it and warn of it.
+#: An entry as the engine reads one: a file of an entry's name that is none would stop the next handoff (T-282).
+AN_ENTRY = ("---\nhandle: {handle}\ntitle: First\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  the first\n---\n")
 COPY_OF_LATEST = "sessions/LATEST-LAPTOP"
 WHAT_TO_DO = ("A sync tool keeps both versions of a file it cannot merge, and this command cannot tell which is "
               "right. Ask the user which version is right, put it in the owned file and commit that, then move the "
@@ -918,15 +920,14 @@ def the_root_of(world: World, state: str) -> str:
 def no_such_role(register: str, resume_config: str) -> str:
     """resume's message for a step naming a role the register lacks (T-161), naming the two files."""
     return (f"st-resume: resume step names register role 'nosuch', which this repo's register does not define. "
-            f"Either add it to {register}:\n  nosuch:\n    file: <path-to-the-file-holding-the-block>\n"
+            f"Either add it to {register}:\n  nosuch:\n    scope: shared\n    file: <path-to-the-file-holding-the-block>\n"
             f"    locator: {{type: ref_block, key: nosuch}}\n    write_mode: nomodel\n    used_by: [read]\n"
             f"...or drop the step from {resume_config} if this repo has no such block.\n")
 
 
 def no_arc_scoped_role(register: str, sessions: str) -> str:
     """An arc's summary whose `log_next` names no role, under a register with no arc-scoped role (T-161)."""
-    return (f"{ALPHA_HEADER}\n(the newest entry, {sessions}/arcs/alpha/sessions/001-first.md, cannot be read: no "
-            f"frontmatter: the first line must be ---)\n(arc 'alpha' keeps its Next in its context file, and this "
+    return (f"{ALPHA_HEADER}\n## 2026-01-01 - ZA#1: First\n(arc 'alpha' keeps its Next in its context file, and this "
             f"log_next step names no role to read it from: add `role:` naming the arc-scoped role that holds it — this "
             f"register has no arc-scoped role: add one to {register})\n")
 

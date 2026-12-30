@@ -216,7 +216,7 @@ def test_an_arcs_second_handoff_takes_the_next_number_and_moves_the_boundary(tmp
 def test_an_arcs_number_comes_from_its_highest_entry_not_from_how_many_there_are(tmp_path, capsys):
     repo = Repo(tmp_path, capsys)
     (repo.sessions(ARC)).mkdir()
-    (repo.sessions(ARC) / "007-Renamed By Hand.md").write_text("an older entry\n")
+    (repo.sessions(ARC) / "007-Renamed By Hand.md").write_text("---\nhandle: P3#7\ntitle: Before\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  before\n---\n")
     repo.commit_all("an entry from before")
     assert repo.hand_off(arc=ARC)["entry"] == "P3#8"
 
@@ -279,7 +279,7 @@ def test_a_latest_behind_an_entry_already_there_is_refused_whatever_the_new_titl
     repo.git("checkout", "-q", "main")
     repo.sessions().mkdir()
     (repo.sessions() / "LATEST").write_text("143-old\n")
-    (repo.sessions() / "144-foo.md").write_text("an entry LATEST does not know of\n")
+    (repo.sessions() / "144-foo.md").write_text("---\nhandle: s144\ntitle: Before\nwritten: 2026-01-01T00:00:00+00:00\nsummary: |-\n  before\n---\n")
     repo.commit_all("a stale LATEST")
     before = repo.head()
 

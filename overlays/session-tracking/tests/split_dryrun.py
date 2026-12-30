@@ -43,7 +43,7 @@ so an output can be cut into sections and measured step by step.
 
 **Timestamps.** The recent-sessions view orders entries by `written`, cut to the SECOND at promote
 (`handoff.schema2._to_the_second`). Handoffs run in ascending session number across all arcs, each
-promote waits until the clock has passed the previous promote's second, and the entries are read back
+promote waits until the clock is ``CLOCK_STEP`` past the previous promote's second, and the entries are read back
 and must be strictly ascending — or the run is refused.
 """
 
@@ -101,6 +101,9 @@ DESTINATIONS = (DIGEST, SHARED_STATUS, SHARED_WATCH_LIST, DROPPED)
 RULE_LINE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+\s*")
 #: A digest's label, by EXACT equality: `Session 14` must not take 140–149.
 DIGEST_LABEL = "Session {number}"
+#: Seconds a host's clock may step BACK between the wait and the write: 1.8 s, about every half minute, measured on
+#: this WSL host (2026-12-29), where two entries of one second refused the run now and then.
+CLOCK_STEP = 2.0
 #: The number of an arc's opening handoff: no session's, and before every session's.
 OPENING = 0
 
@@ -905,8 +908,9 @@ class Scratch:
         staged = self._json("st-handoff", "--payload", str(payload_file), "--arc", arc)
         _require(staged.get("status") == "stage_ok", f"the engine refused the handoff of {arc!r} at stage: {staged}")
         self._wait_past_the_last_promote()
+        before = time.time()
         done = self._json("st-handoff", "--id", staged["handle"])
-        self._last_promote_second = int(time.time())
+        self._last_promote_second = int(max(before, time.time()))
         _require(done.get("status") == "committed", f"the engine refused the handoff of {arc!r} at promote: {done}")
         return done["entry"]
 
@@ -916,7 +920,7 @@ class Scratch:
         return done.stdout
 
     def _wait_past_the_last_promote(self) -> None:
-        while self._last_promote_second is not None and int(time.time()) <= self._last_promote_second:
+        while self._last_promote_second is not None and time.time() < self._last_promote_second + 1 + CLOCK_STEP:
             time.sleep(0.05)
 
 
