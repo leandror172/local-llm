@@ -1,6 +1,6 @@
 key: ARCS
 title: Session arcs — session-tracking v12
 status: open
-branch: fix/config-and-entry-slips
+branch: feat/installer-calls-install
 created: 2026-12-29
 last_handoff_head: 0587602f040a4027ca646bda774cde0a2957883c
